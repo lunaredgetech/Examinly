@@ -1,0 +1,415 @@
+"use client"
+
+import React, { useState, useEffect, ChangeEvent } from "react"
+import { signIn, getSession } from "next-auth/react"
+import { useRouter, useSearchParams } from "next/navigation"
+import Link from "next/link"
+import { motion } from "framer-motion"
+import { BookOpen, Mail, Phone, User, Lock, Eye, EyeOff, Crown, Users, GraduationCap, ArrowLeft, Home } from "lucide-react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { getRoleDashboardPath } from "@/lib/auth-utils"
+import { formatPhoneForApi } from "@/lib/phone-utils"
+
+type LoginType = "email" | "phone" | "username"
+type UserType = "admin" | "parent" | "student"
+
+export default function LoginPage() {
+  const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  const [loginData, setLoginData] = useState({
+    identifier: "",
+    password: "",
+    loginType: "email" as LoginType,
+    userType: "parent" as UserType
+  })
+  
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const callbackUrl = searchParams.get("callbackUrl") || "/"
+
+  useEffect(() => {
+    // Check if user is already logged in
+    getSession().then((session) => {
+      if (session?.user) {
+        const dashboardPath = getRoleDashboardPath(session.user.role)
+        router.replace(dashboardPath)
+      }
+    })
+  }, [router])
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      // Map userType to role for API validation - don't try to guess based on email content
+      const roleMap = {
+        admin: "SUPER_ADMIN", // Always use SUPER_ADMIN for admin tab, let the server validate
+        parent: "PARENT",
+        student: "STUDENT"
+      }
+      
+      // Format phone number if that's the login type
+      let formattedIdentifier = loginData.identifier
+      if (loginData.loginType === "phone") {
+        formattedIdentifier = formatPhoneForApi(loginData.identifier)
+      }
+      
+      toast.loading("Signing in...", {
+        description: "Verifying your credentials",
+        id: "login-toast",
+      })
+
+      const result = await signIn("credentials", {
+        identifier: formattedIdentifier,
+        password: loginData.password,
+        loginType: loginData.loginType,
+        role: roleMap[loginData.userType],
+        redirect: false,
+      })
+
+      if (result?.error) {
+        // Provide user-friendly error messages
+        let errorMessage = "Wrong email or password"
+        
+        if (result.error.includes("User not found")) {
+          errorMessage = "Wrong email or password"
+        } else if (result.error.includes("Invalid password")) {
+          errorMessage = "Wrong email or password"
+        } else if (result.error.includes("Invalid role")) {
+          errorMessage = "Please select the correct account type"
+        } else if (result.error.includes("must login with")) {
+          errorMessage = "Please use the correct login method for your account type"
+        } else {
+          errorMessage = "Wrong email or password"
+        }
+        
+        toast.error("Sign in failed", {
+          description: errorMessage,
+          id: "login-toast",
+        })
+      } else if (result?.ok) {
+        // Show success toast
+        toast.success("Login successful", {
+          description: "Redirecting to dashboard...",
+          id: "login-toast",
+        })
+        
+        // Get the updated session to determine redirect
+        const session = await getSession()
+        if (session?.user) {
+          const dashboardPath = getRoleDashboardPath(session.user.role)
+          // Use window.location for a full page reload instead of router.replace
+          // This ensures client components are properly initialized after login
+          window.location.href = dashboardPath
+        } else {
+          window.location.href = callbackUrl
+        }
+      }
+    } catch (error) {
+      console.error("Login error:", error)
+      toast.error("Something went wrong", {
+        description: "An unexpected error occurred. Please try again.",
+        id: "login-toast",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const getInputIcon = () => {
+    switch (loginData.loginType) {
+      case "email":
+        return <Mail className="h-4 w-4" />
+      case "phone":
+        return <Phone className="h-4 w-4" />
+      case "username":
+        return <User className="h-4 w-4" />
+    }
+  }
+
+  const getPlaceholder = () => {
+    switch (loginData.loginType) {
+      case "email":
+        return "Enter your email address"
+      case "phone":
+        return "Enter your phone number"
+      case "username":
+        return "Enter your username"
+    }
+  }
+
+  const getUserTypeInfo = (type: UserType) => {
+    switch (type) {
+      case "admin":
+        return {
+          icon: <Crown className="h-5 w-5" />,
+          title: "Admin/Examiner",
+          description: "For Super Admins, Examiners, and Institution Administrators",
+          loginTypes: ["email"] as LoginType[]
+        }
+      case "parent":
+        return {
+          icon: <User className="h-5 w-5" />,
+          title: "Parent",
+          description: "For parents managing their children's accounts",
+          loginTypes: ["email", "phone"] as LoginType[]
+        }
+      case "student":
+        return {
+          icon: <GraduationCap className="h-5 w-5" />,
+          title: "Student",
+          description: "For students accessing their exam accounts",
+          loginTypes: ["username"] as LoginType[]
+        }
+      default:
+        return {
+          icon: <User className="h-5 w-5" />,
+          title: "Parent",
+          description: "For parents managing their children's accounts",
+          loginTypes: ["email", "phone"] as LoginType[]
+        }
+    }
+  }
+
+  const currentUserInfo = getUserTypeInfo(loginData.userType)
+
+  return (
+    <div className="relative min-h-screen bg-gradient-to-br from-blue-950 via-slate-950 to-indigo-950">
+      {/* Animated blob background like before, layered below */}
+      <div className="pointer-events-none absolute inset-0 -z-10 opacity-60">
+        <div className="absolute top-0 -left-4 w-72 h-72 bg-blue-600 rounded-full mix-blend-screen filter blur-3xl opacity-70 animate-blob"></div>
+        <div className="absolute top-10 -right-4 w-80 h-80 bg-indigo-600 rounded-full mix-blend-screen filter blur-3xl opacity-60 animate-blob animation-delay-2000"></div>
+        <div className="absolute -bottom-8 left-20 w-72 h-72 bg-cyan-600 rounded-full mix-blend-screen filter blur-3xl opacity-50 animate-blob animation-delay-4000"></div>
+      </div>
+
+      <div className="relative z-10 min-h-screen flex flex-col">
+  {/* Header: Back to Home only (remove duplicate brand) */}
+  <div className="pt-6 px-6 flex items-center">
+          <Button asChild className="group bg-white/10 text-white hover:bg-white/20 border-white/20 backdrop-blur-md shadow-lg shadow-blue-900/40 ring-1 ring-white/10">
+            <Link 
+              href="/" 
+              className="inline-flex items-center"
+              onClick={(e) => {
+                e.preventDefault();
+                window.location.href = "/";
+              }}
+            >
+              <ArrowLeft className="mr-2 h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
+              <Home className="mr-2 h-4 w-4" />
+              Back to Home
+            </Link>
+          </Button>
+        </div>
+
+        {/* Main Content */}
+        <div className="flex-1 flex items-center justify-center px-4 pb-8">
+          <div className="w-full max-w-md">
+            {/* Page Title */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+              className="text-center mb-8"
+            >
+              <div className="mx-auto h-16 w-16 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-blue-500/25">
+                <BookOpen className="h-8 w-8 text-white" />
+              </div>
+              <h2 className="text-2xl font-bold text-white mb-2">Welcome Back</h2>
+              <p className="text-slate-300">Sign in to access your examination platform</p>
+            </motion.div>
+
+            {/* Main Form Card */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.2 }}
+            >
+              <Card className="shadow-2xl border-0 bg-white">
+                <CardHeader className="text-center pb-6 border-b border-slate-100">
+                  <CardTitle className="text-xl font-semibold text-slate-900">
+                    Sign In
+                  </CardTitle>
+                  <CardDescription className="text-slate-600">
+                    Choose your account type to continue
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-8 space-y-6">
+                {/* User Type Selection */}
+                <Tabs 
+                  value={loginData.userType} 
+                  onValueChange={(value: string) => setLoginData((prev: any) => ({ 
+                    ...prev, 
+                    userType: value as UserType,
+                    loginType: getUserTypeInfo(value as UserType).loginTypes[0]
+                  }))}
+                  className="w-full"
+                >
+                  <TabsList className="grid w-full grid-cols-3 bg-slate-100 dark:bg-slate-700">
+                    <TabsTrigger value="admin" className="flex items-center gap-1 text-xs data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-800 dark:data-[state=active]:text-white">
+                      <Crown className="h-3 w-3" />
+                      Admin
+                    </TabsTrigger>
+                    <TabsTrigger value="parent" className="flex items-center gap-1 text-xs data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-800 dark:data-[state=active]:text-white">
+                      <User className="h-3 w-3" />
+                      Parent
+                    </TabsTrigger>
+                    <TabsTrigger value="student" className="flex items-center gap-1 text-xs">
+                      <GraduationCap className="h-3 w-3" />
+                      Student
+                    </TabsTrigger>
+                  </TabsList>
+
+                  <TabsContent value={loginData.userType} className="space-y-4 mt-6">
+                    <div className="text-center">
+                      <div className="flex items-center justify-center gap-2 text-blue-600 dark:text-blue-400 mb-2">
+                        {currentUserInfo.icon}
+                        <span className="font-medium">{currentUserInfo.title}</span>
+                      </div>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        {currentUserInfo.description}
+                      </p>
+                    </div>
+
+                    <form onSubmit={handleLogin} className="space-y-4">
+                      {/* Login Type Selection */}
+                      {currentUserInfo.loginTypes.length > 1 && (
+                        <div className="space-y-2">
+                          <Label htmlFor="loginType">Login Method</Label>
+                          <Select
+                            value={loginData.loginType}
+                            onValueChange={(value: string) => setLoginData((prev: any) => ({ ...prev, loginType: value as LoginType }))}
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {currentUserInfo.loginTypes.map((type) => (
+                                <SelectItem key={type} value={type}>
+                                  <div className="flex items-center gap-2">
+                                    {type === "email" && <Mail className="h-4 w-4" />}
+                                    {type === "phone" && <Phone className="h-4 w-4" />}
+                                    {type === "username" && <User className="h-4 w-4" />}
+                                    {type.charAt(0).toUpperCase() + type.slice(1)}
+                                  </div>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+
+                      {/* Identifier Input */}
+                      <div className="space-y-2">
+                        <Label htmlFor="identifier">
+                          {loginData.loginType.charAt(0).toUpperCase() + loginData.loginType.slice(1)}
+                        </Label>
+                        <div className="relative">
+                          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                            {getInputIcon()}
+                          </div>
+                          <Input
+                            id="identifier"
+                            type={loginData.loginType === "email" ? "email" : "text"}
+                            placeholder={getPlaceholder()}
+                            value={loginData.identifier}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => setLoginData((prev: any) => ({ ...prev, identifier: e.target.value }))}
+                            className="pl-10"
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      {/* Password Input */}
+                      <div className="space-y-2">
+                        <Label htmlFor="password">Password</Label>
+                        <div className="relative">
+                          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                            <Lock className="h-4 w-4" />
+                          </div>
+                          <Input
+                            id="password"
+                            type={showPassword ? "text" : "password"}
+                            placeholder="Enter your password"
+                            value={loginData.password}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => setLoginData((prev: any) => ({ ...prev, password: e.target.value }))}
+                            className="pl-10 pr-10"
+                            required
+                          />
+                          <button
+                            type="button"
+                            className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
+                            onClick={() => setShowPassword(!showPassword)}
+                          >
+                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Submit Button */}
+                      <Button
+                        type="submit"
+                        className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+                        disabled={loading}
+                      >
+                        {loading ? "Signing in..." : "Sign in"}
+                      </Button>
+                    </form>
+
+                    {/* Helper Text */}
+                    {loginData.userType === "student" && (
+                      <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                        <p className="text-sm text-blue-700 dark:text-blue-300">
+                          <strong>Students:</strong> Use the username provided by your parent or institution administrator.
+                        </p>
+                      </div>
+                    )}
+
+                    {loginData.userType === "parent" && loginData.loginType === "phone" && (
+                      <div className="p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                        <p className="text-sm text-emerald-700 dark:text-emerald-300">
+                          <strong>Phone Login:</strong> Enter your phone number in the format 254XXXXXXXXX or 07XXXXXXXX.
+                        </p>
+                      </div>
+                    )}
+                  </TabsContent>
+                </Tabs>
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          {/* Footer Links */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5, delay: 0.4 }}
+            className="mt-6"
+          >
+            <div className="text-center">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                Don't have an account?{" "}
+                <Link href="/auth/register" className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300">
+                  Register here
+                </Link>
+              </p>
+              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                Having trouble signing in?{" "}
+                <Link href="/auth/help" className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300">
+                  Get help
+                </Link>
+              </p>
+            </div>
+          </motion.div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  )
+}

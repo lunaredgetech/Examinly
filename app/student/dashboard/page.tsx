@@ -1,0 +1,371 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { useSession } from "next-auth/react"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Progress } from "@/components/ui/progress"
+import { Badge } from "@/components/ui/badge"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
+import { PlayCircle, Trophy, Clock, Book, BarChart3, User, BookOpen, Calendar, CheckCircle, AlertCircle, ArrowUpRight } from "lucide-react"
+import Link from "next/link"
+
+interface Exam {
+  id: string
+  title: string
+  subject: string
+  duration: number
+  totalMarks: number
+  status: "available" | "in-progress" | "completed"
+  score?: number
+  completedAt?: string
+}
+
+// Animation variants
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+      delayChildren: 0.2,
+    },
+  },
+}
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
+  },
+}
+
+export default function StudentDashboard() {
+  const { data: session } = useSession()
+  const [exams, setExams] = useState<Exam[]>([])
+  const [stats, setStats] = useState({
+    completedExams: 0,
+    averageScore: 0,
+    totalMarks: 0,
+    rank: 0,
+  })
+  const [selectedTab, setSelectedTab] = useState("overview")
+
+  useEffect(() => {
+    // Mock data - in production, fetch from API
+    setExams([
+      {
+        id: "1",
+        title: "Mathematics Term 1 Assessment",
+        subject: "Mathematics",
+        duration: 60,
+        totalMarks: 100,
+        status: "available",
+      },
+      {
+        id: "2",
+        title: "Science Quiz - Living Things",
+        subject: "Science",
+        duration: 30,
+        totalMarks: 50,
+        status: "completed",
+        score: 42,
+        completedAt: "2024-01-15",
+      },
+      {
+        id: "3",
+        title: "English Comprehension Test",
+        subject: "English",
+        duration: 45,
+        totalMarks: 75,
+        status: "completed",
+        score: 68,
+        completedAt: "2024-01-12",
+      },
+      {
+        id: "4",
+        title: "Kiswahili Insha",
+        subject: "Kiswahili",
+        duration: 90,
+        totalMarks: 100,
+        status: "in-progress",
+      },
+    ])
+
+    setStats({
+      completedExams: 2,
+      averageScore: 85.3,
+      totalMarks: 110,
+      rank: 5,
+    })
+  }, [])
+
+  const availableExams = exams.filter((exam) => exam.status === "available")
+  const completedExams = exams.filter((exam) => exam.status === "completed")
+  const inProgressExams = exams.filter((exam) => exam.status === "in-progress")
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "available":
+        return "blue"
+      case "in-progress":
+        return "orange"
+      case "completed":
+        return "green"
+      default:
+        return "default"
+    }
+  }
+
+  const getStatusText = (status: string) => {
+    switch (status) {
+      case "available":
+        return "Available"
+      case "in-progress":
+        return "In Progress"
+      case "completed":
+        return "Completed"
+      default:
+        return status
+    }
+  }
+
+  return (
+    <div className="p-6 space-y-6 md:p-8 bg-background">
+      {/* Dashboard Tabs */}
+      <div>
+        <Tabs defaultValue="overview" className="space-y-6" onValueChange={setSelectedTab}>
+          <TabsList className="grid w-full grid-cols-3 lg:w-[600px]">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="exams">Exams</TabsTrigger>
+            <TabsTrigger value="performance">Performance</TabsTrigger>
+          </TabsList>
+          
+          {/* Overview Tab */}
+          <TabsContent value="overview" className="space-y-6">
+            {/* Welcome Banner */}
+            <section>
+              <Card className="border-none bg-gradient-to-r from-blue-600 to-indigo-600 text-white overflow-hidden">
+                <CardContent className="p-6 md:p-8">
+                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div className="space-y-2">
+                      <h1 className="text-2xl md:text-3xl font-semibold font-heading">
+                        Welcome back, {session?.user?.name || "Student"}
+                      </h1>
+                      <p className="text-blue-100 max-w-lg">
+                        Track your academic progress, upcoming exams, and recent activities all in one place.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-3">
+                      <Button className="bg-white text-blue-700 hover:bg-blue-50">
+                        <BookOpen className="mr-2 h-4 w-4" /> Browse Courses
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </section>
+
+            {/* KPI Cards */}
+            <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <Card>
+                <CardContent className="p-6 flex flex-row items-center gap-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900">
+                    <Book className="h-6 w-6 text-blue-600 dark:text-blue-200" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Exams Completed</p>
+                    <h3 className="text-2xl font-bold">{stats.completedExams}</h3>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card>
+                <CardContent className="p-6 flex flex-row items-center gap-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900">
+                    <Trophy className="h-6 w-6 text-emerald-600 dark:text-emerald-200" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Average Score</p>
+                    <h3 className="text-2xl font-bold">{stats.averageScore}%</h3>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card>
+                <CardContent className="p-6 flex flex-row items-center gap-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900">
+                    <BarChart3 className="h-6 w-6 text-amber-600 dark:text-amber-200" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Total Marks</p>
+                    <h3 className="text-2xl font-bold">{stats.totalMarks}</h3>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card>
+                <CardContent className="p-6 flex flex-row items-center gap-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900">
+                    <Trophy className="h-6 w-6 text-purple-600 dark:text-purple-200" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Class Rank</p>
+                    <h3 className="text-2xl font-bold">#{stats.rank}</h3>
+                  </div>
+                </CardContent>
+              </Card>
+            </section>
+
+        {/* Available Exams */}
+        {availableExams.length > 0 && (
+          <Card className="mb-6">
+            <CardHeader className="pb-2">
+              <CardTitle>Available Exams</CardTitle>
+              <CardDescription>Exams you can take now</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {availableExams.map((exam) => (
+                  <Card key={exam.id} className="border border-blue-200 hover:border-blue-400 transition-colors">
+                    <CardContent className="p-4">
+                      <div className="mb-4">
+                        <h4 className="text-lg font-semibold mb-2">{exam.title}</h4>
+                        <Badge className="mb-2 bg-blue-100 text-blue-700" variant="secondary">
+                          {exam.subject}
+                        </Badge>
+                        <div className="space-y-1">
+                          <div className="flex items-center text-sm text-muted-foreground">
+                            <Clock className="mr-2 h-4 w-4" /> {exam.duration} minutes
+                          </div>
+                          <div className="flex items-center text-sm text-muted-foreground">
+                            <Trophy className="mr-2 h-4 w-4" /> {exam.totalMarks} marks
+                          </div>
+                        </div>
+                      </div>
+                      <Button className="w-full bg-blue-600 hover:bg-blue-700">
+                        <PlayCircle className="mr-2 h-4 w-4" /> Start Exam
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* In Progress Exams */}
+        {inProgressExams.length > 0 && (
+          <Card className="mb-6">
+            <CardHeader className="pb-2">
+              <CardTitle>Continue Your Exams</CardTitle>
+              <CardDescription>Exams you've already started</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {inProgressExams.map((exam) => (
+                  <Card key={exam.id} className="border border-orange-200">
+                    <CardContent className="p-4">
+                      <div className="flex justify-between items-start mb-4">
+                        <div>
+                          <h4 className="text-lg font-semibold mb-2">{exam.title}</h4>
+                          <Badge className="mb-2 bg-orange-100 text-orange-700" variant="secondary">
+                            In Progress
+                          </Badge>
+                        </div>
+                      </div>
+                      <Button className="w-full bg-orange-600 hover:bg-orange-700">Continue Exam</Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Recent Results */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle>Recent Results</CardTitle>
+            <CardDescription>Your recent exam performances</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {completedExams.map((exam) => (
+                <div key={exam.id} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+                  <div className="flex justify-between items-start mb-3">
+                    <div>
+                      <h5 className="text-base font-medium mb-1">{exam.title}</h5>
+                      <span className="text-sm text-muted-foreground">{exam.subject}</span>
+                    </div>
+                    <Badge className={
+                      exam.status === "completed"
+                        ? "bg-green-100 text-green-700"
+                        : exam.status === "in-progress"
+                        ? "bg-orange-100 text-orange-700"
+                        : "bg-blue-100 text-blue-700"
+                    } variant="secondary">
+                      {getStatusText(exam.status)}
+                    </Badge>
+                  </div>
+
+                  {exam.score && (
+                    <div className="mb-3">
+                      <div className="flex justify-between mb-2">
+                        <span>Score</span>
+                        <span className="font-semibold text-green-600">
+                          {exam.score}/{exam.totalMarks} ({((exam.score / exam.totalMarks) * 100).toFixed(1)}%)
+                        </span>
+                      </div>
+                      <Progress value={(exam.score / exam.totalMarks) * 100} />
+                    </div>
+                  )}
+
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-muted-foreground">Completed: {exam.completedAt}</span>
+                    <Button size="sm" variant="outline">View Details</Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+          <CardFooter className="flex justify-center border-t pt-6">
+            <Button variant="outline">View All Results</Button>
+          </CardFooter>
+        </Card>
+          </TabsContent>
+          
+          {/* Exams Tab */}
+          <TabsContent value="exams" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>All Exams</CardTitle>
+                <CardDescription>View all your exams in one place</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">This tab will contain a comprehensive list of all your exams.</p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+          
+          {/* Performance Tab */}
+          <TabsContent value="performance" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Performance Analytics</CardTitle>
+                <CardDescription>Track your academic progress over time</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">This tab will contain charts and analytics about your performance.</p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  )
+}

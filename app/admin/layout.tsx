@@ -1,0 +1,136 @@
+"use client"
+
+import { useSession } from "next-auth/react"
+import { redirect } from "next/navigation"
+import { useEffect, useState } from "react"
+import { 
+  Home, 
+  Users, 
+  BookOpen, 
+  Calendar,
+  Settings,
+  UserPlus,
+  CreditCard,
+  FileText,
+  GraduationCap
+} from "lucide-react"
+import { Role } from "@prisma/client"
+
+import { DashboardLayout } from "@/components/dashboard/dashboard-layout"
+
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  const { data: session, status } = useSession()
+  const [isMounted, setIsMounted] = useState(false)
+  
+  // Handle hydration issues by waiting for client-side mount
+  useEffect(() => {
+    setIsMounted(true)
+  }, [])
+
+  // Redirect to login if not authenticated
+  if (status === "unauthenticated") {
+    redirect("/auth/login?callbackUrl=/admin/dashboard")
+  }
+
+  if (!isMounted) {
+    // Return a simple loading state that won't cause hydration mismatch
+    return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
+      </div>
+    )
+  }
+
+  const isSuper = session?.user?.role === Role.SUPER_ADMIN
+
+  // Base navigation items for all admin types
+  const baseNavItems = [
+    {
+      href: "/admin/dashboard",
+      icon: Home,
+      label: "Dashboard",
+    },
+    {
+      href: "/admin/users",
+      icon: Users,
+      label: "User Management",
+    },
+    {
+      href: "/admin/grades",
+      icon: GraduationCap,
+      label: "Grades/Class",
+    },
+    {
+      href: "/admin/courses",
+      icon: BookOpen,
+      label: "Courses",
+    },
+    {
+      href: "/admin/exams",
+      icon: FileText,
+      label: "Exams",
+      children: [
+        {
+          href: "/admin/exams",
+          label: "All Exams",
+        },
+        {
+          href: "/admin/exam-builder",
+          label: "Exam Builder",
+        },
+        {
+          href: "/admin/exams/create",
+          label: "Create Exam",
+        }
+      ]
+    },
+    {
+      href: "/admin/study-materials",
+      icon: FileText,
+      label: "Study Materials",
+    },
+    {
+      href: "/admin/schedules",
+      icon: Calendar,
+      label: "Schedules",
+    }
+  ]
+  
+  // Super admin specific navigation items
+  const superAdminItems = [
+    {
+      href: "/admin/dashboard/invitations",
+      icon: UserPlus,
+      label: "Invitations",
+    },
+    {
+      href: "/admin/billing",
+      icon: CreditCard,
+      label: "Billing & Payments",
+    }
+  ]
+  
+  // Settings is common for both
+  const commonItems = [
+    {
+      href: "/admin/settings",
+      icon: Settings,
+      label: "Settings",
+    }
+  ]
+  
+  // Combine the navigation items based on role
+  const navItems = isSuper 
+    ? [...baseNavItems, ...superAdminItems, ...commonItems]
+    : [...baseNavItems, ...commonItems]
+
+  return (
+    <DashboardLayout 
+      navItems={navItems} 
+      dashboardType="admin"
+      userRole={isSuper ? "Super Administrator" : "Examiner"}
+    >
+      {children}
+    </DashboardLayout>
+  )
+}

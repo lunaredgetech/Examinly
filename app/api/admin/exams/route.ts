@@ -1,0 +1,237 @@
+import { type NextRequest, NextResponse } from "next/server"
+import { getServerSession } from "next-auth"
+import { z } from "zod"
+import { prisma } from "@/lib/prisma"
+import { authOptions } from "@/lib/auth"
+
+// Define validation schema for creating/updating exams
+const questionMediaSchema = z.object({
+  type: z.string(),
+  url: z.string(),
+  filename: z.string(),
+  caption: z.string().optional(),
+})
+
+const questionSchema = z.object({
+  // frontend may send temporary client ids which we ignore on server
+  id: z.string().optional(),
+  type: z.string(),
+  question: z.string(),
+  marks: z.number().int().optional().default(1),
+  difficulty: z.string().optional().default('MEDIUM'),
+  order: z.number().int().optional(),
+  settings: z.any().optional(),
+  content: z.any().optional(),
+  media: z.array(questionMediaSchema).optional(),
+  tags: z.array(z.string()).optional().default([]),
+  explanation: z.string().optional(),
+})
+
+const createExamSchema = z.object({
+  title: z.string().min(1, "Exam title is required"),
+  description: z.string().optional(),
+  subject: z.string().min(1, "Subject is required").optional(),
+  duration: z.number().int().positive("Duration must be a positive number").optional().default(60),
+  totalMarks: z.number().int().positive("Total marks must be a positive number").optional().default(0),
+  passMarks: z.number().int().min(0, "Pass marks cannot be negative").optional().default(0),
+  isPublished: z.boolean().optional().default(false),
+  // Frontend sometimes sends gradeId instead of classId; accept both and resolve server-side.
+  // Frontend uses a single Grade/Class dropdown. Accept gradeId and require it.
+  gradeId: z.string().min(1, 'Grade is required'),
+  courseId: z.string().min(1, "Course ID is required"),
+  maxAttempts: z.number().int().optional().default(1),
+  instructions: z.string().optional(),
+  timeWarnings: z.array(z.number()).optional(),
+  proctoringEnabled: z.boolean().optional(),
+  lockdownMode: z.boolean().optional(),
+  antiCheating: z.any().optional(),
+  // Freeform settings object for accessibility & accommodations
+  settings: z.any().optional(),
+  questions: z.array(questionSchema).optional(),
+})
+
+export async function GET(request: NextRequest) {
+  try {
+    const session = await getServerSession(authOptions)
+    
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Only admins and examiners can view exams
+    if (!["SUPER_ADMIN", "EXAMINER", "INSTITUTION_ADMIN"].includes(session.user.role)) {
+      return NextResponse.json({ error: "Permission denied" }, { status: 403 })
+    }
+
+  const { searchParams } = new URL(request.url)
+  const courseId = searchParams.get('courseId')
+  const classId = searchParams.get('classId')
+    const isPublished = searchParams.get('isPublished')
+
+    const where: any = {}
+    if (courseId) where.courseId = courseId
+    if (classId) where.classId = classId
+    if (isPublished !== null) where.isPublished = isPublished === 'true'
+
+    const exams = await prisma.exam.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        creator: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          }
+        },
+        course: {
+          select: {
+            id: true,
+            name: true,
+            code: true,
+          }
+        },
+        class: {
+          select: {
+            id: true,
+            name: true,
+            level: true,
+          }
+        },
+        _count: {
+          select: {
+            questions: true,
+            results: true,
+          }
+        }
+      }
+    })
+
+    return NextResponse.json({ exams })
+  } catch (error) {
+    console.error("Error fetching exams:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+  console.debug('[api/admin/exams] POST received:', { url: request.url, method: request.method })
+    const session = await getServerSession(authOptions)
+    
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Only admins and examiners can create exams
+    if (!["SUPER_ADMIN", "EXAMINER", "INSTITUTION_ADMIN"].includes(session.user.role)) {
+      return NextResponse.json({ error: "Permission denied. Only administrators and examiners can create exams." }, { status: 403 })
+    }
+
+    const body = await request.json()
+  console.debug('[api/admin/exams] request body:', body)
+  const examData = createExamSchema.parse(body)
+
+    // Validate that pass marks don't exceed total marks
+    if (examData.passMarks > examData.totalMarks) {
+      return NextResponse.json({ 
+        error: "Pass marks cannot exceed total marks" 
+      }, { status: 400 })
+    }
+
+    // Resolve class from gradeId (frontend sends gradeId only). If no class exists, create a default one.
+    const gradeEntity = await prisma.grade.findUnique({ where: { id: examData.gradeId } })
+    if (!gradeEntity) {
+      return NextResponse.json({ error: 'Grade not found' }, { status: 404 })
+    }
+
+    let classEntity = await prisma.class.findFirst({ where: { gradeId: gradeEntity.id } })
+    if (!classEntity) {
+      // Create a default class for this grade to satisfy FK (name/level derived from grade)
+      classEntity = await prisma.class.create({
+        data: {
+          name: gradeEntity.name,
+          level: String(gradeEntity.level),
+          curriculum: gradeEntity.curriculum,
+          gradeId: gradeEntity.id,
+        }
+      })
+    }
+
+    const classIdToUse = classEntity.id
+
+    // Validate course exists
+    const courseEntity = await prisma.course.findUnique({ where: { id: examData.courseId } })
+    if (!courseEntity) {
+      console.warn('[api/admin/exams] Course not found for id=', examData.courseId)
+      return NextResponse.json({ error: 'Course not found' }, { status: 404 })
+    }
+    // Ensure course belongs to same grade
+    if (courseEntity.gradeId !== gradeEntity.id) {
+      return NextResponse.json({ error: "Course not found for specified grade" }, { status: 404 })
+    }
+
+    // Build nested create for questions (if any)
+    const questionsData = (examData.questions ?? []).map((q: any) => ({
+      question: q.question,
+      type: q.type,
+      marks: q.marks ?? 1,
+      order: q.order ?? 0,
+      difficulty: q.difficulty ?? 'MEDIUM',
+      options: q.content?.options ?? null,
+      correctAnswer: q.content?.correctAnswer ?? null,
+      explanation: q.explanation ?? null,
+      settings: q.settings ?? null,
+      tags: q.tags ?? [],
+      questionMedia: q.media && q.media.length > 0 ? {
+        create: q.media.map((m: any, idx: number) => ({
+          type: m.type,
+          url: m.url,
+          filename: m.filename,
+          mimeType: m.mimeType ?? '',
+          size: m.size ?? null,
+          alt: m.caption ?? null,
+          caption: m.caption ?? null,
+          order: idx,
+        }))
+      } : undefined,
+    }))
+
+    const exam = await prisma.exam.create({
+      data: {
+        title: examData.title,
+        description: examData.description ?? undefined,
+        subject: examData.subject ?? courseEntity.name,
+        duration: examData.duration ?? 60,
+        totalMarks: examData.totalMarks ?? 0,
+        passMarks: examData.passMarks ?? 0,
+        isPublished: examData.isPublished ?? false,
+  maxAttempts: examData.maxAttempts ?? 1,
+        creatorId: session.user.id,
+  classId: classIdToUse,
+        courseId: examData.courseId,
+  // persist questions and settings (json)
+  questions: questionsData.length > 0 ? { create: questionsData } : undefined,
+  settings: examData.settings ?? undefined,
+      } as any,
+      include: {
+        creator: { select: { id: true, name: true, email: true } },
+        course: { select: { id: true, name: true, code: true } },
+        class: { select: { id: true, name: true, level: true } },
+        _count: { select: { questions: true, results: true } },
+      },
+    })
+
+    return NextResponse.json({ exam }, { status: 201 })
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ 
+        error: "Validation error", 
+        details: error.errors 
+      }, { status: 400 })
+    }
+
+    console.error("Error creating exam:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}

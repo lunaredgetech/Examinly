@@ -1,0 +1,603 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { 
+  Users, 
+  UserPlus, 
+  UserCheck, 
+  UserMinus, 
+  Filter, 
+  Search, 
+  Download, 
+  Mail, 
+  MoreHorizontal,
+  Edit,
+  Trash,
+  UserX,
+  CheckCircle,
+  AlertCircle,
+  Loader2,
+  Plus
+} from "lucide-react"
+import { useSession } from "next-auth/react"
+import { Role } from "@prisma/client"
+import { toast } from "@/hooks/use-toast"
+
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuItem, 
+  DropdownMenuLabel, 
+  DropdownMenuSeparator, 
+  DropdownMenuTrigger 
+} from "@/components/ui/dropdown-menu"
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Badge } from "@/components/ui/badge"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { AddUserDialog } from "@/components/admin/add-user-dialog"
+
+interface UserData {
+  id: string
+  name: string
+  email: string
+  role: Role
+  status: "active" | "inactive" | "pending"
+  emailVerified: Date | null
+  createdAt: Date
+  institution?: {
+    id: string
+    name: string
+  }
+  parent?: {
+    id: string
+    name: string
+  }
+  students?: Array<{
+    id: string
+    name: string
+  }>
+  _count?: {
+    students: number
+    examResults: number
+  }
+}
+
+export default function UsersPage() {
+  const { data: session } = useSession()
+  const isSuper = session?.user?.role === Role.SUPER_ADMIN
+  const [users, setUsers] = useState<UserData[]>([])
+  const [loading, setLoading] = useState(true)
+  const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState("all")
+  const [searchQuery, setSearchQuery] = useState("")
+  const [roleFilter, setRoleFilter] = useState("all")
+  const [statusFilter, setStatusFilter] = useState("all")
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([])
+  const [deleteUserId, setDeleteUserId] = useState<string | null>(null)
+  const [userToDelete, setUserToDelete] = useState<UserData | null>(null)
+  const [showAddUser, setShowAddUser] = useState(false)
+
+  // Fetch users from API
+  const fetchUsers = async () => {
+    try {
+      setLoading(true)
+      const params = new URLSearchParams({
+        page: '1',
+        limit: '100', // Get more users for now
+        ...(searchQuery && { search: searchQuery }),
+        ...(roleFilter !== 'all' && { role: roleFilter }),
+        ...(statusFilter !== 'all' && { status: statusFilter })
+      })
+
+      const response = await fetch(`/api/admin/users?${params}`)
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to fetch users')
+      }
+
+      setUsers(data.users)
+    } catch (error) {
+      console.error('Error fetching users:', error)
+      toast({
+        title: "Error",
+        description: "Failed to load users. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Load users on component mount and when filters change
+  useEffect(() => {
+    fetchUsers()
+  }, [searchQuery, roleFilter, statusFilter])
+
+  // Debounce search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchUsers()
+    }, 500)
+
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  const handleUserAction = async (userId: string, action: 'activate' | 'deactivate' | 'delete') => {
+    try {
+      setActionLoading(userId)
+
+      if (action === 'delete') {
+        const response = await fetch(`/api/admin/users/${userId}`, {
+          method: 'DELETE'
+        })
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Failed to delete user')
+        }
+
+        toast({
+          title: "Success",
+          description: "User deleted successfully.",
+        })
+        
+        // Remove user from list
+        setUsers(users.filter(user => user.id !== userId))
+      } else {
+        const response = await fetch(`/api/admin/users/${userId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            [action]: true
+          })
+        })
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.error || `Failed to ${action} user`)
+        }
+
+        toast({
+          title: "Success",
+          description: `User ${action}d successfully.`,
+        })
+
+        // Update user in list
+        setUsers(users.map(user => 
+          user.id === userId 
+            ? { ...user, status: action === 'activate' ? 'active' : 'pending', emailVerified: action === 'activate' ? new Date() : null }
+            : user
+        ))
+      }
+    } catch (error) {
+      console.error(`Error ${action}ing user:`, error)
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : `Failed to ${action} user`,
+        variant: "destructive",
+      })
+    } finally {
+      setActionLoading(null)
+      setDeleteUserId(null)
+      setUserToDelete(null)
+    }
+  }
+
+  const handleUserAdded = (newUser: UserData) => {
+    setUsers([newUser, ...users])
+  }
+
+  // Filter users based on search query and filters
+  const filteredUsers = users.filter(user => {
+    const matchesSearch = 
+      searchQuery === "" ||
+      user.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      user.email?.toLowerCase().includes(searchQuery.toLowerCase())
+    
+    const matchesRole = 
+      roleFilter === "all" || 
+      user.role === roleFilter
+    
+    const matchesStatus = 
+      statusFilter === "all" || 
+      user.status === statusFilter
+    
+    return matchesSearch && matchesRole && matchesStatus
+  })
+
+  // Helper to format role names
+  const formatRole = (role: Role) => {
+    return role.replace(/_/g, ' ').replace(/\w\S*/g, (txt) => {
+      return txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+    })
+  }
+
+  // Helper to get status badge
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "active":
+        return <Badge className="bg-green-100 text-green-700" variant="secondary">Active</Badge>
+      case "inactive":
+        return <Badge className="bg-slate-100 text-slate-700" variant="secondary">Inactive</Badge>
+      case "pending":
+        return <Badge className="bg-orange-100 text-orange-700" variant="secondary">Pending</Badge>
+      default:
+        return <Badge variant="outline">{status}</Badge>
+    }
+  }
+
+  // Helper to format date
+  const formatDate = (date: Date | string) => {
+    return new Date(date).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    })
+  }
+
+  return (
+    <div className="p-6 space-y-6 md:p-8">
+      <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-6">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-semibold mb-2">User Management</h1>
+          <p className="text-muted-foreground">
+            Manage system users, their roles, and permissions
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Button 
+            className="bg-blue-600 hover:bg-blue-700"
+            onClick={() => setShowAddUser(true)}
+          >
+            <UserPlus className="mr-2 h-4 w-4" /> Add New User
+          </Button>
+          <Button variant="outline">
+            <Download className="mr-2 h-4 w-4" /> Export Users
+          </Button>
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
+            <div>
+              <CardTitle>System Users</CardTitle>
+              <CardDescription>Manage all users across the platform</CardDescription>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="relative">
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search users..."
+                  className="pl-8 w-full sm:w-[250px]"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Select value={roleFilter} onValueChange={setRoleFilter}>
+                  <SelectTrigger className="w-[130px]">
+                    <span className="flex items-center">
+                      <Filter className="mr-2 h-3.5 w-3.5" />
+                      <span>Role</span>
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Roles</SelectItem>
+                    <SelectItem value="SUPER_ADMIN">Super Admin</SelectItem>
+                    <SelectItem value="EXAMINER">Examiner</SelectItem>
+                    <SelectItem value="INSTITUTION_ADMIN">Institution Admin</SelectItem>
+                    <SelectItem value="PARENT">Parent</SelectItem>
+                    <SelectItem value="STUDENT">Student</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="w-[130px]">
+                    <span className="flex items-center">
+                      <Filter className="mr-2 h-3.5 w-3.5" />
+                      <span>Status</span>
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="inactive">Inactive</SelectItem>
+                    <SelectItem value="pending">Pending</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="mb-4">
+              <TabsTrigger value="all" className="flex items-center">
+                <Users className="mr-2 h-4 w-4" />
+                All Users
+              </TabsTrigger>
+              <TabsTrigger value="active" className="flex items-center">
+                <UserCheck className="mr-2 h-4 w-4" />
+                Active
+              </TabsTrigger>
+              <TabsTrigger value="pending" className="flex items-center">
+                <AlertCircle className="mr-2 h-4 w-4" />
+                Pending
+              </TabsTrigger>
+              <TabsTrigger value="inactive" className="flex items-center">
+                <UserX className="mr-2 h-4 w-4" />
+                Inactive
+              </TabsTrigger>
+            </TabsList>
+
+            {/* All Tabs share the same content, just filtered differently */}
+            {["all", "active", "pending", "inactive"].map((tab) => (
+              <TabsContent key={tab} value={tab} className="m-0">
+                {loading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                    <span className="ml-2">Loading users...</span>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-[250px]">Name</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead>Institution</TableHead>
+                        <TableHead>Join Date</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredUsers
+                        .filter(user => tab === "all" || user.status === tab)
+                        .map((user) => (
+                          <TableRow key={user.id}>
+                            <TableCell className="font-medium">
+                              <div>
+                                <div className="font-medium">{user.name}</div>
+                                {user._count && user._count.students > 0 && (
+                                  <div className="text-xs text-muted-foreground">
+                                    {user._count.students} students
+                                  </div>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell>{user.email}</TableCell>
+                            <TableCell>{formatRole(user.role)}</TableCell>
+                            <TableCell>
+                              {user.institution ? (
+                                <span className="text-sm">{user.institution.name}</span>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">No institution</span>
+                              )}
+                            </TableCell>
+                            <TableCell>{formatDate(user.createdAt)}</TableCell>
+                            <TableCell>{getStatusBadge(user.status)}</TableCell>
+                            <TableCell className="text-right">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" size="sm" disabled={actionLoading === user.id}>
+                                    {actionLoading === user.id ? (
+                                      <Loader2 className="h-4 w-4 animate-spin" />
+                                    ) : (
+                                      <MoreHorizontal className="h-4 w-4" />
+                                    )}
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                  <DropdownMenuItem className="flex items-center">
+                                    <Edit className="mr-2 h-4 w-4" /> Edit User
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem className="flex items-center">
+                                    <Mail className="mr-2 h-4 w-4" /> Email User
+                                  </DropdownMenuItem>
+                                  {user.status === "active" ? (
+                                    <DropdownMenuItem 
+                                      className="flex items-center text-amber-600"
+                                      onClick={() => handleUserAction(user.id, 'deactivate')}
+                                    >
+                                      <UserMinus className="mr-2 h-4 w-4" /> Deactivate
+                                    </DropdownMenuItem>
+                                  ) : (
+                                    <DropdownMenuItem 
+                                      className="flex items-center text-green-600"
+                                      onClick={() => handleUserAction(user.id, 'activate')}
+                                    >
+                                      <UserCheck className="mr-2 h-4 w-4" /> Activate
+                                    </DropdownMenuItem>
+                                  )}
+                                  <DropdownMenuSeparator />
+                                  {isSuper && user.id !== session?.user?.id && (
+                                    <DropdownMenuItem 
+                                      className="flex items-center text-destructive"
+                                      onClick={() => {
+                                        setDeleteUserId(user.id)
+                                        setUserToDelete(user)
+                                      }}
+                                    >
+                                      <Trash className="mr-2 h-4 w-4" /> Delete
+                                    </DropdownMenuItem>
+                                  )}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      {filteredUsers.filter(user => tab === "all" || user.status === tab).length === 0 && !loading && (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                            No users found matching your criteria
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                )}
+              </TabsContent>
+            ))}
+          </Tabs>
+        </CardContent>
+        <CardFooter className="flex justify-between border-t px-6 py-4">
+          <div className="text-sm text-muted-foreground">
+            Showing {filteredUsers.length} of {users.length} users
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" disabled>Previous</Button>
+            <Button variant="outline" size="sm" disabled>Next</Button>
+          </div>
+        </CardFooter>
+      </Card>
+
+      {isSuper && (
+        <Card>
+          <CardHeader>
+            <CardTitle>User Role Management</CardTitle>
+            <CardDescription>Manage role permissions and access levels</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-4">
+                <div className="flex justify-between items-center p-4 border rounded-lg">
+                  <div className="flex items-center">
+                    <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center mr-3">
+                      <Users className="h-5 w-5 text-blue-700" />
+                    </div>
+                    <div>
+                      <h3 className="font-medium">Super Admin</h3>
+                      <p className="text-sm text-muted-foreground">Full system access</p>
+                    </div>
+                  </div>
+                  <Button variant="outline" size="sm">Manage</Button>
+                </div>
+                <div className="flex justify-between items-center p-4 border rounded-lg">
+                  <div className="flex items-center">
+                    <div className="h-10 w-10 rounded-full bg-purple-100 flex items-center justify-center mr-3">
+                      <Users className="h-5 w-5 text-purple-700" />
+                    </div>
+                    <div>
+                      <h3 className="font-medium">Examiner</h3>
+                      <p className="text-sm text-muted-foreground">Exam creation and management</p>
+                    </div>
+                  </div>
+                  <Button variant="outline" size="sm">Manage</Button>
+                </div>
+              </div>
+              <div className="space-y-4">
+                <div className="flex justify-between items-center p-4 border rounded-lg">
+                  <div className="flex items-center">
+                    <div className="h-10 w-10 rounded-full bg-green-100 flex items-center justify-center mr-3">
+                      <Users className="h-5 w-5 text-green-700" />
+                    </div>
+                    <div>
+                      <h3 className="font-medium">Institution Admin</h3>
+                      <p className="text-sm text-muted-foreground">Institution management</p>
+                    </div>
+                  </div>
+                  <Button variant="outline" size="sm">Manage</Button>
+                </div>
+                <div className="flex justify-between items-center p-4 border rounded-lg">
+                  <div className="flex items-center">
+                    <div className="h-10 w-10 rounded-full bg-amber-100 flex items-center justify-center mr-3">
+                      <Users className="h-5 w-5 text-amber-700" />
+                    </div>
+                    <div>
+                      <h3 className="font-medium">Parent & Student</h3>
+                      <p className="text-sm text-muted-foreground">Exam taking and results</p>
+                    </div>
+                  </div>
+                  <Button variant="outline" size="sm">Manage</Button>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!deleteUserId} onOpenChange={() => setDeleteUserId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure you want to delete this user?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete{" "}
+              <strong>{userToDelete?.name}</strong> ({userToDelete?.email}) and remove all associated data.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => {
+              setDeleteUserId(null)
+              setUserToDelete(null)
+            }}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteUserId && handleUserAction(deleteUserId, 'delete')}
+              className="bg-red-600 hover:bg-red-700"
+              disabled={!!actionLoading}
+            >
+              {actionLoading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete User'
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Add User Dialog */}
+      <AddUserDialog
+        open={showAddUser}
+        onOpenChange={setShowAddUser}
+        onUserAdded={handleUserAdded}
+        userRole={session?.user?.role as Role}
+      />
+    </div>
+  )
+}

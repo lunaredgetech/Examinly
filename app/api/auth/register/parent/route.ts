@@ -1,0 +1,183 @@
+import { type NextRequest, NextResponse } from "next/server"
+import bcrypt from "bcryptjs"
+import { prisma } from "@/lib/prisma"
+import { Role, type PlanType, PaymentStatus } from "@prisma/client"
+import { z } from "zod"
+
+const parentRegistrationSchema = z.object({
+  parent: z.object({
+    name: z.string().min(1, "Name is required"),
+    email: z.string().email("Invalid email address"),
+    phone: z.string().min(10, "Phone number must be at least 10 digits"),
+    password: z.string().min(8, "Password must be at least 8 characters"),
+  }),
+  students: z.array(
+    z.object({
+      name: z.string().min(1, "Student name is required"),
+      classId: z.string().min(1, "Class is required"),
+      username: z.string().min(3, "Username must be at least 3 characters"),
+      password: z.string().min(6, "Student password must be at least 6 characters"),
+    }),
+  ),
+  plan: z.object({
+    planType: z.enum(["FREE_TRIAL", "PER_TERM", "YEARLY"]),
+    amount: z.number().min(0),
+  }),
+  payment: z.object({
+    phoneNumber: z.string().optional(),
+    paymentMethod: z.string().default("mpesa"),
+  }),
+})
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json()
+    const validatedData = parentRegistrationSchema.parse(body)
+
+    const { parent, students, plan, payment } = validatedData
+
+    // Check if email already exists
+    const existingUser = await prisma.user.findUnique({
+      where: { email: parent.email },
+    })
+
+    if (existingUser) {
+      return NextResponse.json({ error: "This email is already registered. Please use a different email or try signing in." }, { status: 400 })
+    }
+
+    // Check if phone already exists
+    const existingPhone = await prisma.user.findUnique({
+      where: { phone: parent.phone },
+    })
+
+    if (existingPhone) {
+      return NextResponse.json({ error: "This phone number is already registered. Please use a different number or try signing in." }, { status: 400 })
+    }
+
+    // Hash parent password
+    const hashedPassword = await bcrypt.hash(parent.password, 12)
+
+    // Start transaction
+    const result = await prisma.$transaction(async (tx) => {
+      // Create parent user
+      const parentUser = await tx.user.create({
+        data: {
+          name: parent.name,
+          email: parent.email,
+          phone: parent.phone,
+          password: hashedPassword,
+          role: Role.PARENT,
+          emailVerified: new Date(), // In production, implement email verification
+          phoneVerified: new Date(), // In production, implement phone verification
+        },
+      })
+
+      // Create parent plan
+      const parentPlan = await tx.parentPlan.create({
+        data: {
+          parentId: parentUser.id,
+          planType: plan.planType as PlanType,
+          studentsCount: students.length,
+          amount: plan.amount,
+          paymentStatus: plan.amount === 0 ? PaymentStatus.COMPLETED : PaymentStatus.PENDING,
+          startDate: new Date(),
+          endDate: new Date(Date.now() + (plan.planType === "YEARLY" ? 365 : 90) * 24 * 60 * 60 * 1000),
+        },
+      })
+
+      // Create student users
+      const createdStudents = []
+      for (const student of students) {
+        // Check if username is unique within parent's students
+        const existingUsername = await tx.user.findFirst({
+          where: {
+            username: student.username,
+            parentId: parentUser.id,
+          },
+        })
+
+        if (existingUsername) {
+          throw new Error(`Username "${student.username}" already exists for this parent`)
+        }
+
+        // Find class
+        const classRecord = await tx.class.findFirst({
+          where: { name: student.classId },
+        })
+
+        if (!classRecord) {
+          throw new Error(`Class "${student.classId}" not found`)
+        }
+
+        const hashedStudentPassword = await bcrypt.hash(student.password, 12)
+
+        const studentUser = await tx.user.create({
+          data: {
+            name: student.name,
+            username: student.username,
+            password: hashedStudentPassword,
+            role: Role.STUDENT,
+            parentId: parentUser.id,
+            classId: classRecord.id,
+          },
+        })
+
+        createdStudents.push({
+          id: studentUser.id,
+          name: studentUser.name,
+          username: studentUser.username,
+          class: classRecord.name,
+        })
+      }
+
+      return {
+        parent: {
+          id: parentUser.id,
+          name: parentUser.name,
+          email: parentUser.email,
+          phone: parentUser.phone,
+        },
+        students: createdStudents,
+        plan: {
+          id: parentPlan.id,
+          planType: parentPlan.planType,
+          paymentStatus: parentPlan.paymentStatus,
+        },
+      }
+    })
+
+    // In production, trigger payment processing here if amount > 0
+    if (plan.amount > 0) {
+      // Mock payment processing
+      console.log("Processing payment:", {
+        amount: plan.amount,
+        phoneNumber: payment.phoneNumber,
+        method: payment.paymentMethod,
+      })
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Parent and students registered successfully",
+      data: result,
+    })
+  } catch (error) {
+    console.error("Parent registration error:", error)
+
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        {
+          error: "Validation error",
+          details: error.errors,
+        },
+        { status: 400 },
+      )
+    }
+
+    if (error instanceof Error) {
+      return NextResponse.json({ error: error.message }, { status: 400 })
+    }
+
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}

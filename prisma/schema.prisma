@@ -1,0 +1,482 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  EXAMINER
+  INSTITUTION_ADMIN
+  PARENT
+  STUDENT
+}
+
+enum PlanType {
+  FREE_TRIAL
+  PER_TERM
+  YEARLY
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  SHORT_ANSWER
+  ESSAY
+  FILL_IN_THE_BLANK
+  MATCHING
+  DRAG_AND_DROP
+  DRAWING
+  MATHEMATICAL_EXPRESSION
+  FILE_UPLOAD
+  AUDIO_RESPONSE
+  VIDEO_RESPONSE
+  ORDERING
+  HOTSPOT
+  CLOZE_TEST
+}
+
+enum MediaType {
+  IMAGE
+  AUDIO
+  VIDEO
+  DOCUMENT
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  phone         String?   @unique
+  username      String?   @unique
+  emailVerified DateTime?
+  phoneVerified DateTime?
+  image         String?
+  password      String
+  role          Role      @default(STUDENT)
+  // Notification preferences
+  emailNotifications Boolean  @default(true)
+  smsNotifications   Boolean  @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  accounts      Account[]
+  sessions      Session[]
+  
+  // Parent-specific relations
+  students      User[] @relation("ParentStudents")
+  
+  // Invitations sent by this user
+  sentInvitations Invitation[]
+  parentPlan    ParentPlan?
+  
+  // Institution-specific relations
+  ownedInstitution Institution? @relation("InstitutionOwner")
+  institution   Institution?  @relation("InstitutionStudents", fields: [institutionId], references: [id])
+  institutionId String?
+  
+  // Student-specific relations
+  parent        User?     @relation("ParentStudents", fields: [parentId], references: [id])
+  parentId      String?
+  class         Class?    @relation(fields: [classId], references: [id])
+  classId       String?
+  
+  // Exam relations
+  examResults   ExamResult[]
+  createdExams  Exam[]    @relation("ExamCreator")
+  createdSchedules ExamSchedule[] @relation("ScheduleCreator")
+  // Study materials created by this user
+  studyMaterials StudyMaterial[]
+  // Assignments created by/for this user
+  assignedToAssignments ExamAssignment[] @relation("AssignedToStudent")
+  assignedByAssignments ExamAssignment[] @relation("AssignedByParent")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Institution {
+  id          String   @id @default(cuid())
+  name        String
+  code        String   @unique
+  inviteCode  String   @unique
+  maxStudents Int      @default(50)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  owner       User     @relation("InstitutionOwner", fields: [ownerId], references: [id])
+  ownerId     String   @unique
+  students    User[]   @relation("InstitutionStudents")
+  classes     Class[]
+  plan        InstitutionPlan?
+}
+
+model Grade {
+  id          String   @id @default(cuid())
+  name        String   // e.g., "Grade 1", "Form 1", "PP1", "Year 7"
+  level       Int      // 1, 2, 3, etc. for ordering
+  curriculum  String   @default("CBC") // CBC, 8-4-4, etc.
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  courses     Course[]
+  classes     Class[]
+  // Study materials for this grade
+  studyMaterials StudyMaterial[]
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  name        String
+  code        String   // e.g., "MATH101", "ENG202"
+  description String?
+  color       String?  // For UI representation
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  grade       Grade    @relation(fields: [gradeId], references: [id])
+  gradeId     String
+  exams       Exam[]
+  // Study materials for this course
+  studyMaterials StudyMaterial[]
+  
+  @@unique([code, gradeId]) // Unique course code per grade
+}
+
+model Class {
+  id          String   @id @default(cuid())
+  name        String
+  level       String   // e.g., "Grade 1", "Form 1", "PP1"
+  curriculum  String   @default("CBC") // CBC, 8-4-4, etc.
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  students    User[]
+  institution Institution? @relation(fields: [institutionId], references: [id])
+  institutionId String?
+  grade       Grade?   @relation(fields: [gradeId], references: [id])
+  gradeId     String?
+  exams       Exam[]
+  // Study materials for this class
+  studyMaterials StudyMaterial[]
+}
+
+model ParentPlan {
+  id            String        @id @default(cuid())
+  planType      PlanType
+  studentsCount Int           @default(1)
+  amount        Decimal       @db.Decimal(10, 2)
+  paymentStatus PaymentStatus @default(PENDING)
+  startDate     DateTime?
+  endDate       DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Relations
+  parent        User          @relation(fields: [parentId], references: [id])
+  parentId      String        @unique
+}
+
+model InstitutionPlan {
+  id            String        @id @default(cuid())
+  planType      PlanType
+  studentSlots  Int
+  amount        Decimal       @db.Decimal(10, 2)
+  paymentStatus PaymentStatus @default(PENDING)
+  startDate     DateTime?
+  endDate       DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Relations
+  institution   Institution   @relation(fields: [institutionId], references: [id])
+  institutionId String        @unique
+}
+
+model Exam {
+  id            String    @id @default(cuid())
+  title         String
+  description   String?
+  subject       String
+  duration      Int       // in minutes
+  totalMarks    Int
+  passMarks     Int
+  isPublished   Boolean   @default(false)
+  isVisible     Boolean   @default(false)
+  scheduledDate DateTime? // When the exam is scheduled to be taken
+  releaseDate   DateTime? // When results will be released
+  maxAttempts   Int       @default(1) // Maximum attempts per student
+  // Arbitrary JSON blob to store miscellaneous exam settings (proctoring, accessibility, etc.)
+  settings      Json?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  creator       User      @relation("ExamCreator", fields: [creatorId], references: [id])
+  creatorId     String
+  class         Class     @relation(fields: [classId], references: [id])
+  classId       String
+  course        Course    @relation(fields: [courseId], references: [id])
+  courseId      String
+  questions     Question[]
+  results       ExamResult[]
+  schedules     ExamSchedule[] // Relationship to dedicated schedule model
+  // Assignments created by parents for specific students
+  assignments   ExamAssignment[]
+}
+
+enum ScheduleStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  POSTPONED
+}
+
+model ExamSchedule {
+  id                String         @id @default(cuid())
+  examDate          DateTime       // When the exam will be conducted
+  releaseDate       DateTime       // When results will be released  
+  status            ScheduleStatus @default(DRAFT)
+  isVisible         Boolean        @default(false) // Whether students can see this schedule
+  instructions      String?        @db.Text // Special instructions for this scheduled exam
+  venue             String?        // Exam venue/location
+  supervisorNotes   String?        @db.Text // Notes for exam supervisors
+  maxAttempts       Int           @default(1) // Override exam's default max attempts
+  timeLimit         Int?          // Override exam's default duration (minutes)
+  
+  // Notification settings
+  notifyStudents    Boolean       @default(true)
+  reminderSent      Boolean       @default(false)
+  
+  // Timestamps
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  
+  // Relations
+  exam              Exam          @relation(fields: [examId], references: [id], onDelete: Cascade)
+  examId            String
+  scheduledBy       User          @relation("ScheduleCreator", fields: [scheduledById], references: [id])
+  scheduledById     String
+  
+  @@index([examDate])
+  @@index([status])
+}
+
+// Parent-created assignments of exams to specific students
+model ExamAssignment {
+  id        String   @id @default(cuid())
+  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  examId    String
+  student   User     @relation("AssignedToStudent", fields: [studentId], references: [id])
+  studentId String
+  parent    User     @relation("AssignedByParent", fields: [parentId], references: [id])
+  parentId  String
+  assignedAt DateTime @default(now())
+  dueAt     DateTime?
+  status    String   @default("ASSIGNED")
+  notes     String?  @db.Text
+
+  @@index([studentId])
+  @@index([parentId])
+  @@index([examId])
+  @@unique([examId, studentId, parentId])
+}
+
+model Question {
+  id          String      @id @default(cuid())
+  question    String      @db.Text
+  type        QuestionType
+  options     Json?       // For multiple choice, matching, etc.
+  correctAnswer Json?     // Flexible answer format
+  explanation String?     @db.Text // Explanation for the correct answer
+  marks       Int         @default(1)
+  order       Int
+  difficulty  String?     @default("MEDIUM") // EASY, MEDIUM, HARD
+  tags        String[]    // Subject tags for categorization
+  
+  // Rich Media Support
+  questionMedia QuestionMedia[]
+  
+  // Question-specific settings
+  settings    Json?       // Time limits, attempts, etc.
+  
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  // Relations
+  exam        Exam        @relation(fields: [examId], references: [id], onDelete: Cascade)
+  examId      String
+  answers     Answer[]
+}
+
+model QuestionMedia {
+  id          String    @id @default(cuid())
+  type        MediaType
+  url         String
+  filename    String
+  mimeType    String
+  size        Int?      // File size in bytes
+  alt         String?   // Alt text for accessibility
+  caption     String?   // Media caption
+  order       Int       @default(0)
+  createdAt   DateTime  @default(now())
+  
+  // Relations
+  question    Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId  String
+}
+
+model ExamResult {
+  id          String   @id @default(cuid())
+  score       Int
+  totalMarks  Int
+  percentage  Decimal  @db.Decimal(5, 2)
+  grade       String?  // A, B, C, D, E or competency levels for CBC
+  startedAt   DateTime
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  // Relations
+  student     User     @relation(fields: [studentId], references: [id])
+  studentId   String
+  exam        Exam     @relation(fields: [examId], references: [id])
+  examId      String
+  answers     Answer[]
+
+  @@unique([studentId, examId])
+}
+
+model Answer {
+  id           String   @id @default(cuid())
+  answer       Json     // Flexible answer format (text, file URLs, coordinates, etc.)
+  isCorrect    Boolean?
+  marksAwarded Int      @default(0)
+  timeSpent    Int?     // Time spent on this question in seconds
+  attempts     Int      @default(1)
+  
+  // Rich Media Responses
+  answerMedia  AnswerMedia[]
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  question     Question   @relation(fields: [questionId], references: [id])
+  questionId   String
+  examResult   ExamResult @relation(fields: [examResultId], references: [id])
+  examResultId String
+
+  @@unique([questionId, examResultId])
+}
+
+model AnswerMedia {
+  id          String    @id @default(cuid())
+  type        MediaType
+  url         String
+  filename    String
+  mimeType    String
+  size        Int?
+  createdAt   DateTime  @default(now())
+  
+  // Relations
+  answer      Answer    @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  answerId    String
+}
+
+model Invitation {
+  id          String    @id @default(cuid())
+  email       String
+  role        Role
+  token       String    @unique
+  expires     DateTime
+  createdAt   DateTime  @default(now())
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdById String
+  used        Boolean   @default(false)
+  
+  @@index([email])
+  @@index([createdById])
+}
+
+// Study materials uploaded/posted by admins/examiners for students to access
+model StudyMaterial {
+  id          String    @id @default(cuid())
+  title       String
+  description String?   @db.Text
+  content     String?   @db.Text
+  type        String    // e.g., BOOK, NOTES, HANDOUT
+  fileUrl     String?   // Publicly accessible URL to the resource (S3, CDN, etc.)
+  filename    String?
+  mimeType    String?
+  size        Int?
+  isPublic    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  creator     User      @relation(fields: [creatorId], references: [id])
+  creatorId   String
+  class       Class?    @relation(fields: [classId], references: [id])
+  classId     String?
+  course      Course?   @relation(fields: [courseId], references: [id])
+  courseId    String?
+  grade       Grade?    @relation(fields: [gradeId], references: [id])
+  gradeId     String?
+
+  @@index([classId])
+  @@index([courseId])
+  @@index([gradeId])
+}

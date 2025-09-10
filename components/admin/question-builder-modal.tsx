@@ -1,0 +1,941 @@
+'use client'
+
+import { useState, useEffect, useRef } from 'react'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Slider } from '@/components/ui/slider'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Separator } from '@/components/ui/separator'
+import { 
+  Plus, Minus, Upload, Image, Video, Mic, FileText, 
+  Settings, Eye, Save, X, Clock, Target, Tag, HelpCircle,
+  Play, Pause, Volume2, Download, Trash2, Edit3, Copy,
+  Move, MousePointer, Calculator, Pen, Circle, Square,
+  Triangle, Type, Layers, PaintBucket
+} from 'lucide-react'
+import { toast } from '@/hooks/use-toast'
+
+interface Question {
+  id: string
+  type: 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'ESSAY' | 'FILL_IN_THE_BLANK' | 
+        'MATCHING' | 'DRAG_AND_DROP' | 'DRAWING' | 'MATHEMATICAL_EXPRESSION' | 'FILE_UPLOAD' |
+        'AUDIO_RESPONSE' | 'VIDEO_RESPONSE' | 'ORDERING' | 'HOTSPOT' | 'CLOZE_TEST'
+  question: string
+  marks: number
+  difficulty: 'EASY' | 'MEDIUM' | 'HARD'
+  order: number
+  settings: {
+    timeLimit?: number
+    required: boolean
+    partialCredit: boolean
+    showFeedback: boolean
+    randomizeOptions?: boolean
+  }
+  content: any
+  media: {
+    type: 'IMAGE' | 'VIDEO' | 'AUDIO' | 'DOCUMENT'
+    url: string
+    filename: string
+    caption?: string
+  }[]
+  feedback: {
+    correct: string
+    incorrect: string
+    general: string
+  }
+  tags: string[]
+  explanation: string
+}
+
+interface QuestionType {
+  type: Question['type']
+  name: string
+  description: string
+  icon: React.ReactNode
+  difficulty: string
+}
+
+interface QuestionBuilderModalProps {
+  isOpen: boolean
+  onClose: () => void
+  onSave: (question: Question) => void
+  question?: Question | null
+  questionTypes: QuestionType[]
+}
+
+export function QuestionBuilderModal({ 
+  isOpen, 
+  onClose, 
+  onSave, 
+  question,
+  questionTypes 
+}: QuestionBuilderModalProps) {
+  const [formData, setFormData] = useState<Partial<Question>>({
+    type: 'MULTIPLE_CHOICE',
+    question: '',
+    marks: 1,
+    difficulty: 'MEDIUM',
+    settings: {
+      required: true,
+      partialCredit: false,
+      showFeedback: true,
+      randomizeOptions: false
+    },
+    content: {},
+    media: [],
+    feedback: {
+      correct: '',
+      incorrect: '',
+      general: ''
+    },
+    tags: [],
+    explanation: ''
+  })
+
+  const [currentTab, setCurrentTab] = useState('basic')
+  const [previewMode, setPreviewMode] = useState(false)
+  const [selectOpen, setSelectOpen] = useState(false)
+  // Local UI model for multiple choice options with stable ids to avoid input remounts
+  const [contentOptions, setContentOptions] = useState<{ id: string; text: string }[]>([])
+  const [contentCorrectId, setContentCorrectId] = useState<string | null>(null)
+
+  const uid = (prefix = '') => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}`
+
+  useEffect(() => {
+    if (question) {
+      setFormData(question)
+    } else {
+      // Reset form for new question
+      setFormData({
+        type: 'MULTIPLE_CHOICE',
+        question: '',
+        marks: 1,
+        difficulty: 'MEDIUM',
+        settings: {
+          required: true,
+          partialCredit: false,
+          showFeedback: true,
+          randomizeOptions: false
+        },
+        content: {},
+        media: [],
+        feedback: {
+          correct: '',
+          incorrect: '',
+          general: ''
+        },
+        tags: [],
+        explanation: ''
+      })
+    }
+
+    // Initialize local content options once when the modal opens or the question changes.
+    if (question && question.content?.options) {
+      const rawOptions = question.content.options
+      const normalized = (Array.isArray(rawOptions) ? rawOptions : []).map((opt: any) => {
+        if (opt && typeof opt === 'object' && opt.id && typeof opt.text === 'string') return opt
+        return { id: uid('opt_'), text: String(opt ?? '') }
+      })
+      while (normalized.length < 2) normalized.push({ id: uid('opt_'), text: '' })
+      setContentOptions(normalized)
+
+      const correctText = question.content?.correctAnswer ?? ''
+      const matched = normalized.find(o => o.text === correctText)
+      setContentCorrectId(matched ? matched.id : null)
+    } else {
+      // fresh new question or no options in question — prepare two empty options
+      setContentOptions([{ id: uid('opt_'), text: '' }, { id: uid('opt_'), text: '' }])
+      setContentCorrectId(null)
+    }
+
+    setCurrentTab('basic')
+    setPreviewMode(false)
+  }, [question, isOpen])
+
+  // Note: contentOptions is initialized once on open/question change to avoid regenerating ids
+
+  const handleSave = () => {
+    if (!formData.question?.trim()) {
+      toast({
+        title: 'Error',
+        description: 'Please enter a question',
+        variant: 'destructive'
+      })
+      return
+    }
+
+    if (formData.type === 'MULTIPLE_CHOICE' && (!formData.content?.options || formData.content.options.length < 2)) {
+      toast({
+        title: 'Error',
+        description: 'Multiple choice questions need at least 2 options',
+        variant: 'destructive'
+      })
+      return
+    }
+
+    // Final sync for multiple choice options: convert local contentOptions to plain strings
+    if (formData.type === 'MULTIPLE_CHOICE') {
+      const plain = contentOptions.map(o => o.text)
+      const correctText = (contentOptions.find(o => o.id === contentCorrectId)?.text) ?? ''
+      updateContent({ options: plain, correctAnswer: correctText })
+    }
+
+    onSave(formData as Question)
+    onClose()
+  }
+
+  const TrueFalseBuilder = () => (
+    <div className="space-y-4">
+      <div>
+        <Label>Correct Answer</Label>
+        <Select 
+          value={String(formData.content?.correctAnswer ?? '')} 
+          onValueChange={(value) => updateContent({ correctAnswer: value === 'true' })}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Select correct answer" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="true">True</SelectItem>
+            <SelectItem value="false">False</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+  )
+
+  const ShortAnswerBuilder = () => {
+    const [localAnswer, setLocalAnswer] = useState<string>(formData.content?.correctAnswer || '')
+    const [localAlt, setLocalAlt] = useState<string>((formData.content?.alternativeAnswers || []).join('\n'))
+
+    useEffect(() => {
+      setLocalAnswer(formData.content?.correctAnswer || '')
+      setLocalAlt((formData.content?.alternativeAnswers || []).join('\n'))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [formData.content?.correctAnswer, formData.content?.alternativeAnswers])
+
+    const flush = () => {
+      updateContent({
+        correctAnswer: localAnswer,
+        alternativeAnswers: localAlt.split('\n').map(a => a.trim()).filter(Boolean)
+      })
+    }
+
+    return (
+      <div className="space-y-4">
+        <div>
+          <Label>Correct Answer</Label>
+          <Input
+            value={localAnswer}
+            onChange={(e) => setLocalAnswer(e.target.value)}
+            onBlur={flush}
+            placeholder="Expected answer"
+          />
+        </div>
+
+        <div className="flex items-center space-x-2">
+          <Switch
+            checked={formData.content?.caseSensitive || false}
+            onCheckedChange={(checked) => updateContent({ caseSensitive: checked })}
+          />
+          <Label>Case sensitive</Label>
+        </div>
+
+        <div>
+          <Label>Alternative Acceptable Answers (Optional)</Label>
+          <Textarea
+            value={localAlt}
+            onChange={(e) => setLocalAlt(e.target.value)}
+            onBlur={flush}
+            placeholder="One alternative answer per line"
+            rows={3}
+          />
+        </div>
+      </div>
+    )
+  }
+  const updateFormData = (updates: Partial<Question>) => {
+    setFormData(prev => ({ ...prev, ...updates }))
+  }
+
+  const updateSettings = (updates: Partial<Question['settings']>) => {
+    setFormData(prev => ({
+      ...prev,
+      settings: { ...prev.settings!, ...updates }
+    }))
+  }
+
+  const updateContent = (updates: any) => {
+    setFormData(prev => ({
+      ...prev,
+      content: { ...prev.content, ...updates }
+    }))
+  }
+
+  const updateFeedback = (updates: Partial<Question['feedback']>) => {
+    setFormData(prev => ({
+      ...prev,
+      feedback: { ...prev.feedback!, ...updates }
+    }))
+  }
+
+  // Question type specific content builders
+  const MultipleChoiceBuilder = () => {
+    const options = contentOptions
+
+    const updateOptionText = (id: string, text: string) => {
+      setContentOptions(prev => prev.map(o => o.id === id ? { ...o, text } : o))
+    }
+
+    const addOption = () => setContentOptions(prev => [...prev, { id: uid('opt_'), text: '' }])
+
+    const removeOptionById = (id: string) => {
+      if (options.length > 2) {
+        setContentOptions(prev => prev.filter(o => o.id !== id))
+        if (contentCorrectId === id) setContentCorrectId(null)
+      }
+    }
+
+    useEffect(() => {
+      const plain = options.map(o => o.text)
+      updateContent({ options: plain })
+      const correctText = options.find(o => o.id === contentCorrectId)?.text ?? ''
+      updateContent({ correctAnswer: correctText })
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [options, contentCorrectId])
+
+    return (
+      <div className="space-y-4">
+        <div className="max-h-[40vh] overflow-y-auto pr-2 space-y-4">
+          <div>
+            <Label>Answer Options</Label>
+            <div className="space-y-2 mt-2">
+              {options.map((opt, index) => (
+                <div key={opt.id} className="flex items-center space-x-2">
+                  <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-medium">
+                    {String.fromCharCode(65 + index)}
+                  </div>
+                  <Input
+                    value={opt.text}
+                    onChange={(e) => updateOptionText(opt.id, e.target.value)}
+                    placeholder={`Option ${String.fromCharCode(65 + index)}`}
+                  />
+                  {options.length > 2 && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => removeOptionById(opt.id)}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+              {options.length < 8 && (
+                <Button type="button" variant="outline" size="sm" onClick={addOption} className="w-full">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Option
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <Label>Correct Answer</Label>
+            <Select value={contentCorrectId ?? ''} onValueChange={(value) => setContentCorrectId(value || null)}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select correct answer" />
+              </SelectTrigger>
+              <SelectContent>
+                {options.map((opt, index) => opt.text.trim() && (
+                  <SelectItem key={opt.id} value={opt.id}>{String.fromCharCode(65 + index)}. {opt.text}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="flex items-center space-x-2">
+          <Switch checked={formData.settings?.randomizeOptions || false} onCheckedChange={(checked) => updateSettings({ randomizeOptions: checked })} />
+          <Label>Randomize option order for each student</Label>
+        </div>
+      </div>
+    )
+  }
+
+  const EssayBuilder = () => {
+    const [localMaxWords, setLocalMaxWords] = useState<string | number>(formData.content?.maxWords ?? '')
+    const [localRubric, setLocalRubric] = useState<string>(formData.content?.rubric || '')
+
+    useEffect(() => {
+      setLocalMaxWords(formData.content?.maxWords ?? '')
+      setLocalRubric(formData.content?.rubric || '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [formData.content?.maxWords, formData.content?.rubric])
+
+    const flush = () => {
+      updateContent({
+        maxWords: typeof localMaxWords === 'number' ? localMaxWords : (parseInt(String(localMaxWords)) || undefined),
+        rubric: localRubric
+      })
+    }
+
+    return (
+      <div className="space-y-4">
+        <div>
+          <Label>Maximum Word Count (Optional)</Label>
+          <Input
+            type="number"
+            value={localMaxWords as any}
+            onChange={(e) => setLocalMaxWords(e.target.value === '' ? '' : parseInt(e.target.value))}
+            onBlur={flush}
+            placeholder="Leave empty for no limit"
+          />
+        </div>
+
+        <div>
+          <Label>Grading Rubric (Optional)</Label>
+          <Textarea
+            value={localRubric}
+            onChange={(e) => setLocalRubric(e.target.value)}
+            onBlur={flush}
+            placeholder="Describe the grading criteria..."
+            rows={4}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  const FileUploadBuilder = () => {
+    const [localAllowed, setLocalAllowed] = useState<string>(formData.content?.allowedTypes || '')
+    const [localMaxSize, setLocalMaxSize] = useState<number | string>(formData.content?.maxSize ?? 10)
+    const [localMaxFiles, setLocalMaxFiles] = useState<number | string>(formData.content?.maxFiles ?? 1)
+    const [localInstructions, setLocalInstructions] = useState<string>(formData.content?.instructions || '')
+
+    useEffect(() => {
+      setLocalAllowed(formData.content?.allowedTypes || '')
+      setLocalMaxSize(formData.content?.maxSize ?? 10)
+      setLocalMaxFiles(formData.content?.maxFiles ?? 1)
+      setLocalInstructions(formData.content?.instructions || '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [formData.content])
+
+    const flush = () => {
+      updateContent({
+        allowedTypes: localAllowed,
+        maxSize: parseInt(String(localMaxSize)) || 10,
+        maxFiles: parseInt(String(localMaxFiles)) || 1,
+        instructions: localInstructions
+      })
+    }
+
+    return (
+      <div className="space-y-4">
+        <div>
+          <Label>Allowed File Types</Label>
+          <Input
+            value={localAllowed}
+            onChange={(e) => setLocalAllowed(e.target.value)}
+            onBlur={flush}
+            placeholder="e.g., .pdf,.doc,.jpg,.png"
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            Separate file extensions with commas
+          </p>
+        </div>
+
+        <div>
+          <Label>Maximum File Size (MB)</Label>
+          <Input
+            type="number"
+            value={localMaxSize as any}
+            onChange={(e) => setLocalMaxSize(e.target.value === '' ? '' : parseInt(e.target.value))}
+            onBlur={flush}
+          />
+        </div>
+
+        <div>
+          <Label>Maximum Number of Files</Label>
+          <Input
+            type="number"
+            value={localMaxFiles as any}
+            onChange={(e) => setLocalMaxFiles(e.target.value === '' ? '' : parseInt(e.target.value))}
+            onBlur={flush}
+          />
+        </div>
+
+        <div>
+          <Label>Upload Instructions</Label>
+          <Textarea
+            value={localInstructions}
+            onChange={(e) => setLocalInstructions(e.target.value)}
+            onBlur={flush}
+            placeholder="Special instructions for file upload..."
+            rows={3}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  const renderQuestionBuilder = () => {
+    switch (formData.type) {
+      case 'MULTIPLE_CHOICE':
+        return (
+          <MultipleChoiceBuilderComponent
+            options={contentOptions}
+            setOptions={setContentOptions}
+            correctId={contentCorrectId}
+            setCorrectId={setContentCorrectId}
+            formData={formData}
+            updateSettings={updateSettings}
+            updateContent={updateContent}
+            setSelectOpen={setSelectOpen}
+          />
+        )
+      case 'TRUE_FALSE':
+        return <TrueFalseBuilder />
+      case 'SHORT_ANSWER':
+        return <ShortAnswerBuilder />
+      case 'ESSAY':
+        return <EssayBuilder />
+      case 'FILE_UPLOAD':
+        return <FileUploadBuilder />
+      default:
+        return (
+          <div className="text-center py-8 text-muted-foreground">
+            <Settings className="h-12 w-12 mx-auto mb-4 opacity-50" />
+            <p>Question builder for {formData.type} is coming soon!</p>
+          </div>
+        )
+    }
+  }
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-5xl max-h-[90vh] overflow-hidden flex flex-col min-h-0">
+        {/* Make header + tabs part of the same scrollable area so sticky header works */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <DialogHeader className="sticky top-0 bg-background z-20 pt-4">
+            <DialogTitle>
+              {question ? 'Edit Question' : 'Create New Question'}
+            </DialogTitle>
+            <DialogDescription>
+              Build comprehensive questions with rich media and advanced settings
+            </DialogDescription>
+          </DialogHeader>
+
+          <Tabs value={currentTab} onValueChange={setCurrentTab} className="overflow-hidden">
+          <TabsList className="grid w-full grid-cols-5">
+            <TabsTrigger value="basic">Basic</TabsTrigger>
+            <TabsTrigger value="content">Content</TabsTrigger>
+            <TabsTrigger value="media">Media</TabsTrigger>
+            <TabsTrigger value="feedback">Feedback</TabsTrigger>
+            <TabsTrigger value="settings">Settings</TabsTrigger>
+          </TabsList>
+
+          <div className={"flex-1 min-h-0 overflow-y-auto mt-4" + (selectOpen ? ' pb-32' : '')}>
+            <TabsContent value="basic" className="mt-0 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label>Question Type</Label>
+                  <Select 
+                    value={formData.type} 
+                    onValueChange={(value: Question['type']) => {
+                      updateFormData({ type: value, content: {} })
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {questionTypes.map((type) => (
+                        <SelectItem key={type.type} value={type.type}>
+                          <div className="flex items-center space-x-2">
+                            {type.icon}
+                            <span>{type.name}</span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <Label>Marks</Label>
+                  <Input
+                    type="number"
+                    value={formData.marks}
+                    onChange={(e) => updateFormData({ marks: parseInt(e.target.value) || 1 })}
+                    min="1"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <Label>Question</Label>
+                <Textarea
+                  value={formData.question}
+                  onChange={(e) => updateFormData({ question: e.target.value })}
+                  placeholder="Enter your question here..."
+                  rows={3}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label>Difficulty</Label>
+                  <Select 
+                    value={formData.difficulty} 
+                    onValueChange={(value: Question['difficulty']) => updateFormData({ difficulty: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="EASY">Easy</SelectItem>
+                      <SelectItem value="MEDIUM">Medium</SelectItem>
+                      <SelectItem value="HARD">Hard</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <Label>Tags (Optional)</Label>
+                  <Input
+                    value={formData.tags?.join(', ') || ''}
+                    onChange={(e) => updateFormData({ 
+                      tags: e.target.value.split(',').map(tag => tag.trim()).filter(Boolean)
+                    })}
+                    placeholder="e.g., algebra, geometry, calculus"
+                  />
+                </div>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="content" className="mt-0">
+              <Card className="min-h-0">
+                <CardHeader>
+                  <CardTitle className="flex items-center space-x-2">
+                    <div className="flex items-center space-x-2">
+                      {questionTypes.find(t => t.type === formData.type)?.icon}
+                      <span>{questionTypes.find(t => t.type === formData.type)?.name} Builder</span>
+                    </div>
+                  </CardTitle>
+                </CardHeader>
+                    <CardContent className="space-y-4">
+                      {renderQuestionBuilder()}
+  </CardContent>
+        </Card>
+      </TabsContent>
+
+            <TabsContent value="media" className="mt-0">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Rich Media</CardTitle>
+                  <DialogDescription>
+                    Add images, videos, audio, or documents to enhance your question
+                  </DialogDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <Button variant="outline" className="h-24 flex-col space-y-2">
+                      <Image className="h-6 w-6" />
+                      <span className="text-xs">Add Image</span>
+                    </Button>
+                    <Button variant="outline" className="h-24 flex-col space-y-2">
+                      <Mic className="h-6 w-6" />
+                      <span className="text-xs">Add Audio</span>
+                    </Button>
+                    <Button variant="outline" className="h-24 flex-col space-y-2">
+                      <FileText className="h-6 w-6" />
+                      <span className="text-xs">Add Document</span>
+                    </Button>
+                  </div>
+
+                  {formData.media && formData.media.length > 0 && (
+                    <div className="space-y-2">
+                      <Label>Attached Media</Label>
+                      {formData.media.map((media, index) => (
+                        <div key={index} className="flex items-center justify-between p-2 border rounded">
+                          <div className="flex items-center space-x-2">
+                            {media.type === 'IMAGE' && <Image className="h-4 w-4" />}
+                            {media.type === 'VIDEO' && <Video className="h-4 w-4" />}
+                            {media.type === 'AUDIO' && <Mic className="h-4 w-4" />}
+                            {media.type === 'DOCUMENT' && <FileText className="h-4 w-4" />}
+                            <span className="text-sm">{media.filename}</span>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              const newMedia = formData.media?.filter((_, i) => i !== index) || []
+                              updateFormData({ media: newMedia })
+                            }}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="feedback" className="mt-0 space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Answer Feedback</CardTitle>
+                  <DialogDescription>
+                    Provide feedback to students based on their answers
+                  </DialogDescription>
+                </CardHeader>
+                <CardContent className="space-y-4 max-h-[40vh] overflow-y-auto pr-2">
+                  <div>
+                    <Label>Correct Answer Feedback</Label>
+                    <Textarea
+                      value={formData.feedback?.correct || ''}
+                      onChange={(e) => updateFeedback({ correct: e.target.value })}
+                      placeholder="Feedback when the answer is correct..."
+                      rows={2}
+                    />
+                  </div>
+
+                  <div>
+                    <Label>Incorrect Answer Feedback</Label>
+                    <Textarea
+                      value={formData.feedback?.incorrect || ''}
+                      onChange={(e) => updateFeedback({ incorrect: e.target.value })}
+                      placeholder="Feedback when the answer is incorrect..."
+                      rows={2}
+                    />
+                  </div>
+
+                  <div>
+                    <Label>General Feedback</Label>
+                    <Textarea
+                      value={formData.feedback?.general || ''}
+                      onChange={(e) => updateFeedback({ general: e.target.value })}
+                      placeholder="General feedback shown regardless of answer..."
+                      rows={2}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Explanation</CardTitle>
+                </CardHeader>
+                <CardContent className="max-h-[28vh] overflow-y-auto pr-2">
+                  <Textarea
+                    value={formData.explanation}
+                    onChange={(e) => updateFormData({ explanation: e.target.value })}
+                    placeholder="Detailed explanation of the correct answer..."
+                    rows={4}
+                  />
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="settings" className="mt-0 space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Question Settings</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Required Question</Label>
+                      <p className="text-xs text-muted-foreground">Students must answer this question</p>
+                    </div>
+                    <Switch
+                      checked={formData.settings?.required || false}
+                      onCheckedChange={(checked) => updateSettings({ required: checked })}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Allow Partial Credit</Label>
+                      <p className="text-xs text-muted-foreground">Award partial points for partially correct answers</p>
+                    </div>
+                    <Switch
+                      checked={formData.settings?.partialCredit || false}
+                      onCheckedChange={(checked) => updateSettings({ partialCredit: checked })}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Show Feedback</Label>
+                      <p className="text-xs text-muted-foreground">Display feedback after answer submission</p>
+                    </div>
+                    <Switch
+                      checked={formData.settings?.showFeedback || false}
+                      onCheckedChange={(checked) => updateSettings({ showFeedback: checked })}
+                    />
+                  </div>
+
+                  <div>
+                    <Label>Time Limit (seconds)</Label>
+                    <Input
+                      type="number"
+                      value={formData.settings?.timeLimit || ''}
+                      onChange={(e) => updateSettings({ timeLimit: parseInt(e.target.value) || undefined })}
+                      placeholder="Leave empty for no time limit"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Individual time limit for this question
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </div>
+  </Tabs>
+  </div>
+
+  <div className="flex justify-between items-center pt-4 border-t">
+          <div className="flex space-x-2">
+            <Button
+              variant="outline"
+              onClick={() => setPreviewMode(!previewMode)}
+            >
+              <Eye className="h-4 w-4 mr-2" />
+              {previewMode ? 'Edit' : 'Preview'}
+            </Button>
+          </div>
+
+          <div className="flex space-x-2">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave}>
+              <Save className="h-4 w-4 mr-2" />
+              {question ? 'Update Question' : 'Add Question'}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+    // Stable Multiple Choice Builder component to avoid input remounts and focus loss
+    function MultipleChoiceBuilderComponent({
+      options,
+      setOptions,
+      correctId,
+      setCorrectId,
+      formData,
+      updateSettings,
+      updateContent,
+      setSelectOpen
+    }: {
+      options: { id: string; text: string }[]
+      setOptions: (opts: { id: string; text: string }[]) => void
+      correctId: string | null
+      setCorrectId: (id: string | null) => void
+      formData: Partial<Question>
+      updateSettings: (u: Partial<Question['settings']>) => void
+      updateContent: (u: any) => void
+      setSelectOpen?: (v: boolean) => void
+    }) {
+      const uidLocal = (prefix = '') => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}`
+
+        // Ref for the correct-answer select wrapper so we can scroll it into view when opened
+        const selectWrapperRef = useRef<HTMLDivElement | null>(null)
+        const handleSelectOpenChange = (open: boolean) => {
+          try { setSelectOpen?.(open) } catch (e) {}
+          if (!selectWrapperRef.current) return
+
+          if (!open) return
+
+          // Give layout a tick, then use native scrollIntoView on the wrapper.
+          // This will scroll the nearest scrollable ancestor automatically.
+          setTimeout(() => {
+            try {
+              selectWrapperRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+            } catch (e) {
+              // ignore
+            }
+          }, 50)
+        }
+
+      const updateOptionText = (id: string, text: string) => {
+        setOptions(options.map(o => o.id === id ? { ...o, text } : o))
+      }
+
+      const addOption = () => setOptions([...options, { id: uidLocal('opt_'), text: '' }])
+
+      const removeOptionById = (id: string) => {
+        if (options.length > 2) {
+          setOptions(options.filter(o => o.id !== id))
+          if (correctId === id) setCorrectId(null)
+        }
+      }
+
+      // Sync local options to formData.content
+      useEffect(() => {
+        updateContent({ options: options.map(o => o.text) })
+        const correctText = options.find(o => o.id === correctId)?.text ?? ''
+        updateContent({ correctAnswer: correctText })
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [options, correctId])
+
+      return (
+        <div className="space-y-4">
+          <div>
+            <Label>Answer Options</Label>
+            <div className="space-y-2 mt-2 max-h-[28vh] overflow-y-auto pr-2">
+              {options.map((opt, index) => (
+                <div key={opt.id} className="flex items-center space-x-2">
+                  <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-medium">
+                    {String.fromCharCode(65 + index)}
+                  </div>
+                  <Input value={opt.text} onChange={(e) => updateOptionText(opt.id, e.target.value)} placeholder={`Option ${String.fromCharCode(65 + index)}`} />
+                  {options.length > 2 && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => removeOptionById(opt.id)}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+
+              {options.length < 8 && (
+                <Button type="button" variant="outline" size="sm" onClick={addOption} className="w-full">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Option
+                </Button>
+              )}
+            </div>
+          </div>
+
+              <div ref={selectWrapperRef} className="pb-6">
+            <Label>Correct Answer</Label>
+            <Select value={correctId ?? ''} onValueChange={(v) => setCorrectId(v || null)} onOpenChange={handleSelectOpenChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select correct answer" />
+              </SelectTrigger>
+              <SelectContent>
+                {options.map((opt, index) => opt.text.trim() && (
+                  <SelectItem key={opt.id} value={opt.id}>{String.fromCharCode(65 + index)}. {opt.text}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <Switch checked={formData.settings?.randomizeOptions || false} onCheckedChange={(checked) => updateSettings({ randomizeOptions: checked })} />
+            <Label>Randomize option order for each student</Label>
+          </div>
+        </div>
+      )
+    }

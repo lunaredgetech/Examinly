@@ -1,0 +1,287 @@
+import { type NextRequest, NextResponse } from "next/server"
+import { getServerSession } from "next-auth"
+import { z } from "zod"
+import { prisma } from "@/lib/prisma"
+import { authOptions } from "@/lib/auth"
+
+const updateExamSchema = z.object({
+  title: z.string().min(1, "Exam title is required").optional(),
+  description: z.string().optional(),
+  subject: z.string().min(1, "Subject is required").optional(),
+  duration: z.number().int().positive("Duration must be a positive number").optional(),
+  totalMarks: z.number().int().positive("Total marks must be a positive number").optional(),
+  passMarks: z.number().int().min(0, "Pass marks cannot be negative").optional(),
+  isPublished: z.boolean().optional(),
+  classId: z.string().optional(),
+  gradeId: z.string().optional(),
+  courseId: z.string().min(1, "Course ID is required").optional(),
+  questions: z.array(z.any()).optional(),
+})
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+  console.debug(`[api/admin/exams/[id]] GET received for id=${params.id}`, { url: request.url })
+    const session = await getServerSession(authOptions)
+    
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Only admins and examiners can view exam details
+    if (!["SUPER_ADMIN", "EXAMINER", "INSTITUTION_ADMIN"].includes(session.user.role)) {
+      return NextResponse.json({ error: "Permission denied" }, { status: 403 })
+    }
+
+    const exam = await prisma.exam.findUnique({
+      where: { id: params.id },
+      include: {
+        creator: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          }
+        },
+        class: {
+          select: {
+            id: true,
+            name: true,
+            level: true,
+          }
+        },
+        questions: {
+          select: {
+            id: true,
+            question: true,
+            type: true,
+            marks: true,
+            order: true,
+          },
+          orderBy: { order: 'asc' }
+        },
+        results: {
+          select: {
+            id: true,
+            score: true,
+            totalMarks: true,
+            percentage: true,
+            student: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              }
+            }
+          }
+        },
+        _count: {
+          select: {
+            questions: true,
+            results: true,
+          }
+        }
+      }
+    })
+
+    if (!exam) {
+      return NextResponse.json({ error: "Exam not found" }, { status: 404 })
+    }
+
+    return NextResponse.json({ exam })
+  } catch (error) {
+    console.error("Error fetching exam:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}
+
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+  console.debug(`[api/admin/exams/[id]] PUT received for id=${params.id}`, { url: request.url, method: request.method })
+    const session = await getServerSession(authOptions)
+    
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Only admins and examiners can update exams
+    if (!["SUPER_ADMIN", "EXAMINER", "INSTITUTION_ADMIN"].includes(session.user.role)) {
+      return NextResponse.json({ error: "Permission denied. Only administrators and examiners can update exams." }, { status: 403 })
+    }
+
+  const body = await request.json()
+  console.debug(`[api/admin/exams/[id]] PUT body for id=${params.id}:`, body)
+    const updateData = updateExamSchema.parse(body)
+
+    // Check if exam exists
+    const existingExam = await prisma.exam.findUnique({
+      where: { id: params.id },
+    })
+
+    if (!existingExam) {
+      return NextResponse.json({ error: "Exam not found" }, { status: 404 })
+    }
+
+    // Validate that pass marks don't exceed total marks
+    const totalMarks = updateData.totalMarks || existingExam.totalMarks
+    const passMarks = updateData.passMarks || existingExam.passMarks
+    
+    if (passMarks > totalMarks) {
+      return NextResponse.json({ 
+        error: "Pass marks cannot exceed total marks" 
+      }, { status: 400 })
+    }
+
+    // Determine classId to use (prefer provided classId, otherwise use existing exam's classId)
+    const finalUpdateData: any = { ...updateData }
+    let classIdToUse = updateData.classId ?? existingExam.classId
+
+    // If gradeId provided, and no explicit classId, try to resolve one
+    if (!classIdToUse && updateData.gradeId) {
+      const resolved = await prisma.class.findFirst({ where: { gradeId: updateData.gradeId } })
+      if (resolved) classIdToUse = resolved.id
+    }
+
+    if (!classIdToUse) return NextResponse.json({ error: 'Class id is required' }, { status: 400 })
+
+    const classEntity = await prisma.class.findUnique({ where: { id: classIdToUse } })
+    if (!classEntity) return NextResponse.json({ error: 'Class not found' }, { status: 404 })
+
+    // If course is being updated, ensure it belongs to the same grade as the class
+    if (updateData.courseId) {
+      const courseEntity = await prisma.course.findUnique({ where: { id: updateData.courseId } })
+      if (!courseEntity) return NextResponse.json({ error: 'Course not found' }, { status: 404 })
+      if (classEntity.gradeId && courseEntity.gradeId !== classEntity.gradeId) {
+        return NextResponse.json({ error: 'Course not found for specified class' }, { status: 404 })
+      }
+    }
+
+    finalUpdateData.classId = classIdToUse
+
+    // Handle questions replacement if provided: for simplicity, delete existing questions and recreate
+    const questionsPayload = updateData.questions ?? null
+
+    const updatedExam = await prisma.$transaction(async (tx) => {
+      // Update core exam fields
+      const base = await tx.exam.update({
+        where: { id: params.id },
+        data: finalUpdateData as any,
+      })
+
+      if (questionsPayload) {
+        // remove existing questions and related media
+        await tx.question.deleteMany({ where: { examId: params.id } })
+
+        const createOps = questionsPayload.map((q: any, idx: number) => tx.question.create({
+          data: {
+            question: q.question,
+            type: q.type,
+            marks: q.marks ?? 1,
+            order: q.order ?? idx + 1,
+            difficulty: q.difficulty ?? 'MEDIUM',
+            options: q.content?.options ?? null,
+            correctAnswer: q.content?.correctAnswer ?? null,
+            explanation: q.explanation ?? null,
+            settings: q.settings ?? null,
+            tags: q.tags ?? [],
+            examId: params.id,
+            questionMedia: q.media && q.media.length > 0 ? {
+              create: q.media.map((m: any, mIdx: number) => ({
+                type: m.type,
+                url: m.url,
+                filename: m.filename,
+                mimeType: m.mimeType ?? '',
+                size: m.size ?? null,
+                alt: m.caption ?? null,
+                caption: m.caption ?? null,
+                order: mIdx,
+              }))
+            } : undefined,
+          }
+        }))
+
+        // execute creates
+        await Promise.all(createOps)
+      }
+
+      // return updated exam with includes
+      return tx.exam.findUnique({
+        where: { id: params.id },
+        include: {
+          creator: { select: { id: true, name: true, email: true } },
+          course: { select: { id: true, name: true, code: true } },
+          class: { select: { id: true, name: true, level: true } },
+          _count: { select: { questions: true, results: true } },
+        }
+      })
+    })
+
+    return NextResponse.json({ exam: updatedExam })
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ 
+        error: "Validation error", 
+        details: error.errors 
+      }, { status: 400 })
+    }
+
+    console.error("Error updating exam:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+  console.debug(`[api/admin/exams/[id]] DELETE received for id=${params.id}`, { url: request.url, method: request.method })
+    const session = await getServerSession(authOptions)
+    
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Only admins and examiners can delete exams
+    if (!["SUPER_ADMIN", "EXAMINER", "INSTITUTION_ADMIN"].includes(session.user.role)) {
+      return NextResponse.json({ error: "Permission denied. Only administrators and examiners can delete exams." }, { status: 403 })
+    }
+
+    // Check if exam exists
+    const existingExam = await prisma.exam.findUnique({
+      where: { id: params.id },
+      include: {
+        _count: {
+          select: {
+            results: true,
+          }
+        }
+      }
+    })
+
+    if (!existingExam) {
+      return NextResponse.json({ error: "Exam not found" }, { status: 404 })
+    }
+
+    // Check if exam has results (students have taken the exam)
+    if (existingExam._count.results > 0) {
+      return NextResponse.json({ 
+        error: "Cannot delete exam that has student results" 
+      }, { status: 400 })
+    }
+
+    await prisma.exam.delete({
+      where: { id: params.id },
+    })
+
+    return NextResponse.json({ message: "Exam deleted successfully" })
+  } catch (error) {
+    console.error("Error deleting exam:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}

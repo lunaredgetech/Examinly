@@ -1,0 +1,1102 @@
+"use client"
+
+import { useState, useEffect, useRef } from "react"
+import { useRouter } from 'next/navigation'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { 
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { Separator } from '@/components/ui/separator'
+import { Progress } from '@/components/ui/progress'
+import { 
+  Clock, Users, Target, BookOpen, Plus, Trash2, Edit3, Upload, 
+  FileText, Image, Video, Mic, Calculator, Pen, MousePointer,
+  Settings, Save, Eye, ArrowLeft, ArrowRight, Check, AlertCircle,
+  GripVertical, Move, Shuffle, Copy, Download, Import,
+  Layers, PaintBucket, Type, Circle, Square, Triangle, Minus,
+  X, ChevronDown, ChevronRight, ChevronUp, HelpCircle, Lightbulb
+} from 'lucide-react'
+import { toast } from '@/hooks/use-toast'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Checkbox } from '@/components/ui/checkbox'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Slider } from '@/components/ui/slider'
+import { cn } from '@/lib/utils'
+import { ExamSettingsStep } from './exam-settings-step'
+import { ReviewStep } from './review-step'
+import { QuestionBuilderModal } from './question-builder-modal'
+
+// Simple in-memory caches to avoid refetching while the page is active
+let gradesCache: Grade[] | null = null
+let classesCache: Class[] | null = null
+const coursesCache: Record<string, Course[]> = {}
+
+interface Grade {
+  id: string
+  name: string
+  level: number
+  curriculum: string
+}
+
+interface Course {
+  id: string
+  name: string
+  code: string
+  color?: string
+}
+
+interface Class {
+  id: string
+  name: string
+  level: string
+}
+
+interface ExamSettings {
+  title: string
+  description: string
+  subject: string
+  duration: number
+  totalMarks: number
+  passMarks: number
+  isPublished: boolean
+  classId: string
+  gradeId: string
+  courseId: string
+  instructions: string
+  maxAttempts: number
+  showResultsImmediately: boolean
+  allowReview: boolean
+  shuffleQuestions: boolean
+  timeWarnings: number[]
+  proctoringEnabled: boolean
+  lockdownMode: boolean
+  antiCheating: {
+    preventTabSwitching: boolean
+    preventCopyPaste: boolean
+    preventRightClick: boolean
+    fullScreenMode: boolean
+    screenRecording: boolean
+  }
+}
+
+interface Question {
+  id: string
+  type: 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'ESSAY' | 'FILL_IN_THE_BLANK' | 
+        'MATCHING' | 'DRAG_AND_DROP' | 'DRAWING' | 'MATHEMATICAL_EXPRESSION' | 'FILE_UPLOAD' |
+        'AUDIO_RESPONSE' | 'VIDEO_RESPONSE' | 'ORDERING' | 'HOTSPOT' | 'CLOZE_TEST'
+  question: string
+  marks: number
+  difficulty: 'EASY' | 'MEDIUM' | 'HARD'
+  order: number
+  settings: {
+    timeLimit?: number
+    required: boolean
+    partialCredit: boolean
+    showFeedback: boolean
+    randomizeOptions?: boolean
+  }
+  content: any // Different for each question type
+  media: {
+    type: 'IMAGE' | 'VIDEO' | 'AUDIO' | 'DOCUMENT'
+    url: string
+    filename: string
+    caption?: string
+  }[]
+  feedback: {
+    correct: string
+    incorrect: string
+    general: string
+  }
+  tags: string[]
+  explanation: string
+}
+
+interface ComprehensiveExamBuilderProps {
+  examId?: string
+  onSuccess?: (exam?: any) => void
+}
+
+interface QuestionType {
+  type: Question['type']
+  name: string
+  description: string
+  icon: React.ReactNode
+  difficulty: string
+}
+
+const questionTypes = [
+  { 
+    type: 'MULTIPLE_CHOICE' as const, 
+    name: 'Multiple Choice', 
+    description: 'Single or multiple correct answers',
+    icon: <Circle className="h-4 w-4" />,
+    difficulty: 'Easy'
+  },
+  { 
+    type: 'TRUE_FALSE' as const, 
+    name: 'True/False', 
+    description: 'Binary choice questions',
+    icon: <Check className="h-4 w-4" />,
+    difficulty: 'Easy'
+  },
+  { 
+    type: 'SHORT_ANSWER' as const, 
+    name: 'Short Answer', 
+    description: 'Brief text responses',
+    icon: <Type className="h-4 w-4" />,
+    difficulty: 'Medium'
+  },
+  { 
+    type: 'ESSAY' as const, 
+    name: 'Essay', 
+    description: 'Long-form written responses',
+    icon: <FileText className="h-4 w-4" />,
+    difficulty: 'Hard'
+  },
+  { 
+    type: 'FILL_IN_THE_BLANK' as const, 
+    name: 'Fill in the Blank', 
+    description: 'Complete missing text',
+    icon: <Minus className="h-4 w-4" />,
+    difficulty: 'Medium'
+  },
+  { 
+    type: 'MATCHING' as const, 
+    name: 'Matching', 
+    description: 'Connect related items',
+    icon: <Move className="h-4 w-4" />,
+    difficulty: 'Medium'
+  },
+  { 
+    type: 'DRAG_AND_DROP' as const, 
+    name: 'Drag & Drop', 
+    description: 'Interactive placement tasks',
+    icon: <MousePointer className="h-4 w-4" />,
+    difficulty: 'Hard'
+  },
+  { 
+    type: 'DRAWING' as const, 
+    name: 'Drawing', 
+    description: 'Sketch or annotate images',
+    icon: <Pen className="h-4 w-4" />,
+    difficulty: 'Hard'
+  },
+  { 
+    type: 'MATHEMATICAL_EXPRESSION' as const, 
+    name: 'Math Expression', 
+    description: 'Mathematical formulas and equations',
+    icon: <Calculator className="h-4 w-4" />,
+    difficulty: 'Hard'
+  },
+  { 
+    type: 'FILE_UPLOAD' as const, 
+    name: 'File Upload', 
+    description: 'Document or media submission',
+    icon: <Upload className="h-4 w-4" />,
+    difficulty: 'Medium'
+  },
+  { 
+    type: 'AUDIO_RESPONSE' as const, 
+    name: 'Audio Response', 
+    description: 'Voice recordings',
+    icon: <Mic className="h-4 w-4" />,
+    difficulty: 'Medium'
+  },
+  { 
+    type: 'VIDEO_RESPONSE' as const, 
+    name: 'Video Response', 
+    description: 'Video recordings',
+    icon: <Video className="h-4 w-4" />,
+    difficulty: 'Hard'
+  },
+  { 
+    type: 'ORDERING' as const, 
+    name: 'Ordering', 
+    description: 'Arrange items in correct sequence',
+    icon: <Layers className="h-4 w-4" />,
+    difficulty: 'Medium'
+  },
+  { 
+    type: 'HOTSPOT' as const, 
+    name: 'Hotspot', 
+    description: 'Click areas on images',
+    icon: <Target className="h-4 w-4" />,
+    difficulty: 'Hard'
+  },
+  { 
+    type: 'CLOZE_TEST' as const, 
+    name: 'Cloze Test', 
+    description: 'Multiple blanks in text',
+    icon: <Square className="h-4 w-4" />,
+    difficulty: 'Medium'
+  }
+] as QuestionType[]
+
+export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExamBuilderProps) {
+  const router = useRouter()
+  const [currentStep, setCurrentStep] = useState(1)
+  const [grades, setGrades] = useState<Grade[]>([])
+  const [courses, setCourses] = useState<Course[]>([])
+  const [classes, setClasses] = useState<Class[]>([])
+  const [coursesLoading, setCoursesLoading] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [initialLoading, setInitialLoading] = useState(true)
+  const [questions, setQuestions] = useState<Question[]>([])
+  const [selectedQuestionType, setSelectedQuestionType] = useState<Question['type']>('MULTIPLE_CHOICE')
+  const [isQuestionBuilderOpen, setIsQuestionBuilderOpen] = useState(false)
+  const [editingQuestion, setEditingQuestion] = useState<Question | null>(null)
+  const [previewMode, setPreviewMode] = useState(false)
+  
+  const [examSettings, setExamSettings] = useState<ExamSettings>({
+    title: '',
+    description: '',
+    subject: '',
+    duration: 60,
+    totalMarks: 100,
+    passMarks: 50,
+    isPublished: false,
+    classId: '',
+    gradeId: '',
+    courseId: '',
+    instructions: '',
+    maxAttempts: 1,
+    showResultsImmediately: false,
+    allowReview: true,
+    shuffleQuestions: false,
+    timeWarnings: [10, 5],
+    proctoringEnabled: false,
+    lockdownMode: false,
+    antiCheating: {
+      preventTabSwitching: false,
+      preventCopyPaste: false,
+      preventRightClick: false,
+      fullScreenMode: false,
+      screenRecording: false
+    }
+  ,
+  // Accessibility defaults
+  extendedTimeMultiplier: 1,
+  textSize: 'medium',
+  screenReader: false,
+  keyboardNav: true,
+  highContrast: false,
+  })
+
+  const totalSteps = 4
+  const progress = (currentStep / totalSteps) * 100
+
+  useEffect(() => {
+    const initializeData = async () => {
+      setInitialLoading(true)
+  await Promise.all([fetchGrades(), fetchClasses()])
+      setInitialLoading(false)
+    }
+    initializeData()
+  }, [])
+
+  useEffect(() => {
+    if (examSettings.gradeId) {
+  // clear selected course when grade changes and fetch courses for the new grade
+  setExamSettings(prev => ({ ...prev, courseId: '' }))
+  fetchCoursesByGrade(examSettings.gradeId)
+    } else {
+      setCourses([])
+    }
+  }, [examSettings.gradeId])
+
+  const fetchGrades = async () => {
+    try {
+      if (gradesCache && gradesCache.length > 0) {
+        const cached = gradesCache as Grade[]
+        setGrades(cached)
+        return
+      }
+      const t0 = performance.now()
+      const response = await fetch('/api/admin/grades')
+      const t1 = performance.now()
+      if (response.ok) {
+        const data = await response.json()
+  gradesCache = (data.grades || []) as Grade[]
+  const newGrades: Grade[] = gradesCache
+        setGrades(newGrades)
+        console.debug(`fetchGrades: got ${newGrades.length} grades in ${Math.round(t1 - t0)}ms`)
+        // Prefetch courses for the first grade to warm the cache and make dropdowns snappier
+        try {
+          if (newGrades.length > 0) {
+            fetchCoursesByGrade(newGrades[0].id)
+          }
+        } catch (e) {
+          console.debug('prefetch courses failed', e)
+        }
+      } else {
+        const body = await response.json().catch(() => null)
+        console.error('fetchGrades failed', response.status, body)
+        toast({ title: 'Error', description: body?.error || `Failed to fetch grades (status ${response.status})`, variant: 'destructive' })
+      }
+    } catch (error) {
+      console.error('fetchGrades error', error)
+      toast({ title: 'Error', description: 'Failed to fetch grades', variant: 'destructive' })
+    }
+  }
+
+  const fetchCoursesByGrade = async (gradeId: string) => {
+    setCoursesLoading(true)
+  console.log(`fetchCoursesByGrade called for gradeId=${gradeId}`)
+    try {
+      if (coursesCache[gradeId]) {
+        setCourses(coursesCache[gradeId])
+        setCoursesLoading(false)
+        console.debug(`fetchCoursesByGrade: used cache for gradeId=${gradeId}, count=${coursesCache[gradeId].length}`)
+        return
+      }
+
+      const t0 = performance.now()
+      const response = await fetch(`/api/admin/courses?gradeId=${gradeId}`)
+      const data = await response.json().catch(() => null)
+      const t1 = performance.now()
+
+      if (response.ok) {
+        const items = data?.courses ?? []
+        coursesCache[gradeId] = items
+        setCourses(items)
+        console.debug(`fetchCoursesByGrade success for gradeId=${gradeId}, count=${items.length} in ${Math.round(t1 - t0)}ms`)
+      } else {
+        console.error('Failed fetching courses', response.status, data)
+        toast({ title: 'Error', description: data?.error || `Failed to fetch courses (status ${response.status})`, variant: 'destructive' })
+        setCourses([])
+      }
+    } catch (error) {
+      console.error('Error fetching courses by grade:', error)
+      toast({
+        title: 'Error',
+        description: 'Failed to fetch courses. Check network or authentication.',
+        variant: 'destructive',
+      })
+      setCourses([])
+    } finally {
+      setCoursesLoading(false)
+    }
+  }
+
+  const fetchClasses = async () => {
+    try {
+      if (classesCache && classesCache.length > 0) {
+        const cachedClasses = classesCache as Class[]
+        setClasses(cachedClasses)
+        return
+      }
+      const t0 = performance.now()
+      const response = await fetch('/api/auth/classes')
+      const t1 = performance.now()
+      if (response.ok) {
+        const data = await response.json()
+  classesCache = (data.classes || []) as Class[]
+  const newClasses: Class[] = classesCache
+  setClasses(newClasses)
+  console.debug(`fetchClasses: got ${newClasses.length} classes in ${Math.round(t1 - t0)}ms`)
+      } else {
+        const body = await response.json().catch(() => null)
+        console.error('fetchClasses failed', response.status, body)
+        toast({ title: 'Error', description: body?.error || `Failed to fetch classes (status ${response.status})`, variant: 'destructive' })
+      }
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to fetch classes',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const handleSaveExam = async (publish = false) => {
+    setLoading(true)
+    console.debug('handleSaveExam start', { publish, examId, loading: false, questionsLength: questions.length })
+    try {
+      // Client-side validation: required fields
+      if (!examSettings.title || !examSettings.title.trim()) {
+        console.warn('Validation failed: missing title', { examSettings })
+        toast({ title: 'Validation', description: 'Exam title is required', variant: 'destructive' })
+        setLoading(false)
+        return
+      }
+      if (!examSettings.gradeId) {
+        console.warn('Validation failed: missing gradeId', { examSettings })
+        toast({ title: 'Validation', description: 'Please select a grade', variant: 'destructive' })
+        setLoading(false)
+        return
+      }
+      if (!examSettings.courseId) {
+        console.warn('Validation failed: missing courseId', { examSettings })
+        toast({ title: 'Validation', description: 'Please select a course/subject', variant: 'destructive' })
+        setLoading(false)
+        return
+      }
+      // The application now uses a merged Grade/Class field. Accept either classId or gradeId.
+      if (!examSettings.classId && !examSettings.gradeId) {
+        console.warn('Validation failed: missing classId or gradeId', { examSettings })
+        toast({ title: 'Validation', description: 'Please select a class/grade', variant: 'destructive' })
+        setLoading(false)
+        return
+      }
+
+      // Coerce numeric fields to primitives expected by server
+      const sanitizedSettings = {
+        ...examSettings,
+        duration: Number(examSettings.duration) || 0,
+        totalMarks: Number(examSettings.totalMarks) || 0,
+        passMarks: Number(examSettings.passMarks) || 0,
+        maxAttempts: Number(examSettings.maxAttempts) || 1,
+        timeWarnings: Array.isArray(examSettings.timeWarnings) ? examSettings.timeWarnings.map((t: any) => Number(t) || 0) : [],
+      }
+
+      // Ensure server-required 'subject' field is populated. Use explicit subject if provided,
+      // otherwise derive from selected course name if available.
+      const selectedCourse = courses.find(c => c.id === sanitizedSettings.courseId)
+      const examData = {
+        ...sanitizedSettings,
+        // Ensure server-required 'subject' field is populated. Use explicit subject if provided,
+        // otherwise derive from selected course name if available.
+        subject: sanitizedSettings.subject || selectedCourse?.name || '',
+    // Send both fields separately. Do NOT coerce classId to gradeId —
+    // the server will resolve gradeId when necessary.
+    classId: sanitizedSettings.classId || undefined,
+    gradeId: sanitizedSettings.gradeId || undefined,
+        isPublished: publish,
+        questions: questions.map((q, index) => ({ ...q, order: index + 1 })),
+        // Keep a structured settings object to persist miscellaneous settings (accessibility, proctoring, etc.)
+        settings: {
+          proctoringEnabled: sanitizedSettings.proctoringEnabled,
+          lockdownMode: sanitizedSettings.lockdownMode,
+          antiCheating: sanitizedSettings.antiCheating,
+          extendedTimeMultiplier: sanitizedSettings.extendedTimeMultiplier,
+          textSize: sanitizedSettings.textSize,
+          screenReader: sanitizedSettings.screenReader,
+          keyboardNav: sanitizedSettings.keyboardNav,
+          highContrast: sanitizedSettings.highContrast,
+        }
+      }
+
+      // Debugging: log payload before sending
+      console.debug('Saving exam, payload:', examData)
+      const requestUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/api/admin/exams`
+      console.debug('Saving exam to URL:', requestUrl)
+
+  const response = await fetch(requestUrl, {
+        method: examId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(examData)
+      })
+
+      // Try to parse body as JSON first, fall back to text for logging
+      let responseBody: any = null
+      try {
+        responseBody = await response.json()
+      } catch (jsonErr) {
+        try {
+          responseBody = await response.text()
+        } catch (textErr) {
+          responseBody = null
+        }
+      }
+
+      console.debug('Save exam response', { status: response.status, body: responseBody })
+
+  // don't special-case 404 here; server may return useful error details for 404s (e.g., missing grade/course/class)
+      if (response.ok) {
+        console.info('Exam saved/published successfully', { publish, status: response.status, body: responseBody })
+        toast({
+          title: 'Success',
+          description: `Exam ${publish ? 'published' : 'saved'} successfully`,
+        })
+        // Prefer to notify the caller with the created exam object when available
+        try {
+          const createdExam = responseBody?.exam ?? null
+          if (onSuccess) {
+            onSuccess(createdExam)
+          } else if (createdExam) {
+            // Default UX: navigate to exams list so the user can see the created exam
+            router.push('/admin/exams')
+          }
+        } catch (e) {
+          // fallback: still call generic callback if present
+          onSuccess?.()
+        }
+      } else {
+        console.error('Save exam failed', { status: response.status, body: responseBody })
+        const body = typeof responseBody === 'string' ? { error: responseBody } : responseBody || { error: `Status ${response.status}` }
+
+        // If server returned validation details (Zod etc.), show the first item for clarity
+        let message = body?.error || `Failed to save exam (status ${response.status})`
+        if (body?.details && Array.isArray(body.details) && body.details.length > 0) {
+          try {
+            const d = body.details[0]
+            message = d?.message || JSON.stringify(body.details)
+          } catch (e) {
+            message = JSON.stringify(body.details)
+          }
+        }
+        // show the server-provided message (if any) and a hint for 404
+  // Show the server-provided message for any non-OK response, including 404s.
+  const toastMessage = message
+  toast({ title: 'Error', description: toastMessage, variant: 'destructive' })
+      }
+    } catch (error) {
+      console.error('Error in handleSaveExam', error)
+      // surface stack traces where available so the developer can inspect root cause in the console
+      if (error instanceof Error) {
+        console.error(error.stack)
+      }
+      // Show network-level or unexpected errors to the user
+      const errMsg = (error as any)?.message || 'Failed to save exam (network or unexpected error)'
+      toast({ title: 'Error', description: errMsg, variant: 'destructive' })
+    } finally {
+      setLoading(false)
+      // reset any publish guard so future attempts are allowed
+      try {
+        // publishInvokedRef may not exist in older scopes; guard access
+        if (publishInvokedRef && typeof publishInvokedRef === 'object') {
+          publishInvokedRef.current = false
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+  }
+
+  // Guard to prevent duplicate publish calls (mouseDown + click) and
+  // provide a fallback for cases where onClick isn't firing due to layout/overlay issues.
+  const publishInvokedRef = useRef(false)
+  const handlePublish = (e?: any) => {
+    try {
+      e?.preventDefault?.()
+    } catch (err) {
+      /* ignore */
+    }
+    console.debug('handlePublish invoked', { publishInvokedRef: publishInvokedRef.current, loading, questionsLength: questions.length })
+    if (publishInvokedRef.current) {
+      console.debug('Publish already invoked, ignoring duplicate')
+      return
+    }
+    publishInvokedRef.current = true
+    console.debug('Publish clicked — invoking save with publish=true')
+    // call the existing save handler with publish=true and log any unexpected promise rejections
+    void handleSaveExam(true).catch((err) => {
+      console.error('handleSaveExam threw (unhandled) from handlePublish', err)
+      if (err instanceof Error) console.error(err.stack)
+      // make sure guard is reset so user can retry
+      try { publishInvokedRef.current = false } catch (e) { /* ignore */ }
+    })
+  }
+
+  const addQuestion = (question: Question) => {
+    if (editingQuestion) {
+      setQuestions(questions.map(q => q.id === editingQuestion.id ? question : q))
+    } else {
+      setQuestions([...questions, { ...question, id: Date.now().toString(), order: questions.length + 1 }])
+    }
+    setIsQuestionBuilderOpen(false)
+    setEditingQuestion(null)
+  }
+
+  const duplicateQuestion = (questionId: string) => {
+    const question = questions.find(q => q.id === questionId)
+    if (question) {
+      const duplicatedQuestion = {
+        ...question,
+        id: Date.now().toString(),
+        question: question.question + ' (Copy)',
+        order: questions.length + 1
+      }
+      setQuestions([...questions, duplicatedQuestion])
+    }
+  }
+
+  const deleteQuestion = (questionId: string) => {
+    setQuestions(questions.filter(q => q.id !== questionId))
+  }
+
+  const moveQuestion = (questionId: string, direction: 'up' | 'down') => {
+    const currentIndex = questions.findIndex(q => q.id === questionId)
+    if (currentIndex === -1) return
+
+    const newIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1
+    if (newIndex < 0 || newIndex >= questions.length) return
+
+    const newQuestions = [...questions]
+    const [movedQuestion] = newQuestions.splice(currentIndex, 1)
+    newQuestions.splice(newIndex, 0, movedQuestion)
+    
+    // Update order
+    newQuestions.forEach((q, index) => {
+      q.order = index + 1
+    })
+    
+    setQuestions(newQuestions)
+  }
+
+  const calculateTotalMarks = () => {
+    return questions.reduce((total, question) => total + question.marks, 0)
+  }
+
+  // Update total marks when questions change
+  const prevMarksRef = useRef({ totalMarks: examSettings.totalMarks, passMarks: examSettings.passMarks });
+  useEffect(() => {
+    const totalMarks = calculateTotalMarks();
+    const passMarks = Math.ceil(totalMarks * 0.5);
+    if (totalMarks !== prevMarksRef.current.totalMarks || passMarks !== prevMarksRef.current.passMarks) {
+      setExamSettings(prev => ({
+        ...prev,
+        totalMarks,
+        passMarks
+      }));
+      prevMarksRef.current = { totalMarks, passMarks };
+    }
+  }, [questions]);
+
+  
+
+  if (initialLoading) {
+    return <div className="flex justify-center p-8"><Skeleton className="h-32 w-full" /></div>
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto p-6">
+      {/* Header */}
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <h1 className="text-3xl font-bold">Comprehensive Exam Builder</h1>
+          <p className="text-muted-foreground">Create professional exams with advanced question types and settings</p>
+        </div>
+        <div className="flex space-x-2">
+          <Button variant="outline" onClick={() => setPreviewMode(!previewMode)} onPointerDown={(e) => console.debug('Preview button pointerdown', { target: e.target })}>
+            <Eye className="h-4 w-4 mr-2" />
+            {previewMode ? 'Edit Mode' : 'Preview'}
+          </Button>
+          <Button variant="outline" onPointerDown={(e) => console.debug('Save Draft pointerdown', { target: e.target })} onMouseDown={(e) => e.preventDefault?.()} onClick={() => handleSaveExam(false)} disabled={loading}>
+            <Save className="h-4 w-4 mr-2" />
+            Save Draft
+          </Button>
+          <Button onMouseDown={handlePublish} onPointerDown={handlePublish} onClick={handlePublish} disabled={loading}>
+            <Check className="h-4 w-4 mr-2" />
+            Publish Exam
+          </Button>
+        </div>
+      </div>
+
+      {/* Progress Indicator */}
+      <div className="mb-8">
+        <div className="flex justify-between text-sm text-muted-foreground mb-2">
+          <span>Step {currentStep} of {totalSteps}</span>
+          <span>{Math.round(progress)}% Complete</span>
+        </div>
+        <Progress value={progress} className="w-full" />
+      </div>
+
+      <StepIndicator currentStep={currentStep} setCurrentStep={setCurrentStep} totalSteps={totalSteps} />
+
+      {/* Step Content */}
+      {currentStep === 1 && (
+        <BasicInfoStep
+          settings={examSettings}
+          onSettingsChange={setExamSettings}
+          grades={grades}
+          courses={courses}
+          coursesLoading={coursesLoading}
+          classes={classes}
+        />
+      )}
+      
+      {currentStep === 2 && (
+        <QuestionBuilderStep 
+          questions={questions}
+          onAddQuestion={() => {
+            setEditingQuestion(null)
+            setIsQuestionBuilderOpen(true)
+          }}
+          onEditQuestion={(question) => {
+            setEditingQuestion(question)
+            setIsQuestionBuilderOpen(true)
+          }}
+          onDuplicateQuestion={duplicateQuestion}
+          onDeleteQuestion={deleteQuestion}
+          onMoveQuestion={moveQuestion}
+        />
+      )}
+
+      {currentStep === 3 && (
+        <ExamSettingsStep 
+          settings={examSettings}
+          onSettingsChange={setExamSettings}
+        />
+      )}
+
+      {currentStep === 4 && (
+        <ReviewStep 
+          examSettings={examSettings}
+          questions={questions}
+          grades={grades}
+          courses={courses}
+          classes={classes}
+        />
+      )}
+
+      {/* Navigation */}
+      <div className="flex justify-between mt-8">
+        <Button
+          variant="outline"
+          onClick={() => setCurrentStep(Math.max(1, currentStep - 1))}
+          disabled={currentStep === 1}
+        >
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Previous
+        </Button>
+        
+        <Button
+          onClick={() => setCurrentStep(Math.min(totalSteps, currentStep + 1))}
+          disabled={currentStep === totalSteps}
+        >
+          Next
+          <ArrowRight className="h-4 w-4 ml-2" />
+        </Button>
+      </div>
+
+      {/* Question Builder Modal */}
+      <QuestionBuilderModal
+        isOpen={isQuestionBuilderOpen}
+        onClose={() => {
+          setIsQuestionBuilderOpen(false)
+          setEditingQuestion(null)
+        }}
+        onSave={addQuestion}
+        question={editingQuestion}
+        questionTypes={questionTypes}
+      />
+    </div>
+  )
+}
+
+// Additional components for steps would be defined here...
+// Due to length constraints, I'll create separate components for each step
+
+interface QuestionBuilderStepProps {
+  questions: Question[]
+  onAddQuestion: () => void
+  onEditQuestion: (question: Question) => void
+  onDuplicateQuestion: (questionId: string) => void
+  onDeleteQuestion: (questionId: string) => void
+  onMoveQuestion: (questionId: string, direction: 'up' | 'down') => void
+}
+
+function QuestionBuilderStep({ 
+  questions, 
+  onAddQuestion, 
+  onEditQuestion, 
+  onDuplicateQuestion, 
+  onDeleteQuestion, 
+  onMoveQuestion 
+}: QuestionBuilderStepProps) {
+  return (
+    <div className="space-y-6">
+      {/* Question Types Palette */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Question Builder</CardTitle>
+          <CardDescription>Build your exam with diverse question types</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="mb-6">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-muted-foreground">Click "Add Question" to open the question modal — choose the question type there.</p>
+              <div>
+                <Button onClick={onAddQuestion}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Question
+                </Button>
+              </div>
+            </div>
+          </div>
+          <Separator className="my-4" />
+          
+          <div className="flex justify-between items-center">
+            <div className="text-sm text-muted-foreground">
+              {questions.length} question{questions.length !== 1 ? 's' : ''} • 
+              Total: {questions.reduce((sum, q) => sum + q.marks, 0)} marks
+            </div>
+            <div className="flex space-x-2">
+              <Button size="sm" variant="outline">
+                <Import className="h-4 w-4 mr-2" />
+                Import Questions
+              </Button>
+              <Button size="sm" variant="outline">
+                <Download className="h-4 w-4 mr-2" />
+                Export Questions
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Questions List */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Questions ({questions.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {questions.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No questions added yet. Start building your exam by selecting a question type above.</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {questions.map((question, index) => (
+                <QuestionCard
+                  key={question.id}
+                  question={question}
+                  index={index}
+                  totalQuestions={questions.length}
+                  onEdit={() => onEditQuestion(question)}
+                  onDuplicate={() => onDuplicateQuestion(question.id)}
+                  onDelete={() => onDeleteQuestion(question.id)}
+                  onMove={(direction) => onMoveQuestion(question.id, direction)}
+                />
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+interface QuestionCardProps {
+  question: Question
+  index: number
+  totalQuestions: number
+  onEdit: () => void
+  onDuplicate: () => void
+  onDelete: () => void
+  onMove: (direction: 'up' | 'down') => void
+}
+
+function QuestionCard({ question, index, totalQuestions, onEdit, onDuplicate, onDelete, onMove }: QuestionCardProps) {
+  const questionType = questionTypes.find(t => t.type === question.type)
+  
+  return (
+    <div className="border rounded-lg p-4 hover:shadow-md transition-shadow">
+      <div className="flex justify-between items-start">
+        <div className="flex-1">
+          <div className="flex items-center space-x-2 mb-3">
+            <Badge variant="outline">Q{index + 1}</Badge>
+            <Badge variant="secondary" className="flex items-center space-x-1">
+              {questionType?.icon}
+              <span>{questionType?.name}</span>
+            </Badge>
+            <Badge variant="outline">{question.marks} marks</Badge>
+            <Badge 
+              variant={
+                question.difficulty === 'EASY' ? 'default' : 
+                question.difficulty === 'MEDIUM' ? 'secondary' : 'destructive'
+              }
+            >
+              {question.difficulty}
+            </Badge>
+            {question.tags?.map((tag) => (
+              <Badge key={tag} variant="outline" className="text-xs">{tag}</Badge>
+            )) || []}
+          </div>
+          
+          <p className="font-medium mb-2 line-clamp-2">{question.question}</p>
+          
+          {question.media.length > 0 && (
+            <div className="flex space-x-2 mb-2">
+              {question.media.map((media, idx) => (
+                <Badge key={idx} variant="secondary" className="text-xs">
+                  {media.type === 'IMAGE' && <Image className="h-3 w-3 mr-1" />}
+                  {media.type === 'VIDEO' && <Video className="h-3 w-3 mr-1" />}
+                  {media.type === 'AUDIO' && <Mic className="h-3 w-3 mr-1" />}
+                  {media.type === 'DOCUMENT' && <FileText className="h-3 w-3 mr-1" />}
+                  {media.filename}
+                </Badge>
+              ))}
+            </div>
+          )}
+
+          <div className="text-sm text-muted-foreground">
+            {question.settings.required && <span className="text-orange-600">Required • </span>}
+            {question.settings.timeLimit && <span>Time limit: {question.settings.timeLimit}s • </span>}
+            {question.settings.partialCredit && <span>Partial credit • </span>}
+            {question.settings.showFeedback && <span>Show feedback</span>}
+          </div>
+        </div>
+        
+        <div className="flex flex-col space-y-2">
+          <div className="flex space-x-1">
+            <Button 
+              variant="ghost" 
+              size="sm"
+              onClick={() => onMove('up')}
+              disabled={index === 0}
+            >
+              <ChevronUp className="h-4 w-4" />
+            </Button>
+            <Button 
+              variant="ghost" 
+              size="sm"
+              onClick={() => onMove('down')}
+              disabled={index === totalQuestions - 1}
+            >
+              <ChevronDown className="h-4 w-4" />
+            </Button>
+          </div>
+          
+          <div className="flex space-x-1">
+            <Button variant="ghost" size="sm" onClick={onEdit}>
+              <Edit3 className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="sm" onClick={onDuplicate}>
+              <Copy className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="sm" onClick={onDelete}>
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Additional components would continue here...
+// ExamSettingsStep, ReviewStep, QuestionBuilderModal, etc.
+
+interface StepIndicatorProps {
+  currentStep: number
+  setCurrentStep: (n: number) => void
+  totalSteps: number
+}
+
+function StepIndicator({ currentStep, setCurrentStep, totalSteps }: StepIndicatorProps) {
+  return (
+    <div className="mb-6">
+      <div className="flex space-x-2 items-center">
+        {Array.from({ length: totalSteps }).map((_, idx) => {
+          const step = idx + 1
+          return (
+            <button
+              key={step}
+              className={cn(
+                'px-3 py-1 rounded-full text-sm',
+                step === currentStep ? 'bg-primary text-white' : 'bg-muted-foreground/10 text-muted-foreground'
+              )}
+              onClick={() => setCurrentStep(step)}
+              type="button"
+              aria-current={step === currentStep}
+            >
+              Step {step}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+interface BasicInfoStepProps {
+  settings: ExamSettings
+  onSettingsChange: (s: ExamSettings) => void
+  grades: Grade[]
+  courses: Course[]
+  classes: Class[]
+  coursesLoading?: boolean
+}
+
+function BasicInfoStep({ settings, onSettingsChange, grades, courses, classes, coursesLoading = false }: BasicInfoStepProps) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Basic Information</CardTitle>
+        <CardDescription>Provide the core details for this exam</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <Label htmlFor="title">Title</Label>
+            <Input
+              id="title"
+              value={settings.title}
+              onChange={(e) => onSettingsChange({ ...settings, title: e.target.value })}
+              placeholder="Enter exam title"
+            />
+          </div>
+
+          {/* Subject removed - now derived from selected course */}
+
+          <div className="md:col-span-2">
+            <Label htmlFor="description">Description</Label>
+            <Textarea
+              id="description"
+              value={settings.description}
+              onChange={(e) => onSettingsChange({ ...settings, description: e.target.value })}
+              placeholder="A brief description of the exam"
+              className="min-h-[80px]"
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="grade">Grade / Class</Label>
+            <Select value={settings.gradeId} onValueChange={(val) => { console.log('Grade select changed:', val); onSettingsChange({ ...settings, gradeId: val }) }}>
+              <SelectTrigger id="grade">
+                <SelectValue placeholder="Select grade/class" />
+              </SelectTrigger>
+              <SelectContent>
+                {(grades ?? []).map((g) => (
+                  <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label htmlFor="course">Course / Subject</Label>
+            {coursesLoading ? (
+              <div className="p-2">
+                <Skeleton className="h-10 w-full" />
+              </div>
+            ) : (
+              <Select
+                value={settings.courseId}
+                onValueChange={(val) => {
+                  const selected = (courses ?? []).find(c => c.id === val)
+                  onSettingsChange({ ...settings, courseId: val, subject: selected?.name ?? settings.subject })
+                }}
+                disabled={!settings.gradeId}
+              >
+                <SelectTrigger id="course">
+                  <SelectValue placeholder="Select course/subject" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(courses ?? []).map((c) => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
