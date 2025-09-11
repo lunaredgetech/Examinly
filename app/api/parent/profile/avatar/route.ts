@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
   const rawAcl = process.env.S3_OBJECT_ACL
   const acl: ObjectCannedACL | undefined = rawAcl && (allowedACLs as readonly string[]).includes(rawAcl) ? (rawAcl as AllowedACL) : undefined
 
-  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: buffer, Cont: acl }))
+  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: buffer, ContentType: mimeType, ACL: acl }))
 
       const cdn = process.env.S3_PUBLIC_PREFIX || process.env.NEXT_PUBLIC_S3_PUBLIC_PREFIX
       if (cdn) imageUrl = `${cdn.replace(/\/+$/, '')}/${encodeURIComponent(key)}`

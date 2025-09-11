@@ -4,6 +4,7 @@
     "allowJs": true,
     "target": "ES6",
     "skipLibCheck": true,
+  "baseUrl": ".",
     "strict": true,
     "noEmit": true,
     "esModuleInterop": true,
