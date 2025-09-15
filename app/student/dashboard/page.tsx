@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useRouter } from 'next/navigation'
 import { useSession } from "next-auth/react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -18,7 +19,7 @@ interface Exam {
   subject: string
   duration: number
   totalMarks: number
-  status: "available" | "in-progress" | "completed"
+  status: "available" | "in-progress" | "completed" | "upcoming" | "missed"
   score?: number
   completedAt?: string
 }
@@ -46,66 +47,98 @@ const itemVariants = {
 
 export default function StudentDashboard() {
   const { data: session } = useSession()
+  const router = useRouter()
   const [exams, setExams] = useState<Exam[]>([])
   const [stats, setStats] = useState({
     completedExams: 0,
     averageScore: 0,
     totalMarks: 0,
-    rank: 0,
+  rank: 0,
+  participants: 0,
+  percentile: 0,
   })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [selectedTab, setSelectedTab] = useState("overview")
 
   useEffect(() => {
-    // Mock data - in production, fetch from API
-    setExams([
-      {
-        id: "1",
-        title: "Mathematics Term 1 Assessment",
-        subject: "Mathematics",
-        duration: 60,
-        totalMarks: 100,
-        status: "available",
-      },
-      {
-        id: "2",
-        title: "Science Quiz - Living Things",
-        subject: "Science",
-        duration: 30,
-        totalMarks: 50,
-        status: "completed",
-        score: 42,
-        completedAt: "2024-01-15",
-      },
-      {
-        id: "3",
-        title: "English Comprehension Test",
-        subject: "English",
-        duration: 45,
-        totalMarks: 75,
-        status: "completed",
-        score: 68,
-        completedAt: "2024-01-12",
-      },
-      {
-        id: "4",
-        title: "Kiswahili Insha",
-        subject: "Kiswahili",
-        duration: 90,
-        totalMarks: 100,
-        status: "in-progress",
-      },
-    ])
+    // Fetch real schedules & stats for the student
+    let mounted = true
+    const controller = new AbortController()
 
-    setStats({
-      completedExams: 2,
-      averageScore: 85.3,
-      totalMarks: 110,
-      rank: 5,
-    })
+    async function load() {
+      setLoading(true)
+      setError(null)
+      try {
+        const res = await fetch('/api/student/schedules', { signal: controller.signal })
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}))
+          throw new Error(body?.error || `Request failed: ${res.status}`)
+        }
+
+        const data = await res.json()
+
+        // Map schedules to the Exam shape used by this component
+        const mapped: Exam[] = (data.schedules || []).map((s: any) => ({
+          id: s.examId || s.id,
+          title: s.title,
+          subject: s.subject,
+          duration: s.duration || 0,
+          totalMarks: s.totalMarks || 0,
+          // map API statuses to component statuses
+          status: (s.status === 'active' ? 'available' : s.status) as Exam['status'],
+          score: s.result?.score ?? undefined,
+          completedAt: s.result?.completedAt ?? s.completedAt ?? undefined,
+        }))
+
+        if (!mounted) return
+
+        setExams(mapped)
+
+        const computedStats = {
+          completedExams: data.stats?.completed ?? 0,
+          averageScore: data.stats?.averageScore ?? 0,
+          totalMarks: (data.schedules || []).reduce((sum: number, it: any) => sum + (it.totalMarks || 0), 0),
+          rank: 0,
+          participants: 0,
+          percentile: 0,
+        }
+
+        setStats(computedStats)
+      } catch (err: any) {
+        if (err.name === 'AbortError') return
+        console.error('Error loading student schedules:', err)
+        setError(err.message || 'Failed to load data')
+      } finally {
+        if (mounted) setLoading(false)
+      }
+    }
+
+    load()
+
+    return () => {
+      mounted = false
+      controller.abort()
+    }
   }, [])
 
-  const availableExams = exams.filter((exam) => exam.status === "available")
-  const completedExams = exams.filter((exam) => exam.status === "completed")
+  useEffect(() => {
+    // fetch overall rank for the student
+    let mounted = true
+    fetch('/api/student/overall-rank')
+      .then(r => r.json())
+      .then((data) => {
+        if (!mounted) return
+        if (data && typeof data.rank !== 'undefined') {
+          setStats(prev => ({ ...prev, rank: data.rank ?? 0, participants: data.participants ?? 0, percentile: data.percentile ?? 0 }))
+        }
+      })
+      .catch((err) => console.error('Failed to load overall rank', err))
+    return () => { mounted = false }
+  }, [])
+
+  const availableExams = exams.filter((exam) => exam.status === "available" || exam.status === 'upcoming')
+  const completedExams = exams.filter((exam) => exam.status === "completed" || exam.status === 'missed')
   const inProgressExams = exams.filter((exam) => exam.status === "in-progress")
 
   const getStatusColor = (status: string) => {
@@ -125,10 +158,14 @@ export default function StudentDashboard() {
     switch (status) {
       case "available":
         return "Available"
+      case "upcoming":
+        return "Upcoming"
       case "in-progress":
         return "In Progress"
       case "completed":
         return "Completed"
+      case "missed":
+        return "Missed"
       default:
         return status
     }
@@ -147,6 +184,17 @@ export default function StudentDashboard() {
           
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
+            {loading && (
+              <Card>
+                <CardContent className="p-6">Loading dashboard...</CardContent>
+              </Card>
+            )}
+
+            {error && (
+              <Card>
+                <CardContent className="p-6 text-destructive">{error}</CardContent>
+              </Card>
+            )}
             {/* Welcome Banner */}
             <section>
               <Card className="border-none bg-gradient-to-r from-blue-600 to-indigo-600 text-white overflow-hidden">
@@ -214,8 +262,9 @@ export default function StudentDashboard() {
                     <Trophy className="h-6 w-6 text-purple-600 dark:text-purple-200" />
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">Class Rank</p>
-                    <h3 className="text-2xl font-bold">#{stats.rank}</h3>
+                    <p className="text-sm text-muted-foreground">Overall Rank</p>
+                    <h3 className="text-2xl font-bold">{stats.rank ? `#${stats.rank}` : '—'}</h3>
+                    <p className="text-xs text-muted-foreground">{stats.participants ? `${stats.participants} participants • ${stats.percentile ?? 0}%ile` : 'No participants yet'}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -247,7 +296,7 @@ export default function StudentDashboard() {
                           </div>
                         </div>
                       </div>
-                      <Button className="w-full bg-blue-600 hover:bg-blue-700">
+                      <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={() => router.push(`/student/exams/${exam.id}`)}>
                         <PlayCircle className="mr-2 h-4 w-4" /> Start Exam
                       </Button>
                     </CardContent>
@@ -278,7 +327,7 @@ export default function StudentDashboard() {
                           </Badge>
                         </div>
                       </div>
-                      <Button className="w-full bg-orange-600 hover:bg-orange-700">Continue Exam</Button>
+                      <Button className="w-full bg-orange-600 hover:bg-orange-700" onClick={() => router.push(`/student/exams/${exam.id}`)}>Continue Exam</Button>
                     </CardContent>
                   </Card>
                 ))}

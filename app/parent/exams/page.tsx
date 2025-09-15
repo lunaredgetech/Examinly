@@ -10,6 +10,7 @@ import * as React from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
+import { Switch } from "@/components/ui/switch"
 import ResultsList from "@/components/parent/results-list"
 
 export default function ExamsPage() {
@@ -22,6 +23,14 @@ export default function ExamsPage() {
   const [selectedStudent, setSelectedStudent] = React.useState<string | null>(null)
   const [dueAt, setDueAt] = React.useState<string | null>(null)
   const toast = useToast()
+  const [scheduleOpen, setScheduleOpen] = React.useState(false)
+  const [scheduleExamId, setScheduleExamId] = React.useState<string | null>(null)
+  const [scheduleStudentId, setScheduleStudentId] = React.useState<string | null>(null)
+  const [scheduleExamDate, setScheduleExamDate] = React.useState<string | null>(null)
+  const [scheduleReleaseDate, setScheduleReleaseDate] = React.useState<string | null>(null)
+  const [scheduleAutoAssignNow, setScheduleAutoAssignNow] = React.useState(false)
+  const [autoScheduleToggle, setAutoScheduleToggle] = React.useState(false)
+  const [autoAssignToggle, setAutoAssignToggle] = React.useState(false)
 
   React.useEffect(() => {
     setLoading(true)
@@ -158,10 +167,83 @@ export default function ExamsPage() {
             <Filter className="h-4 w-4" />
             <span>Filter</span>
           </Button>
-          <Button size="sm" className="h-9 gap-1.5">
-            <Calendar className="h-4 w-4" />
-            <span>Schedule Exam</span>
-          </Button>
+            <Button size="sm" className="h-9 gap-1.5" onClick={() => setScheduleOpen(true)}>
+              <Calendar className="h-4 w-4" />
+              <span>Schedule Exam</span>
+            </Button>
+            <Dialog open={scheduleOpen} onOpenChange={(o) => { setScheduleOpen(o) }}>
+              <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Schedule Exam</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 pt-2">
+                <div>
+                  <label className="text-sm mb-1 block">Choose exam</label>
+                  <Select onValueChange={(v) => setScheduleExamId(v)}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select exam" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {exams.map((ex) => (
+                        <SelectItem key={ex.id} value={ex.id}>{ex.title}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm mb-1 block">Choose student</label>
+                  <Select onValueChange={(v) => setScheduleStudentId(v)}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select student" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {children.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm mb-1 block">Exam date</label>
+                  <input type="datetime-local" value={scheduleExamDate ?? ''} onChange={(ev) => setScheduleExamDate(ev.target.value)} className="w-full rounded-md border px-3 py-2" />
+                </div>
+                <div>
+                  <label className="text-sm mb-1 block">Release date</label>
+                  <input type="datetime-local" value={scheduleReleaseDate ?? ''} onChange={(ev) => setScheduleReleaseDate(ev.target.value)} className="w-full rounded-md border px-3 py-2" />
+                </div>
+                <div className="flex items-center gap-3">
+                  <input id="autoAssignNow" type="checkbox" checked={scheduleAutoAssignNow} onChange={(e) => setScheduleAutoAssignNow(e.target.checked)} />
+                  <label htmlFor="autoAssignNow" className="text-sm">Automatically assign to chosen student now</label>
+                </div>
+              </div>
+              <DialogFooter>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={() => { setScheduleOpen(false); setScheduleExamId(null); setScheduleStudentId(null); setScheduleExamDate(null); setScheduleReleaseDate(null); setScheduleAutoAssignNow(false) }}>Cancel</Button>
+                  <Button onClick={async () => {
+                    if (!scheduleExamId || !scheduleStudentId) {
+                      toast.toast({ title: 'Missing info', description: 'Choose an exam and a student' })
+                      return
+                    }
+                    try {
+                      const res = await fetch('/api/parent/schedules', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ examId: scheduleExamId, studentId: scheduleStudentId, examDate: scheduleExamDate, releaseDate: scheduleReleaseDate, autoAssignNow: scheduleAutoAssignNow })
+                      })
+                      const data = await res.json()
+                      if (!res.ok) throw new Error(data?.error || 'Failed to schedule')
+                      toast.toast({ title: 'Scheduled', description: 'Exam scheduled successfully' })
+                      // update local exams state so UI shows scheduled immediately
+                      setExams(prev => prev.map(x => x.id === scheduleExamId ? { ...x, scheduledDate: scheduleExamDate ?? new Date().toISOString() } : x))
+                      setScheduleOpen(false)
+                    } catch (err) {
+                      console.error('schedule error', err)
+                      toast.toast({ title: 'Failed to schedule', description: (err as any)?.message ?? 'An error occurred' })
+                    }
+                  }}>Schedule</Button>
+                </div>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
       <div className="flex items-center gap-3">
@@ -179,6 +261,48 @@ export default function ExamsPage() {
         </Select>
       </div>
 
+      {/* Per-student toggles: auto-schedule and auto-assign */}
+      <div className="flex items-center gap-6 mt-3">
+        <div className="flex items-center gap-2">
+          <Switch id="autoScheduleToggle" checked={autoScheduleToggle} onCheckedChange={async (checked) => {
+            setAutoScheduleToggle(Boolean(checked))
+            if (!selectedChildId || selectedChildId === 'all') {
+              toast.toast({ title: 'Select student', description: 'Choose a specific student to save settings' });
+              return
+            }
+            try {
+              const res = await fetch('/api/parent/schedules', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId: selectedChildId, autoSchedule: checked }) })
+              const data = await res.json()
+              if (!res.ok) throw new Error(data?.error || 'Failed to save settings')
+              toast.toast({ title: 'Settings saved' })
+            } catch (err) {
+              console.error('save settings error', err)
+              toast.toast({ title: 'Save failed', description: (err as any)?.message ?? 'An error occurred' })
+            }
+          }} />
+          <label htmlFor="autoScheduleToggle" className="text-sm">Auto schedule published exams for this student</label>
+        </div>
+        <div className="flex items-center gap-2">
+          <Switch id="autoAssignToggle" checked={autoAssignToggle} onCheckedChange={async (checked) => {
+            setAutoAssignToggle(Boolean(checked))
+            if (!selectedChildId || selectedChildId === 'all') {
+              toast.toast({ title: 'Select student', description: 'Choose a specific student to save settings' });
+              return
+            }
+            try {
+              const res = await fetch('/api/parent/schedules', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId: selectedChildId, autoAssign: checked }) })
+              const data = await res.json()
+              if (!res.ok) throw new Error(data?.error || 'Failed to save settings')
+              toast.toast({ title: 'Settings saved' })
+            } catch (err) {
+              console.error('save settings error', err)
+              toast.toast({ title: 'Save failed', description: (err as any)?.message ?? 'An error occurred' })
+            }
+          }} />
+          <label htmlFor="autoAssignToggle" className="text-sm">Auto assign published exams to this student</label>
+        </div>
+      </div>
+
       
 
       <Tabs defaultValue="all" className="w-full">
@@ -193,11 +317,21 @@ export default function ExamsPage() {
             {allExams.map((e) => (
               <Card key={e.id} className="flex flex-col border-border/40 hover:border-emerald-200 transition-all duration-200">
                 <CardHeader className="pb-3">
-                  <div className="flex justify-between items-start">
-                    <CardTitle>{e.title}</CardTitle>
-                    <div className={`flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${e.scheduledDate ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-gray-100 text-gray-800 border border-gray-200'}`}>
-                      <Calendar className="h-3 w-3" />
-                      <span>{e.scheduledDate ? 'Scheduled' : 'Unscheduled'}</span>
+                  <div className="flex justify-between items-start gap-4">
+                    <div className="flex-1 min-w-0">
+                      <CardTitle className="truncate">{e.title}</CardTitle>
+                      <div className="mt-1 flex items-center gap-2">
+                        {/* Assigned badge for parent view */}
+                        {e.assigned ? (
+                          <Badge className="bg-emerald-100 text-emerald-800" variant="secondary">Assigned</Badge>
+                        ) : (
+                          <Badge className="bg-gray-100 text-gray-800" variant="outline">Not assigned</Badge>
+                        )}
+                        <div className={`flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${e.scheduledDate ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-gray-100 text-gray-800 border border-gray-200'}`}>
+                          <Calendar className="h-3 w-3" />
+                          <span>{e.scheduledDate ? 'Scheduled' : 'Unscheduled'}</span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                   <CardDescription>
@@ -226,8 +360,8 @@ export default function ExamsPage() {
                     </div>
                   </div>
                 </CardContent>
-                <CardFooter className="flex justify-end pt-2 mt-auto gap-2">
-                  <Button variant="ghost" size="sm" className="gap-1.5">
+                <CardFooter className="flex flex-wrap justify-end pt-2 mt-auto gap-2">
+                  <Button variant="ghost" size="sm" className="gap-1.5 min-w-[110px]">
                     <Eye className="h-4 w-4" />
                     <span>View Details</span>
                   </Button>
@@ -250,52 +384,72 @@ export default function ExamsPage() {
 
                     if (canInteract) {
                       return (
-                        <Dialog open={Boolean(openExam && openExam.id === e.id)} onOpenChange={(o) => { if (!o) { setOpenExam(null); setSelectedStudent(null); setDueAt(null) } }}>
-                          <DialogTrigger asChild>
-                            <Button size="sm" className="h-9 gap-1.5" onClick={() => setOpenExam(e)}>
-                              <Calendar className="h-4 w-4" />
-                              <span>Assign</span>
-                            </Button>
-                          </DialogTrigger>
-                          <DialogContent>
-                            <DialogHeader>
-                              <DialogTitle>Assign "{e.title}"</DialogTitle>
-                            </DialogHeader>
-                            <div className="space-y-4 pt-2">
-                              <div>
-                                <label className="text-sm mb-1 block">Choose a student</label>
-                                <Select onValueChange={(v) => setSelectedStudent(v)}>
-                                  <SelectTrigger>
-                                    <SelectValue placeholder="Select student" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {children.map((c) => (
-                                      <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
+                        <>
+                          <Dialog open={Boolean(openExam && openExam.id === e.id)} onOpenChange={(o) => { if (!o) { setOpenExam(null); setSelectedStudent(null); setDueAt(null) } }}>
+                            <DialogTrigger asChild>
+                              <Button size="sm" className="h-9 gap-1.5 min-w-[110px]" onClick={() => setOpenExam(e)}>
+                                <Calendar className="h-4 w-4" />
+                                <span>Assign</span>
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>Assign "{e.title}"</DialogTitle>
+                              </DialogHeader>
+                              <div className="space-y-4 pt-2">
+                                <div>
+                                  <label className="text-sm mb-1 block">Choose a student</label>
+                                  <Select value={selectedStudent ?? undefined} onValueChange={(v) => setSelectedStudent(v)}>
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Select student" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {children.map((c) => (
+                                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <div>
+                                  <label className="text-sm mb-1 block">Due date (optional)</label>
+                                  <input type="datetime-local" value={dueAt ?? ''} onChange={(ev) => setDueAt(ev.target.value)} className="w-full rounded-md border px-3 py-2" />
+                                </div>
                               </div>
-                              <div>
-                                <label className="text-sm mb-1 block">Due date (optional)</label>
-                                <input type="datetime-local" value={dueAt ?? ''} onChange={(ev) => setDueAt(ev.target.value)} className="w-full rounded-md border px-3 py-2" />
-                              </div>
-                            </div>
-                            <DialogFooter>
-                              <div className="flex gap-2">
-                                <Button variant="outline" onClick={() => { setOpenExam(null); setSelectedStudent(null); setDueAt(null) }}>Cancel</Button>
-                                <Button onClick={() => assignExam()}>Assign</Button>
-                              </div>
-                            </DialogFooter>
-                          </DialogContent>
-                        </Dialog>
+                              <DialogFooter>
+                                <div className="flex gap-2">
+                                  <Button variant="outline" onClick={() => { setOpenExam(null); setSelectedStudent(null); setDueAt(null) }}>Cancel</Button>
+                                  <Button onClick={() => assignExam()}>Assign</Button>
+                                </div>
+                              </DialogFooter>
+                            </DialogContent>
+                          </Dialog>
+
+                          {/* Schedule button beside assign */}
+                          <Button size="sm" className="h-9 gap-1.5 min-w-[110px]" onClick={() => {
+                            // Prefill schedule dialog with this exam and the selected child where possible
+                            setScheduleExamId(e.id)
+                            const preStudent = (selectedChildId && selectedChildId !== 'all') ? selectedChildId : (children[0]?.id ?? null)
+                            setScheduleStudentId(preStudent)
+                            setScheduleOpen(true)
+                          }}>
+                            <Calendar className="h-4 w-4" />
+                            <span>Schedule</span>
+                          </Button>
+                        </>
                       )
                     }
 
                     return (
-                      <Button size="sm" className="h-9 gap-1.5 opacity-60 cursor-not-allowed" disabled title="Only available for your student's class/grade">
-                        <Calendar className="h-4 w-4" />
-                        <span>Assign</span>
-                      </Button>
+                      <>
+                        <Button size="sm" className="h-9 gap-1.5 opacity-60 cursor-not-allowed min-w-[110px]" disabled title="Only available for your student's class/grade">
+                          <Calendar className="h-4 w-4" />
+                          <span>Assign</span>
+                        </Button>
+                        <Button size="sm" className="h-9 gap-1.5 opacity-60 cursor-not-allowed min-w-[110px]" disabled title="Only available for your student's class/grade">
+                          <Calendar className="h-4 w-4" />
+                          <span>Schedule</span>
+                        </Button>
+                      </>
                     )
                   })()}
                 </CardFooter>
@@ -342,8 +496,8 @@ export default function ExamsPage() {
                     </div>
                   </div>
                 </CardContent>
-                <CardFooter className="flex justify-end pt-2 mt-auto gap-2">
-                  <Button variant="ghost" size="sm" className="gap-1.5">
+                <CardFooter className="flex flex-wrap justify-end pt-2 mt-auto gap-2">
+                  <Button variant="ghost" size="sm" className="gap-1.5 min-w-[110px]">
                     <Eye className="h-4 w-4" />
                     <span>View Details</span>
                   </Button>
@@ -396,8 +550,8 @@ export default function ExamsPage() {
                     </div>
                   </div>
                 </CardContent>
-                <CardFooter className="flex justify-end pt-2 mt-auto">
-                  <Button variant="secondary" size="sm" className="gap-1.5">
+                <CardFooter className="flex flex-wrap justify-end pt-2 mt-auto">
+                  <Button variant="secondary" size="sm" className="gap-1.5 min-w-[110px]">
                     <FileText className="h-4 w-4" />
                     <span>View Results</span>
                   </Button>

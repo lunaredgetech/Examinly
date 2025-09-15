@@ -166,6 +166,11 @@ export async function PUT(
     // Handle questions replacement if provided: for simplicity, delete existing questions and recreate
     const questionsPayload = updateData.questions ?? null
 
+    // If caller sets isPublished true and did not specify isVisible, make it visible by default
+    if ((updateData as any).isPublished === true && (updateData as any).isVisible === undefined) {
+      finalUpdateData.isVisible = true
+    }
+
     const updatedExam = await prisma.$transaction(async (tx) => {
       // Update core exam fields
       const base = await tx.exam.update({

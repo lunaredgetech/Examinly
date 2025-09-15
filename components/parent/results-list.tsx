@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Calendar, FileText } from "lucide-react"
+import Link from "next/link"
 
 interface Result {
   id: string
@@ -23,6 +24,7 @@ interface Result {
 export default function ResultsList({ selectedChildId }: { selectedChildId: string | null }) {
   const [results, setResults] = useState<Result[]>([])
   const [loading, setLoading] = useState(false)
+
 
   useEffect(() => {
     setLoading(true)
@@ -59,9 +61,11 @@ export default function ResultsList({ selectedChildId }: { selectedChildId: stri
             <div className="text-2xl font-bold">{r.percentage ?? '—'}%</div>
             <div className="text-sm text-muted-foreground">{r.marksObtained ?? '—'} / {r.totalMarks ?? '—'}</div>
             <div className="mt-2">
-              <Button size="sm" className="gap-1.5">
-                <FileText className="h-4 w-4" />
-                <span>View Details</span>
+              <Button size="sm" className="gap-1.5" asChild>
+                <Link href={`/parent/results/${r.id}`}>
+                  <FileText className="h-4 w-4" />
+                  <span>View Details</span>
+                </Link>
               </Button>
             </div>
           </div>

@@ -106,6 +106,8 @@ model User {
   
   // Parent-specific relations
   students      User[] @relation("ParentStudents")
+  // Settings a parent has created for their students (autoSchedule/autoAssign)
+  parentStudentSettings ParentStudentSetting[] @relation("ParentStudentSetting_parent")
   
   // Invitations sent by this user
   sentInvitations Invitation[]
@@ -119,6 +121,8 @@ model User {
   // Student-specific relations
   parent        User?     @relation("ParentStudents", fields: [parentId], references: [id])
   parentId      String?
+  // Settings where this user is the student (records created by their parent)
+  studentParentSettings ParentStudentSetting[] @relation("ParentStudentSetting_student")
   class         Class?    @relation(fields: [classId], references: [id])
   classId       String?
   
@@ -253,7 +257,7 @@ model Exam {
   totalMarks    Int
   passMarks     Int
   isPublished   Boolean   @default(false)
-  isVisible     Boolean   @default(false)
+  isVisible     Boolean   @default(true)
   scheduledDate DateTime? // When the exam is scheduled to be taken
   releaseDate   DateTime? // When results will be released
   maxAttempts   Int       @default(1) // Maximum attempts per student
@@ -274,6 +278,25 @@ model Exam {
   schedules     ExamSchedule[] // Relationship to dedicated schedule model
   // Assignments created by parents for specific students
   assignments   ExamAssignment[]
+}
+
+// Per-parent-per-student settings (auto scheduling/assignment toggles)
+model ParentStudentSetting {
+  id         String   @id @default(cuid())
+  parent     User     @relation("ParentStudentSetting_parent", fields: [parentId], references: [id])
+  parentId   String
+  student    User     @relation("ParentStudentSetting_student", fields: [studentId], references: [id])
+  studentId  String
+  // When true, all published exams for the student's grade will be automatically scheduled for the student
+  autoSchedule Boolean @default(false)
+  // When true, all published exams for the student's grade will be automatically assigned to the student
+  autoAssign   Boolean @default(false)
+  // Optional default due duration in days for auto-assigned exams
+  defaultDueDays Int? 
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([parentId, studentId])
 }
 
 enum ScheduleStatus {

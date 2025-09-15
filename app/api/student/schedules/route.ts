@@ -49,11 +49,10 @@ export async function GET(request: NextRequest) {
         examId: { in: exams.map(e => e.id) }
       },
       select: {
-        examId: true,
-        score: true,
-        totalMarks: true,
-        passed: true,
-        completedAt: true,
+  examId: true,
+  score: true,
+  totalMarks: true,
+  completedAt: true,
       }
     })
 
@@ -111,8 +110,12 @@ export async function GET(request: NextRequest) {
           score: result.score,
           totalMarks: result.totalMarks,
           percentage: Math.round((result.score / result.totalMarks) * 100),
-          passed: result.passed,
-          completedAt: result.completedAt.toISOString(),
+          // Compute passed based on exam.passMarks when available, otherwise
+          // fallback to >=50%.
+          passed: typeof exam.passMarks === 'number'
+            ? (result.score >= exam.passMarks)
+            : ((result.score / Math.max(result.totalMarks, 1)) >= 0.5),
+          completedAt: result.completedAt ? result.completedAt.toISOString() : null,
         } : null,
         // Helper fields for UI
         canTake: status === "active",

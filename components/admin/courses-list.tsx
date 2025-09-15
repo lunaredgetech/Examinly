@@ -247,6 +247,8 @@ export function CoursesList() {
         setIsEditModalOpen(false)
         resetForm()
         fetchCourses()
+  // notify other components that courses changed (e.g., exam builder)
+  try { window.dispatchEvent(new CustomEvent('courses:changed', { detail: { gradeId: formData.gradeId } })) } catch (e) { /* ignore */ }
       } else {
         console.error('API Error:', responseData) // Debug log
         toast({

@@ -80,8 +80,8 @@ export default function AdminSchedulesPage() {
   // Form data for scheduling
   const [formData, setFormData] = useState({
     examDate: "",
-    releaseDate: "",
-    isVisible: false
+  releaseDate: "",
+  isVisible: true
   })
 
   useEffect(() => {
@@ -210,8 +210,8 @@ export default function AdminSchedulesPage() {
   const resetForm = () => {
     setFormData({
       examDate: "",
-      releaseDate: "",
-      isVisible: false
+  releaseDate: "",
+  isVisible: true
     })
     setSelectedSchedule(null)
   }

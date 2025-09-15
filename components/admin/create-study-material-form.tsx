@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Progress } from '@/components/ui/progress'
 import { toast } from '@/hooks/use-toast'
+import { invalidateStudyMaterialsCache } from '@/hooks/use-study-materials'
 
 // React-Quill dynamically imported to avoid SSR issues
 const ReactQuill = dynamic(() => import('react-quill'), { ssr: false }) as any
@@ -135,10 +136,21 @@ export function CreateStudyMaterialForm({ onSuccess, fullPage }: { onSuccess?: (
 
       if (res && res.ok) {
         toast({ title: 'Success', description: 'Study material created' })
+        
+        // Invalidate SWR cache so all users see the new study material
+        invalidateStudyMaterialsCache()
+        
         setForm({ title: '', description: '', type: 'NOTES', fileUrl: '', filename: '', mimeType: '', size: 0, isPublic: true, gradeId: '', courseId: '', content: '', file: null })
         setContentSource(null)
+        // close modal for inline/modal usage, call parent success handler
         setIsOpen(false)
         onSuccess?.()
+
+        // If this is the full-page create flow, navigate back to the materials list so admin sees created items
+        if (fullPage) {
+          router.push('/admin/study-materials')
+        }
+
         return true
       } else {
         const data = await res?.json()

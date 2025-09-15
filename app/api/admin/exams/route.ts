@@ -205,7 +205,9 @@ export async function POST(request: NextRequest) {
         duration: examData.duration ?? 60,
         totalMarks: examData.totalMarks ?? 0,
         passMarks: examData.passMarks ?? 0,
-        isPublished: examData.isPublished ?? false,
+  isPublished: examData.isPublished ?? false,
+  // When an exam is published in the exam builder, make it visible by default
+  isVisible: examData.isPublished ? true : false,
   maxAttempts: examData.maxAttempts ?? 1,
         creatorId: session.user.id,
   classId: classIdToUse,

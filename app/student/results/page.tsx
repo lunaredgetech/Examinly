@@ -38,6 +38,7 @@ import {
   BookOpen
 } from "lucide-react"
 import Link from "next/link"
+import ExamRankings from "@/components/common/exam-rankings"
 
 // Define types
 interface ExamResult {
@@ -57,7 +58,6 @@ interface ExamResult {
   improvement?: string[]
   strengths?: string[]
 }
-
 interface ExamSection {
   id: string
   title: string
@@ -88,479 +88,25 @@ export default function StudentResults() {
   const [statusFilter, setStatusFilter] = useState("all")
   const [dateRangeFilter, setDateRangeFilter] = useState("all")
   const [sortBy, setSortBy] = useState("date-desc")
-  
-  // Generate mock data on component mount
+
+  // Fetch real results for the logged in student
   useEffect(() => {
-    // In a real application, this data would come from an API
-    const mockResults: ExamResult[] = [
-      {
-        id: "r1",
-        examId: "e1",
-        title: "Mathematics Mid-Term Assessment",
-        subject: "Mathematics",
-        date: "2025-08-10",
-        duration: 90,
-        totalMarks: 100,
-        marksObtained: 87,
-        percentage: 87,
-        grade: "A",
-        status: "passed",
-        feedback: "Excellent work on algebraic expressions and equations. Need to improve on geometry concepts.",
-        sections: [
-          {
-            id: "s1",
-            title: "Algebra",
-            totalMarks: 40,
-            marksObtained: 38,
-            percentage: 95,
-            questions: 10,
-            correctAnswers: 9
-          },
-          {
-            id: "s2",
-            title: "Geometry",
-            totalMarks: 30,
-            marksObtained: 22,
-            percentage: 73.33,
-            questions: 8,
-            correctAnswers: 6
-          },
-          {
-            id: "s3",
-            title: "Statistics",
-            totalMarks: 30,
-            marksObtained: 27,
-            percentage: 90,
-            questions: 7,
-            correctAnswers: 6
-          }
-        ],
-        strengths: ["Algebraic expressions", "Statistical analysis", "Problem-solving"],
-        improvement: ["Geometric theorems", "Coordinate geometry"]
-      },
-      {
-        id: "r2",
-        examId: "e2",
-        title: "Science Quiz - Living Things",
-        subject: "Science",
-        date: "2025-08-05",
-        duration: 30,
-        totalMarks: 50,
-        marksObtained: 42,
-        percentage: 84,
-        grade: "B+",
-        status: "passed",
-        feedback: "Good understanding of cell structure and function. Could improve on plant physiology.",
-        sections: [
-          {
-            id: "s1",
-            title: "Cell Biology",
-            totalMarks: 20,
-            marksObtained: 18,
-            percentage: 90,
-            questions: 5,
-            correctAnswers: 4
-          },
-          {
-            id: "s2",
-            title: "Plant Biology",
-            totalMarks: 15,
-            marksObtained: 11,
-            percentage: 73.33,
-            questions: 4,
-            correctAnswers: 3
-          },
-          {
-            id: "s3",
-            title: "Animal Biology",
-            totalMarks: 15,
-            marksObtained: 13,
-            percentage: 86.67,
-            questions: 4,
-            correctAnswers: 3
-          }
-        ],
-        strengths: ["Cell structure and function", "Animal systems"],
-        improvement: ["Plant physiology", "Photosynthesis"]
-      },
-      {
-        id: "r3",
-        examId: "e3",
-        title: "English Comprehension Test",
-        subject: "English",
-        date: "2025-07-28",
-        duration: 45,
-        totalMarks: 75,
-        marksObtained: 58,
-        percentage: 77.33,
-        grade: "B",
-        status: "passed",
-        feedback: "Good comprehension skills. Grammar needs attention.",
-        sections: [
-          {
-            id: "s1",
-            title: "Reading Comprehension",
-            totalMarks: 30,
-            marksObtained: 27,
-            percentage: 90,
-            questions: 10,
-            correctAnswers: 9
-          },
-          {
-            id: "s2",
-            title: "Grammar",
-            totalMarks: 25,
-            marksObtained: 16,
-            percentage: 64,
-            questions: 10,
-            correctAnswers: 6
-          },
-          {
-            id: "s3",
-            title: "Vocabulary",
-            totalMarks: 20,
-            marksObtained: 15,
-            percentage: 75,
-            questions: 10,
-            correctAnswers: 8
-          }
-        ],
-        strengths: ["Reading comprehension", "Context understanding"],
-        improvement: ["Grammar rules", "Punctuation"]
-      },
-      {
-        id: "r4",
-        examId: "e4",
-        title: "History - Ancient Civilizations",
-        subject: "History",
-        date: "2025-07-15",
-        duration: 60,
-        totalMarks: 80,
-        marksObtained: 52,
-        percentage: 65,
-        grade: "C",
-        status: "passed",
-        feedback: "Adequate understanding of basic concepts. Need to improve on timeline events and civilization details.",
-        sections: [
-          {
-            id: "s1",
-            title: "Egyptian Civilization",
-            totalMarks: 25,
-            marksObtained: 20,
-            percentage: 80,
-            questions: 8,
-            correctAnswers: 6
-          },
-          {
-            id: "s2",
-            title: "Mesopotamian Civilization",
-            totalMarks: 25,
-            marksObtained: 15,
-            percentage: 60,
-            questions: 8,
-            correctAnswers: 5
-          },
-          {
-            id: "s3",
-            title: "Indus Valley Civilization",
-            totalMarks: 30,
-            marksObtained: 17,
-            percentage: 56.67,
-            questions: 9,
-            correctAnswers: 5
-          }
-        ],
-        strengths: ["Egyptian history", "Basic chronology"],
-        improvement: ["Mesopotamian details", "Archaeological evidence", "Timeline accuracy"]
-      },
-      {
-        id: "r5",
-        examId: "e5",
-        title: "Geography - Map Reading",
-        subject: "Geography",
-        date: "2025-07-05",
-        duration: 45,
-        totalMarks: 60,
-        marksObtained: 38,
-        percentage: 63.33,
-        grade: "C",
-        status: "passed",
-        feedback: "Decent map reading skills. Need to work on coordinate systems and scale calculations.",
-        sections: [
-          {
-            id: "s1",
-            title: "Map Symbols",
-            totalMarks: 20,
-            marksObtained: 16,
-            percentage: 80,
-            questions: 10,
-            correctAnswers: 8
-          },
-          {
-            id: "s2",
-            title: "Coordinate Systems",
-            totalMarks: 20,
-            marksObtained: 10,
-            percentage: 50,
-            questions: 5,
-            correctAnswers: 3
-          },
-          {
-            id: "s3",
-            title: "Scale and Distance",
-            totalMarks: 20,
-            marksObtained: 12,
-            percentage: 60,
-            questions: 5,
-            correctAnswers: 3
-          }
-        ],
-        strengths: ["Map symbol recognition", "Basic orientation"],
-        improvement: ["Coordinate systems", "Scale calculations", "Distance measurements"]
-      },
-      {
-        id: "r6",
-        examId: "e6",
-        title: "Computer Science - Programming Basics",
-        subject: "Computer Science",
-        date: "2025-06-20",
-        duration: 90,
-        totalMarks: 100,
-        marksObtained: 92,
-        percentage: 92,
-        grade: "A+",
-        status: "passed",
-        feedback: "Excellent understanding of programming concepts. Great problem-solving approach.",
-        sections: [
-          {
-            id: "s1",
-            title: "Variables and Data Types",
-            totalMarks: 25,
-            marksObtained: 24,
-            percentage: 96,
-            questions: 8,
-            correctAnswers: 8
-          },
-          {
-            id: "s2",
-            title: "Control Structures",
-            totalMarks: 25,
-            marksObtained: 23,
-            percentage: 92,
-            questions: 8,
-            correctAnswers: 7
-          },
-          {
-            id: "s3",
-            title: "Functions",
-            totalMarks: 25,
-            marksObtained: 23,
-            percentage: 92,
-            questions: 8,
-            correctAnswers: 7
-          },
-          {
-            id: "s4",
-            title: "Problem Solving",
-            totalMarks: 25,
-            marksObtained: 22,
-            percentage: 88,
-            questions: 4,
-            correctAnswers: 4
-          }
-        ],
-        strengths: ["Algorithm design", "Logical thinking", "Code structure", "Problem-solving"],
-        improvement: ["Code optimization"]
-      },
-      {
-        id: "r7",
-        examId: "e7",
-        title: "Physics - Forces and Motion",
-        subject: "Physics",
-        date: "2025-06-10",
-        duration: 60,
-        totalMarks: 80,
-        marksObtained: 48,
-        percentage: 60,
-        grade: "C",
-        status: "passed",
-        feedback: "Basic understanding of concepts but needs improvement in application and problem-solving.",
-        sections: [
-          {
-            id: "s1",
-            title: "Newton's Laws",
-            totalMarks: 30,
-            marksObtained: 20,
-            percentage: 66.67,
-            questions: 10,
-            correctAnswers: 7
-          },
-          {
-            id: "s2",
-            title: "Momentum and Energy",
-            totalMarks: 30,
-            marksObtained: 15,
-            percentage: 50,
-            questions: 10,
-            correctAnswers: 5
-          },
-          {
-            id: "s3",
-            title: "Practical Applications",
-            totalMarks: 20,
-            marksObtained: 13,
-            percentage: 65,
-            questions: 5,
-            correctAnswers: 3
-          }
-        ],
-        strengths: ["Basic concept understanding", "Simple calculations"],
-        improvement: ["Application of forces", "Complex problem-solving", "Energy conservation concepts"]
-      },
-      {
-        id: "r8",
-        examId: "e8",
-        title: "Kiswahili - Insha na Ufahamu",
-        subject: "Kiswahili",
-        date: "2025-05-25",
-        duration: 90,
-        totalMarks: 100,
-        marksObtained: 72,
-        percentage: 72,
-        grade: "B",
-        status: "passed",
-        feedback: "Good composition writing. Grammar needs more attention.",
-        sections: [
-          {
-            id: "s1",
-            title: "Insha",
-            totalMarks: 40,
-            marksObtained: 32,
-            percentage: 80,
-            questions: 1,
-            correctAnswers: 1
-          },
-          {
-            id: "s2",
-            title: "Ufahamu",
-            totalMarks: 30,
-            marksObtained: 20,
-            percentage: 66.67,
-            questions: 10,
-            correctAnswers: 7
-          },
-          {
-            id: "s3",
-            title: "Sarufi",
-            totalMarks: 30,
-            marksObtained: 20,
-            percentage: 66.67,
-            questions: 15,
-            correctAnswers: 10
-          }
-        ],
-        strengths: ["Composition writing", "Creative expression"],
-        improvement: ["Grammar rules", "Comprehension skills"]
-      },
-      {
-        id: "r9",
-        examId: "e9",
-        title: "Chemistry - Periodic Table",
-        subject: "Chemistry",
-        date: "2025-05-15",
-        duration: 60,
-        totalMarks: 70,
-        marksObtained: 35,
-        percentage: 50,
-        grade: "D",
-        status: "review",
-        feedback: "Struggled with elemental properties and periodic trends. Requires significant review.",
-        sections: [
-          {
-            id: "s1",
-            title: "Element Properties",
-            totalMarks: 25,
-            marksObtained: 10,
-            percentage: 40,
-            questions: 10,
-            correctAnswers: 4
-          },
-          {
-            id: "s2",
-            title: "Periodic Trends",
-            totalMarks: 25,
-            marksObtained: 13,
-            percentage: 52,
-            questions: 10,
-            correctAnswers: 5
-          },
-          {
-            id: "s3",
-            title: "Element Identification",
-            totalMarks: 20,
-            marksObtained: 12,
-            percentage: 60,
-            questions: 10,
-            correctAnswers: 6
-          }
-        ],
-        strengths: ["Basic element identification"],
-        improvement: ["Periodic trends", "Electron configuration", "Element properties", "Chemical bonding"]
-      },
-      {
-        id: "r10",
-        examId: "e10",
-        title: "Mathematics - Calculus Basics",
-        subject: "Mathematics",
-        date: "2025-04-30",
-        duration: 90,
-        totalMarks: 100,
-        marksObtained: 45,
-        percentage: 45,
-        grade: "F",
-        status: "failed",
-        feedback: "Significant gaps in understanding of core calculus concepts. Requires comprehensive review and practice.",
-        sections: [
-          {
-            id: "s1",
-            title: "Limits",
-            totalMarks: 30,
-            marksObtained: 15,
-            percentage: 50,
-            questions: 8,
-            correctAnswers: 4
-          },
-          {
-            id: "s2",
-            title: "Derivatives",
-            totalMarks: 40,
-            marksObtained: 16,
-            percentage: 40,
-            questions: 10,
-            correctAnswers: 4
-          },
-          {
-            id: "s3",
-            title: "Applications",
-            totalMarks: 30,
-            marksObtained: 14,
-            percentage: 46.67,
-            questions: 6,
-            correctAnswers: 3
-          }
-        ],
-        strengths: ["Basic concept recognition"],
-        improvement: ["Limit calculations", "Derivative rules", "Application problems", "Conceptual understanding"]
+    let mounted = true
+    async function load() {
+      try {
+        const res = await fetch('/api/student/results')
+        if (!res.ok) throw new Error('Failed to load results')
+        const data = await res.json()
+        if (!mounted) return
+        setResults(data.results || [])
+        setFilteredResults(data.results || [])
+        if ((data.results || []).length > 0) setSelectedResult((data.results || [])[0])
+      } catch (err) {
+        console.error(err)
       }
-    ]
-    
-    setResults(mockResults)
-    setFilteredResults(mockResults)
-    
-    // Set the first result as selected by default
-    if (mockResults.length > 0) {
-      setSelectedResult(mockResults[0])
     }
+    load()
+    return () => { mounted = false }
   }, [])
   
   // Calculate subject performance statistics
@@ -1194,6 +740,14 @@ export default function StudentResults() {
                       )}
                     </CardFooter>
                   </Card>
+
+                  {/* Exam Rankings Section */}
+                  <ExamRankings 
+                    examId={selectedResult.examId}
+                    showStatistics={true}
+                    maxRankingsToShow={20}
+                    compact={false}
+                  />
                 </div>
               )}
             </>

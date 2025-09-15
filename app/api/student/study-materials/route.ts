@@ -22,9 +22,14 @@ export async function GET(request: NextRequest) {
     if (gradeIdQ) where.gradeId = gradeIdQ
     if (courseIdQ) where.courseId = courseIdQ
 
+    const className = student?.class?.name ?? null
+
     const targetedFilters: any[] = [
       ...(classId ? [{ classId }] : []),
       ...(gradeId ? [{ gradeId }] : []),
+      ...(className ? [{ class: { name: className } }] : []),
+      // Also allow matching by grade name when class-level relation isn't set on the material
+      ...(className ? [{ grade: { name: className } }] : []),
     ]
 
     // Include global public materials (no grade/course/class) so students see institution-wide uploads as well.

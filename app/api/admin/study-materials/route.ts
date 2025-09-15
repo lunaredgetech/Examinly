@@ -18,8 +18,11 @@ const createStudyMaterialSchema = z.object({
   size: z.number().int().optional(),
   isPublic: z.boolean().optional().default(true),
   gradeId: z.string().optional(),
+  gradeName: z.string().optional(),
   courseId: z.string().optional(),
+  courseName: z.string().optional(),
   classId: z.string().optional(),
+  className: z.string().optional(),
 })
 
 export async function GET(request: NextRequest) {
@@ -84,7 +87,11 @@ export async function POST(request: NextRequest) {
       const type = formData.get('type')?.toString() || 'NOTES'
       const isPublic = formData.get('isPublic') ? String(formData.get('isPublic')) === 'true' : true
       const gradeId = formData.get('gradeId')?.toString() || undefined
+  const gradeName = formData.get('gradeName')?.toString() || undefined
       const courseId = formData.get('courseId')?.toString() || undefined
+  const courseName = formData.get('courseName')?.toString() || undefined
+  const classId = formData.get('classId')?.toString() || undefined
+  const className = formData.get('className')?.toString() || undefined
 
       let fileUrl: string | undefined
       let filename: string | undefined
@@ -141,8 +148,12 @@ export async function POST(request: NextRequest) {
         mimeType,
         size,
         isPublic,
-        gradeId,
-        courseId,
+  gradeId,
+  gradeName,
+  courseId,
+  courseName,
+  classId,
+  className,
       })
     } else {
       const body = await request.json()
@@ -160,24 +171,55 @@ export async function POST(request: NextRequest) {
         body.classId = undefined
       }
 
+  // Also accept name fields in JSON payload
+  if (body && typeof body.gradeName === 'string' && body.gradeName.trim() === '') body.gradeName = undefined
+  if (body && typeof body.courseName === 'string' && body.courseName.trim() === '') body.courseName = undefined
+  if (body && typeof body.className === 'string' && body.className.trim() === '') body.className = undefined
+
       parsed = createStudyMaterialSchema.parse(body)
     }
 
-    // Validate referenced entities (if provided)
-    if (parsed.courseId) {
-      const course = await prisma.course.findUnique({ where: { id: parsed.courseId } })
+    // Normalize names to IDs when possible. If IDs are provided, they take precedence.
+    let finalGradeId: string | undefined = parsed.gradeId ?? undefined
+    let finalCourseId: string | undefined = parsed.courseId ?? undefined
+    let finalClassId: string | undefined = parsed.classId ?? undefined
+
+    // Resolve gradeName -> gradeId
+    if (!finalGradeId && parsed.gradeName) {
+      const grade = await prisma.grade.findFirst({ where: { name: { equals: parsed.gradeName, mode: 'insensitive' } } })
+      if (!grade) return NextResponse.json({ error: `Grade not found: ${parsed.gradeName}` }, { status: 404 })
+      finalGradeId = grade.id
+    }
+
+    // Resolve courseName -> courseId
+    if (!finalCourseId && parsed.courseName) {
+      const course = await prisma.course.findFirst({ where: { name: { equals: parsed.courseName, mode: 'insensitive' } } })
+      if (!course) return NextResponse.json({ error: `Course not found: ${parsed.courseName}` }, { status: 404 })
+      finalCourseId = course.id
+    }
+
+    // Resolve className -> classId
+    if (!finalClassId && parsed.className) {
+      const cls = await prisma.class.findFirst({ where: { name: { equals: parsed.className, mode: 'insensitive' } } })
+      if (!cls) return NextResponse.json({ error: `Class not found: ${parsed.className}` }, { status: 404 })
+      finalClassId = cls.id
+    }
+
+    // Validate referenced entities (if provided or resolved)
+    if (finalCourseId) {
+      const course = await prisma.course.findUnique({ where: { id: finalCourseId } })
       if (!course) return NextResponse.json({ error: 'Course not found' }, { status: 404 })
     }
-    if (parsed.gradeId) {
-      const grade = await prisma.grade.findUnique({ where: { id: parsed.gradeId } })
+    if (finalGradeId) {
+      const grade = await prisma.grade.findUnique({ where: { id: finalGradeId } })
       if (!grade) return NextResponse.json({ error: 'Grade not found' }, { status: 404 })
     }
-    if (parsed.classId) {
-      const cls = await prisma.class.findUnique({ where: { id: parsed.classId } })
+    if (finalClassId) {
+      const cls = await prisma.class.findUnique({ where: { id: finalClassId } })
       if (!cls) return NextResponse.json({ error: 'Class not found' }, { status: 404 })
     }
 
-    const created = await prisma.studyMaterial.create({
+  const created = await prisma.studyMaterial.create({
       data: {
         title: parsed.title,
         description: parsed.description ?? undefined,
@@ -189,9 +231,9 @@ export async function POST(request: NextRequest) {
         size: parsed.size ?? undefined,
         isPublic: parsed.isPublic ?? true,
         creatorId: session.user.id,
-        gradeId: parsed.gradeId ?? undefined,
-        courseId: parsed.courseId ?? undefined,
-        classId: parsed.classId ?? undefined,
+    gradeId: finalGradeId ?? undefined,
+    courseId: finalCourseId ?? undefined,
+    classId: finalClassId ?? undefined,
       }
     })
 

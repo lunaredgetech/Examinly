@@ -89,6 +89,12 @@ interface ExamSettings {
     fullScreenMode: boolean
     screenRecording: boolean
   }
+  // Accessibility & accommodations (optional)
+  extendedTimeMultiplier?: number
+  textSize?: 'small' | 'medium' | 'large' | 'extra-large'
+  screenReader?: boolean
+  keyboardNav?: boolean
+  highContrast?: boolean
 }
 
 interface Question {
@@ -316,6 +322,16 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
     }
   }, [examSettings.gradeId])
 
+  // Listen for cross-component course changes and refetch when they occur
+  useEffect(() => {
+    const handler = (ev: any) => {
+      const gradeId = ev?.detail?.gradeId ?? examSettings.gradeId
+      if (gradeId) fetchCoursesByGrade(gradeId)
+    }
+    window.addEventListener('courses:changed', handler)
+    return () => window.removeEventListener('courses:changed', handler)
+  }, [examSettings.gradeId])
+
   const fetchGrades = async () => {
     try {
       if (gradesCache && gradesCache.length > 0) {
@@ -355,13 +371,9 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
     setCoursesLoading(true)
   console.log(`fetchCoursesByGrade called for gradeId=${gradeId}`)
     try {
-      if (coursesCache[gradeId]) {
-        setCourses(coursesCache[gradeId])
-        setCoursesLoading(false)
-        console.debug(`fetchCoursesByGrade: used cache for gradeId=${gradeId}, count=${coursesCache[gradeId].length}`)
-        return
-      }
-
+      // Always fetch fresh course list from the server to ensure newly created
+      // courses appear immediately in the exam builder. Using an in-memory cache
+      // here caused stale lists when courses were added from another UI.
       const t0 = performance.now()
       const response = await fetch(`/api/admin/courses?gradeId=${gradeId}`)
       const data = await response.json().catch(() => null)
@@ -369,7 +381,9 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
 
       if (response.ok) {
         const items = data?.courses ?? []
-        coursesCache[gradeId] = items
+        // keep a best-effort cache for the current page session, but don't rely on it
+        // to avoid stale data across separate admin flows
+        try { coursesCache[gradeId] = items } catch (_) {}
         setCourses(items)
         console.debug(`fetchCoursesByGrade success for gradeId=${gradeId}, count=${items.length} in ${Math.round(t1 - t0)}ms`)
       } else {

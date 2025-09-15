@@ -9,7 +9,7 @@ const scheduleExamSchema = z.object({
   examId: z.string().min(1, "Exam ID is required"),
   examDate: z.string().transform((str) => new Date(str)),
   releaseDate: z.string().transform((str) => new Date(str)),
-  isVisible: z.boolean().default(false),
+  isVisible: z.boolean().default(true),
 })
 
 const updateScheduleSchema = z.object({

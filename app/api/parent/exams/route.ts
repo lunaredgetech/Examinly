@@ -51,11 +51,13 @@ export async function GET(request: NextRequest) {
     // use resolvedGradeIds for matching (may be same as original gradeIds)
     const effectiveGradeIds = resolvedGradeIds
 
-    // Fetch exams that are published (we'll show published exams to parents). We keep the class/grade/course matching.
+    // Fetch exams that are published and visible to parents/students.
+    // Parents should only see exams that are explicitly visible.
     const exams = await prisma.exam.findMany({
       where: {
         AND: [
           { isPublished: true },
+          { isVisible: true },
           {
             OR: [
               ...(classIds.length > 0 ? [{ classId: { in: classIds } }] : []),
@@ -71,7 +73,7 @@ export async function GET(request: NextRequest) {
         ]
       },
       orderBy: { scheduledDate: 'asc' },
-      include: {
+  include: {
         course: { select: { id: true, name: true, code: true, gradeId: true } },
         class: { select: { id: true, name: true, level: true, gradeId: true } },
         creator: { select: { id: true, name: true } },
@@ -83,6 +85,14 @@ export async function GET(request: NextRequest) {
 
   console.debug('[api/parent/exams] exams returned ids=', exams.map(x => x.id))
   console.debug('[api/parent/exams] exams returned raw=', JSON.stringify(exams.map(x => ({ id: x.id, classId: x.classId, courseId: x.courseId, class: x.class, course: x.course }))))
+  // Fetch assignments made by this parent for these exams so we can show assigned state in the UI
+  const examIds = exams.map(x => x.id)
+  const assignments = examIds.length > 0 ? await (prisma as any).examAssignment.findMany({ where: { examId: { in: examIds }, parentId: session.user.id }, select: { examId: true, studentId: true, status: true } }) : []
+  const assignedMap = new Map<string, string[]>()
+  for (const a of assignments) {
+    if (!assignedMap.has(a.examId)) assignedMap.set(a.examId, [])
+    assignedMap.get(a.examId)!.push(a.studentId)
+  }
 
   const payload = exams.map(e => ({
       id: e.id,
@@ -102,6 +112,9 @@ export async function GET(request: NextRequest) {
       courseCode: (e as any).course?.code ?? null,
       creator: (e as any).creator ? { id: (e as any).creator.id, name: (e as any).creator.name } : null,
       counts: (e as any)._count ? { questions: (e as any)._count.questions, results: (e as any)._count.results } : { questions: 0, results: 0 },
+      // assignment info for parent: whether this parent has assigned this exam to any student
+      assigned: assignedMap.has(e.id) && (assignedMap.get(e.id)?.length ?? 0) > 0,
+      assignedTo: assignedMap.get(e.id) ?? [],
     }))
 
     return NextResponse.json({ exams: payload })

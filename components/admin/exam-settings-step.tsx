@@ -117,7 +117,8 @@ export function ExamSettingsStep({ settings, onSettingsChange }: ExamSettingsSte
                       <Checkbox
                         checked={settings.timeWarnings.includes(minutes)}
                         onCheckedChange={(checked) => {
-                          if (checked) {
+                          const isChecked = !!checked
+                          if (isChecked) {
                             updateSettings({ 
                               timeWarnings: [...settings.timeWarnings, minutes].sort((a, b) => b - a) 
                             })
@@ -314,15 +315,15 @@ export function ExamSettingsStep({ settings, onSettingsChange }: ExamSettingsSte
 
           <div className="space-y-3">
             <div className="flex items-center space-x-2">
-              <Checkbox id="screen-reader" checked={!!settings.screenReader} onCheckedChange={(checked) => updateSettings({ screenReader: checked })} />
+              <Checkbox id="screen-reader" checked={!!settings.screenReader} onCheckedChange={(checked) => updateSettings({ screenReader: !!checked })} />
               <Label htmlFor="screen-reader" className="text-sm">Screen reader compatible</Label>
             </div>
             <div className="flex items-center space-x-2">
-              <Checkbox id="keyboard-nav" checked={!!settings.keyboardNav} onCheckedChange={(checked) => updateSettings({ keyboardNav: checked })} />
+              <Checkbox id="keyboard-nav" checked={!!settings.keyboardNav} onCheckedChange={(checked) => updateSettings({ keyboardNav: !!checked })} />
               <Label htmlFor="keyboard-nav" className="text-sm">Keyboard navigation support</Label>
             </div>
             <div className="flex items-center space-x-2">
-              <Checkbox id="high-contrast" checked={!!settings.highContrast} onCheckedChange={(checked) => updateSettings({ highContrast: checked })} />
+              <Checkbox id="high-contrast" checked={!!settings.highContrast} onCheckedChange={(checked) => updateSettings({ highContrast: !!checked })} />
               <Label htmlFor="high-contrast" className="text-sm">High contrast mode available</Label>
             </div>
           </div>

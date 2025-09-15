@@ -16,38 +16,86 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
-    const { examId, studentId, dueAt, notes } = body
+    console.debug('[api/parent/assignments] payload=', JSON.stringify(body))
+    let { examId, studentId, dueAt, notes } = body
+
+    // coerce ids to strings if they were sent as numbers
+    examId = examId ? String(examId) : examId
+    studentId = studentId ? String(studentId) : studentId
 
     if (!examId || !studentId) {
+      console.debug('[api/parent/assignments] missing examId or studentId', { examId, studentId })
       return NextResponse.json({ error: 'Missing examId or studentId' }, { status: 400 })
     }
 
-    // Verify that the student belongs to this parent
-    const student = await prisma.user.findUnique({ where: { id: studentId }, select: { id: true, parentId: true, classId: true } })
+    // Verify that the student belongs to this parent and load student's class/grade
+    const student = await prisma.user.findUnique({
+      where: { id: studentId },
+      select: { id: true, parentId: true, classId: true, class: { select: { id: true, gradeId: true, name: true } } }
+    })
     if (!student || student.parentId !== session.user.id) {
       return NextResponse.json({ error: 'Student not found or not yours' }, { status: 403 })
     }
 
-    // Verify exam exists and targets the student's class (or is general)
-    const exam = await prisma.exam.findUnique({ where: { id: examId }, select: { id: true, isPublished: true, isVisible: true, classId: true } })
-    if (!exam || !exam.isPublished || !exam.isVisible) {
+    // Verify exam exists and targets the student's class or grade (or is general)
+    // Note: parents should be able to assign exams that are published even if not globally visible
+    const exam = await prisma.exam.findUnique({
+      where: { id: examId },
+      select: { id: true, isPublished: true, classId: true, course: { select: { gradeId: true } } }
+    })
+
+    if (!exam || !exam.isPublished) {
+      console.debug('[api/parent/assignments] exam not found or not published', { exam })
       return NextResponse.json({ error: 'Exam not available for assignment' }, { status: 400 })
     }
 
-    if (exam.classId && student.classId && exam.classId !== student.classId) {
-      return NextResponse.json({ error: 'Exam not intended for this student\'s class' }, { status: 400 })
+    const examClassId = exam.classId
+    const examGradeId = exam.course?.gradeId
+    const studentClassId = student.class?.id ?? student.classId
+    // compute resolvedGradeId same as parent children API
+    let studentGradeId = student.class?.gradeId ?? null
+    if (!studentGradeId && student.class?.name) {
+      const grade = await prisma.grade.findFirst({ where: { name: student.class.name } })
+      if (grade) studentGradeId = grade.id
+    }
+
+    // Treat 'grade' and 'class' as the same identity in this app: allow if exam.course.gradeId OR exam.classId matches
+    // Use student.classId as fallback when resolved grade is missing
+    const effectiveStudentGradeId = studentGradeId ?? studentClassId
+
+    if (examGradeId) {
+      if (!effectiveStudentGradeId || examGradeId !== effectiveStudentGradeId) {
+        console.debug('[api/parent/assignments] grade mismatch', { examId, examGradeId, studentId, studentGradeId: effectiveStudentGradeId, studentClassId, className: student.class?.name })
+        return NextResponse.json({ error: 'Exam not intended for this student\'s grade', debug: { examId, examGradeId, studentId, studentGradeId: effectiveStudentGradeId, studentClassId, className: student.class?.name } }, { status: 400 })
+      }
+    } else if (examClassId) {
+      if (!studentClassId || examClassId !== studentClassId) {
+        console.debug('[api/parent/assignments] class mismatch', { examId, examClassId, studentId, studentClassId, className: student.class?.name })
+        return NextResponse.json({ error: 'Exam not intended for this student\'s class', debug: { examId, examClassId, studentId, studentClassId, className: student.class?.name } }, { status: 400 })
+      }
+    }
+
+    // Validate dueAt if provided
+    let dueAtDate: Date | undefined = undefined
+    if (dueAt) {
+      const parsed = new Date(dueAt)
+      if (isNaN(parsed.getTime())) {
+        console.debug('[api/parent/assignments] invalid dueAt value', { dueAt })
+        return NextResponse.json({ error: 'Invalid dueAt datetime' }, { status: 400 })
+      }
+      dueAtDate = parsed
     }
 
     // Create or upsert an assignment (prevent duplicates)
     // prisma client types will need regenerating after adding the model
     const assignment = await (prisma as any).examAssignment.upsert({
       where: { examId_studentId_parentId: { examId, studentId, parentId: session.user.id } },
-      update: { dueAt: dueAt ? new Date(dueAt) : undefined, notes },
+      update: { dueAt: dueAtDate ?? undefined, notes },
       create: {
         examId,
         studentId,
         parentId: session.user.id,
-        dueAt: dueAt ? new Date(dueAt) : undefined,
+        dueAt: dueAtDate ?? undefined,
         notes,
       },
     })
