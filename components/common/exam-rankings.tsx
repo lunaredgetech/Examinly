@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { useState, useEffect } from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -105,7 +105,7 @@ export default function ExamRankings({
 
   if (loading) {
     return (
-      <Card className={compact ? "w-full" : "w-full max-w-4xl mx-auto"}>
+      <Card className="w-full">
         <CardHeader>
           <Skeleton className="h-6 w-48" />
           <Skeleton className="h-4 w-32" />
@@ -130,16 +130,25 @@ export default function ExamRankings({
 
   if (error || !data) {
     return (
-      <Card className={compact ? "w-full" : "w-full max-w-4xl mx-auto"}>
+      <Card className="w-full">
         <CardHeader>
-          <CardTitle className="text-red-600">Failed to Load Rankings</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-red-600" />
+            Exam Rankings
+          </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground mb-4">{error || 'Unable to load exam rankings'}</p>
-          <Button onClick={fetchRankings} variant="outline" size="sm">
-            <RefreshCw className="w-4 h-4 mr-2" />
-            Retry
-          </Button>
+          <div className="text-center py-8">
+            <div className="text-red-600 mb-4">
+              <BarChart3 className="w-12 h-12 mx-auto mb-2 opacity-50" />
+              <p className="font-medium">Failed to Load Rankings</p>
+            </div>
+            <p className="text-muted-foreground mb-4 text-sm">{error || 'Unable to load exam rankings. This might be because the exam is new or there are no completed results yet.'}</p>
+            <Button onClick={fetchRankings} variant="outline" size="sm">
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Retry Loading Rankings
+            </Button>
+          </div>
         </CardContent>
       </Card>
     )
@@ -163,44 +172,44 @@ export default function ExamRankings({
   }
 
   const getGradeColor = (percentage: number) => {
-    if (percentage >= 90) return "bg-green-100 text-green-800"
-    if (percentage >= 80) return "bg-blue-100 text-blue-800"
+    if (percentage >= 90) return "bg-emerald-100 text-emerald-800"
+    if (percentage >= 80) return "bg-emerald-100 text-emerald-800"
     if (percentage >= 70) return "bg-yellow-100 text-yellow-800"
     if (percentage >= 60) return "bg-orange-100 text-orange-800"
     return "bg-red-100 text-red-800"
   }
 
   return (
-    <Card className={compact ? "w-full" : "w-full max-w-4xl mx-auto"}>
+    <Card className="w-full">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <BarChart3 className="w-5 h-5" />
-          Exam Rankings: {exam.title}
+          Exam Rankings
         </CardTitle>
-        <p className="text-sm text-muted-foreground">
+        <CardDescription>
           {exam.subject} • {exam.courseName} • {exam.gradeName}
-        </p>
+        </CardDescription>
       </CardHeader>
       
       <CardContent className="space-y-6">
         {showStatistics && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="bg-blue-50 p-4 rounded-lg">
+            <div className="bg-emerald-50 p-4 rounded-lg">
               <div className="flex items-center justify-between">
-                <Users className="w-8 h-8 text-blue-600" />
+                <Users className="w-8 h-8 text-emerald-600" />
                 <div className="text-right">
-                  <div className="text-2xl font-bold text-blue-900">{statistics.totalStudents}</div>
-                  <div className="text-sm text-blue-600">Total Students</div>
+                  <div className="text-2xl font-bold text-emerald-900">{statistics.totalStudents}</div>
+                  <div className="text-sm text-emerald-600">Total Students</div>
                 </div>
               </div>
             </div>
             
-            <div className="bg-green-50 p-4 rounded-lg">
+            <div className="bg-emerald-50 p-4 rounded-lg">
               <div className="flex items-center justify-between">
-                <TrendingUp className="w-8 h-8 text-green-600" />
+                <TrendingUp className="w-8 h-8 text-emerald-600" />
                 <div className="text-right">
-                  <div className="text-2xl font-bold text-green-900">{statistics.averageScore}%</div>
-                  <div className="text-sm text-green-600">Average Score</div>
+                  <div className="text-2xl font-bold text-emerald-900">{statistics.averageScore}%</div>
+                  <div className="text-sm text-emerald-600">Average Score</div>
                 </div>
               </div>
             </div>
@@ -229,7 +238,14 @@ export default function ExamRankings({
 
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold">Student Rankings</h3>
+            <h3 className="text-lg font-semibold">
+              Student Rankings 
+              {rankings.length === 1 && (
+                <span className="text-sm font-normal text-muted-foreground ml-2">
+                  (More rankings will appear as other students complete the exam)
+                </span>
+              )}
+            </h3>
             {hasMoreRankings && (
               <Button
                 onClick={() => setShowAllRankings(!showAllRankings)}
@@ -257,9 +273,9 @@ export default function ExamRankings({
                 key={ranking.studentId}
                 className={`flex items-center justify-between p-3 rounded-lg border transition-colors ${
                   ranking.isCurrentUser 
-                    ? 'bg-blue-50 border-blue-200' 
+                    ? 'bg-emerald-50 border-emerald-200' 
                     : ranking.isUserChild
-                    ? 'bg-green-50 border-green-200'
+                    ? 'bg-emerald-50 border-emerald-200'
                     : 'bg-gray-50 border-gray-200 hover:bg-gray-100'
                 }`}
               >
@@ -311,7 +327,8 @@ export default function ExamRankings({
           {rankings.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">
               <BarChart3 className="w-12 h-12 mx-auto mb-4 opacity-50" />
-              <p>No results available for this exam yet.</p>
+              <p className="font-medium mb-2">No Rankings Available</p>
+              <p className="text-sm">No students have completed this exam yet. Rankings will appear as students submit their answers.</p>
             </div>
           )}
         </div>

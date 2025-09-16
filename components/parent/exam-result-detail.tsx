@@ -83,8 +83,8 @@ export default function ParentExamResultDetail({ result }: ExamResultDetailProps
   }
 
   const getGradeColor = (percentage: number) => {
-    if (percentage >= 90) return "bg-green-100 text-green-800 border-green-200"
-    if (percentage >= 80) return "bg-blue-100 text-blue-800 border-blue-200"
+    if (percentage >= 90) return "bg-emerald-100 text-emerald-800 border-emerald-200"
+    if (percentage >= 80) return "bg-emerald-100 text-emerald-800 border-emerald-200"
     if (percentage >= 70) return "bg-yellow-100 text-yellow-800 border-yellow-200"
     if (percentage >= 60) return "bg-orange-100 text-orange-800 border-orange-200"
     return "bg-red-100 text-red-800 border-red-200"
@@ -204,12 +204,12 @@ export default function ParentExamResultDetail({ result }: ExamResultDetailProps
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             <div className="text-center">
-              <div className="text-3xl font-bold text-blue-600">{result.marksObtained}</div>
+              <div className="text-3xl font-bold text-emerald-600">{result.marksObtained}</div>
               <div className="text-sm text-muted-foreground">Score</div>
               <div className="text-xs">out of {result.totalMarks}</div>
             </div>
             <div className="text-center">
-              <div className="text-3xl font-bold text-green-600">{result.percentage.toFixed(1)}%</div>
+              <div className="text-3xl font-bold text-emerald-600">{result.percentage.toFixed(1)}%</div>
               <div className="text-sm text-muted-foreground">Percentage</div>
             </div>
             <div className="text-center">
@@ -297,6 +297,22 @@ export default function ParentExamResultDetail({ result }: ExamResultDetailProps
           </CardContent>
         )}
       </Card>
+
+      {/* Action Buttons */}
+      <div className="flex flex-col sm:flex-row gap-4">
+        <Link href={`/parent/results/${result.id}/answer-sheet`} className="flex-1">
+          <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white">
+            <FileText className="w-4 h-4 mr-2" />
+            View Answer Sheet
+          </Button>
+        </Link>
+        <Link href={`/parent/study-materials?subject=${encodeURIComponent(result.subject)}&course=${encodeURIComponent(result.courseName)}`} className="flex-1">
+          <Button variant="outline" className="w-full border-emerald-600 text-emerald-600 hover:bg-emerald-50">
+            <GraduationCap className="w-4 h-4 mr-2" />
+            Study Resources
+          </Button>
+        </Link>
+      </div>
 
       {/* Exam Rankings */}
       <ExamRankings 

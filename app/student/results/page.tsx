@@ -291,8 +291,8 @@ export default function StudentResults() {
   
   // Get grade color class
   const getGradeColorClass = (grade: string) => {
-    if (grade.startsWith('A')) return "text-green-600"
-    if (grade.startsWith('B')) return "text-blue-600"
+    if (grade.startsWith('A')) return "text-emerald-600"
+    if (grade.startsWith('B')) return "text-emerald-600"
     if (grade.startsWith('C')) return "text-amber-600"
     if (grade.startsWith('D')) return "text-orange-600"
     return "text-red-600"
@@ -321,17 +321,17 @@ export default function StudentResults() {
   
   return (
     <div className="p-6 space-y-6 md:p-8 bg-background">
-      <Card className="border-none bg-gradient-to-r from-blue-600 to-indigo-600 text-white overflow-hidden">
+      <Card className="border-none bg-gradient-to-r from-emerald-600 to-teal-600 text-white overflow-hidden">
         <CardContent className="p-6 md:p-8">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div className="space-y-2">
               <h1 className="text-2xl md:text-3xl font-semibold font-heading">Exam Results</h1>
-              <p className="text-blue-100 max-w-lg">
+              <p className="text-emerald-100 max-w-lg">
                 View, analyze, and track your performance across all subjects.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Button className="bg-white text-blue-700 hover:bg-blue-50">
+              <Button className="bg-white text-emerald-700 hover:bg-emerald-50">
                 <BarChart className="mr-2 h-4 w-4" /> View Analytics
               </Button>
             </div>
@@ -448,8 +448,8 @@ export default function StudentResults() {
                       {filteredResults.map(result => (
                         <Card 
                           key={result.id} 
-                          className={`overflow-hidden hover:border-blue-200 cursor-pointer transition-all ${
-                            selectedResult?.id === result.id ? 'border-blue-400 ring-1 ring-blue-400' : ''
+                          className={`overflow-hidden hover:border-emerald-200 cursor-pointer transition-all ${
+                            selectedResult?.id === result.id ? 'border-emerald-400 ring-1 ring-emerald-400' : ''
                           }`}
                           onClick={() => {
                             setSelectedResult(result)
@@ -712,15 +712,19 @@ export default function StudentResults() {
                     </CardContent>
                     <CardFooter className="flex flex-col border-t space-y-4 pt-6">
                       <div className="w-full flex flex-col md:flex-row md:justify-between gap-4">
-                        <Button variant="outline" className="w-full md:w-auto">
-                          <Eye className="mr-2 h-4 w-4" /> View Answer Sheet
-                        </Button>
+                        <Link href={`/student/results/${selectedResult.id}/answer-sheet`} className="w-full md:w-auto">
+                          <Button variant="outline" className="w-full">
+                            <Eye className="mr-2 h-4 w-4" /> View Answer Sheet
+                          </Button>
+                        </Link>
                         <Button variant="outline" className="w-full md:w-auto">
                           <HelpCircle className="mr-2 h-4 w-4" /> Request Clarification
                         </Button>
-                        <Button className="w-full md:w-auto bg-blue-600 hover:bg-blue-700">
-                          <Folder className="mr-2 h-4 w-4" /> Study Resources
-                        </Button>
+                        <Link href={`/student/study-materials?subject=${encodeURIComponent(selectedResult.subject)}`} className="w-full md:w-auto">
+                          <Button className="w-full bg-emerald-600 hover:bg-emerald-700">
+                            <Folder className="mr-2 h-4 w-4" /> Study Resources
+                          </Button>
+                        </Link>
                       </div>
                       
                       {selectedResult.status === "failed" && (
@@ -915,7 +919,7 @@ export default function StudentResults() {
               <div className="space-y-4">
                 <div className="p-4 border rounded-lg bg-muted/30">
                   <div className="flex items-center gap-3 mb-2">
-                    <div className="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center text-blue-600 dark:text-blue-300">
+                    <div className="h-10 w-10 rounded-full bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center text-emerald-600 dark:text-emerald-300">
                       <BookOpen className="h-5 w-5" />
                     </div>
                     <div>
@@ -939,7 +943,7 @@ export default function StudentResults() {
                 
                 <div className="p-4 border rounded-lg bg-muted/30">
                   <div className="flex items-center gap-3 mb-2">
-                    <div className="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center text-blue-600 dark:text-blue-300">
+                    <div className="h-10 w-10 rounded-full bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center text-emerald-600 dark:text-emerald-300">
                       <BookOpen className="h-5 w-5" />
                     </div>
                     <div>

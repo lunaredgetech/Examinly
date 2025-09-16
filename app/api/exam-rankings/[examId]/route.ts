@@ -101,33 +101,33 @@ export async function GET(request: NextRequest, { params }: { params: { examId: 
     const totalStudents = examResults.length
     const completedResults = examResults.filter(r => r.completedAt)
     const averageScore = completedResults.length > 0 
-      ? completedResults.reduce((sum, r) => sum + Number(r.percentage), 0) / completedResults.length 
+      ? completedResults.reduce((sum, r) => sum + Number(r.percentage || 0), 0) / completedResults.length 
       : 0
     
     const highestScore = completedResults.length > 0 
-      ? Math.max(...completedResults.map(r => Number(r.percentage)))
+      ? Math.max(...completedResults.map(r => Number(r.percentage || 0)))
       : 0
       
     const lowestScore = completedResults.length > 0 
-      ? Math.min(...completedResults.map(r => Number(r.percentage)))
+      ? Math.min(...completedResults.map(r => Number(r.percentage || 0)))
       : 0
 
     // Format the response
     const rankings = examResults.map((result, index) => ({
       rank: index + 1,
-      studentId: result.student.id,
-      studentName: result.student.name,
-      studentEmail: result.student.email,
-      className: result.student.class?.name,
-      gradeName: result.student.class?.grade?.name,
-      score: result.score,
-      totalMarks: result.totalMarks,
-      percentage: Number(result.percentage),
-      grade: result.grade,
-      completedAt: result.completedAt?.toISOString(),
-      startedAt: result.startedAt.toISOString(),
+      studentId: result.student?.id || 'unknown',
+      studentName: result.student?.name || `Student ${index + 1}`,
+      studentEmail: result.student?.email || null,
+      className: result.student?.class?.name || null,
+      gradeName: result.student?.class?.grade?.name || null,
+      score: result.score || 0,
+      totalMarks: result.totalMarks || exam.totalMarks,
+      percentage: Number(result.percentage || 0),
+      grade: result.grade || 'N/A',
+      completedAt: result.completedAt?.toISOString() || null,
+      startedAt: result.startedAt?.toISOString() || new Date().toISOString(),
       isCurrentUser: userRole === 'STUDENT' && result.studentId === session.user.id,
-      isUserChild: userRole === 'PARENT' && result.student.id !== 'anonymous'
+      isUserChild: userRole === 'PARENT' && result.student?.id !== 'anonymous' && result.student?.id !== 'unknown'
     }))
 
     return NextResponse.json({
@@ -149,7 +149,7 @@ export async function GET(request: NextRequest, { params }: { params: { examId: 
         highestScore,
         lowestScore,
         passRate: completedResults.length > 0 
-          ? Math.round((completedResults.filter(r => Number(r.percentage) >= exam.passMarks).length / completedResults.length) * 100)
+          ? Math.round((completedResults.filter(r => Number(r.percentage || 0) >= ((exam.passMarks / exam.totalMarks) * 100)).length / completedResults.length) * 100)
           : 0
       },
       rankings
