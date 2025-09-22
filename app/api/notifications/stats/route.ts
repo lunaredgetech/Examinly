@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { Role } from "@prisma/client"
 
+export const dynamic = 'force-dynamic'
+
 export async function GET(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
@@ -94,13 +96,7 @@ export async function GET(req: NextRequest) {
         where: baseWhere,
         _count: {
           _all: true
-        },
-        orderBy: {
-          _count: {
-            _all: 'desc'
-          }
-        },
-        take: 10
+        }
       }),
       
       // Notifications by priority
@@ -141,10 +137,13 @@ export async function GET(req: NextRequest) {
         notificationsToday
       },
       breakdown: {
-        byType: notificationsByType.map((item: any) => ({
-          type: item.type,
-          count: item._count._all
-        })),
+        byType: notificationsByType
+          .map((item: any) => ({
+            type: item.type,
+            count: item._count._all
+          }))
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 10),
         byPriority: notificationsByPriority.map((item: any) => ({
           priority: item.priority,
           count: item._count._all

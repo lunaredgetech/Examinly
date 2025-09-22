@@ -67,8 +67,8 @@ export async function GET() {
         try {
           if (typeof plan.marketingFeatures === 'string') {
             features = JSON.parse(plan.marketingFeatures)
-          } else if (Array.isArray(plan.marketingFeatures)) {
-            features = plan.marketingFeatures
+          } else if (Array.isArray(plan.marketingFeatures) && plan.marketingFeatures.every(item => typeof item === 'string')) {
+            features = plan.marketingFeatures as string[]
           }
         } catch (e) {
           console.warn(`Failed to parse marketingFeatures for plan ${plan.id}:`, e)
@@ -82,8 +82,8 @@ export async function GET() {
         try {
           if (typeof plan.limitations === 'string') {
             limitations = JSON.parse(plan.limitations)
-          } else if (Array.isArray(plan.limitations)) {
-            limitations = plan.limitations
+          } else if (Array.isArray(plan.limitations) && plan.limitations.every(item => typeof item === 'string')) {
+            limitations = plan.limitations as string[]
           }
         } catch (e) {
           console.warn(`Failed to parse limitations for plan ${plan.id}:`, e)
