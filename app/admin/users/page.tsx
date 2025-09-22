@@ -349,24 +349,30 @@ export default function UsersPage() {
         </CardHeader>
         <CardContent>
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="mb-4">
-              <TabsTrigger value="all" className="flex items-center">
-                <Users className="mr-2 h-4 w-4" />
-                All Users
-              </TabsTrigger>
-              <TabsTrigger value="active" className="flex items-center">
-                <UserCheck className="mr-2 h-4 w-4" />
-                Active
-              </TabsTrigger>
-              <TabsTrigger value="pending" className="flex items-center">
-                <AlertCircle className="mr-2 h-4 w-4" />
-                Pending
-              </TabsTrigger>
-              <TabsTrigger value="inactive" className="flex items-center">
-                <UserX className="mr-2 h-4 w-4" />
-                Inactive
-              </TabsTrigger>
-            </TabsList>
+            <div className="mb-4 overflow-x-auto">
+              <TabsList className="inline-flex w-full min-w-max">
+                <TabsTrigger value="all" className="flex items-center whitespace-nowrap">
+                  <Users className="mr-1 h-4 w-4 sm:mr-2" />
+                  <span className="hidden xs:inline">All Users</span>
+                  <span className="inline xs:hidden">All</span>
+                </TabsTrigger>
+                <TabsTrigger value="active" className="flex items-center whitespace-nowrap">
+                  <UserCheck className="mr-1 h-4 w-4 sm:mr-2" />
+                  <span className="hidden xs:inline">Active</span>
+                  <span className="inline xs:hidden">Active</span>
+                </TabsTrigger>
+                <TabsTrigger value="pending" className="flex items-center whitespace-nowrap">
+                  <AlertCircle className="mr-1 h-4 w-4 sm:mr-2" />
+                  <span className="hidden xs:inline">Pending</span>
+                  <span className="inline xs:hidden">Pending</span>
+                </TabsTrigger>
+                <TabsTrigger value="inactive" className="flex items-center whitespace-nowrap">
+                  <UserX className="mr-1 h-4 w-4 sm:mr-2" />
+                  <span className="hidden xs:inline">Inactive</span>
+                  <span className="inline xs:hidden">Inactive</span>
+                </TabsTrigger>
+              </TabsList>
+            </div>
 
             {/* All Tabs share the same content, just filtered differently */}
             {["all", "active", "pending", "inactive"].map((tab) => (
@@ -377,7 +383,8 @@ export default function UsersPage() {
                     <span className="ml-2">Loading users...</span>
                   </div>
                 ) : (
-                  <Table>
+                  <div className="mobile-responsive-table">
+                    <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-[250px]">Name</TableHead>
@@ -475,6 +482,7 @@ export default function UsersPage() {
                       )}
                     </TableBody>
                   </Table>
+                  </div>
                 )}
               </TabsContent>
             ))}

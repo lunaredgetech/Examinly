@@ -278,7 +278,7 @@ export default function AdminSchedulesPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6 scroll-smooth">
         <div className="flex justify-between items-center">
           <div>
             <div className="h-8 w-48 bg-gray-200 dark:bg-gray-700 rounded animate-pulse"></div>
@@ -295,7 +295,7 @@ export default function AdminSchedulesPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 scroll-smooth">
       {/* Header */}
       <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -421,7 +421,7 @@ export default function AdminSchedulesPage() {
         </CardHeader>
         <CardContent>
           {filteredSchedules.length > 0 ? (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto scroll-smooth">
               <Table>
                 <TableHeader>
                   <TableRow>

@@ -235,7 +235,7 @@ export function GradesList() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 scroll-smooth">
       <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-4">
@@ -391,7 +391,7 @@ export function GradesList() {
       </Dialog>
 
       {/* Grades Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 scroll-smooth overflow-y-auto">
         {grades.map((grade) => (
           <Card key={grade.id} className="relative hover:shadow-md transition-shadow border bg-card rounded-lg">
             <CardHeader className="pb-2">

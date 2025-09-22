@@ -51,6 +51,7 @@ export function DashboardLayout({
   const [isSidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [isMounted, setIsMounted] = useState(false)
   const [previousDeviceWidth, setPreviousDeviceWidth] = useState(0)
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const { theme, setTheme } = useTheme()
   const pathname = usePathname()
   const isMobile = useMobileBreakpoint("md")
@@ -106,7 +107,7 @@ export function DashboardLayout({
         </Link>
         
         <TooltipProvider>
-          <Sheet>
+          <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="md:hidden">
                 <Menu className="h-5 w-5" />
@@ -119,6 +120,7 @@ export function DashboardLayout({
                 navItems={navItems} 
                 dashboardType={dashboardType}
                 userRole={userRole}
+                onNavigate={() => setIsMobileMenuOpen(false)}
               />
             </SheetContent>
           </Sheet>
@@ -152,7 +154,7 @@ export function DashboardLayout({
           />
         </aside>
         
-        <main className="flex-1 overflow-y-auto h-screen">
+        <main className="flex-1 overflow-y-auto h-screen scroll-smooth">
           <div className="mx-auto h-full max-w-screen-2xl p-4 md:p-6 lg:p-8">
             {children}
           </div>
@@ -166,21 +168,34 @@ function MobileSidebar({
   session, 
   navItems,
   dashboardType,
-  userRole
+  userRole,
+  onNavigate
 }: { 
   session: any 
   navItems: NavItem[]
   dashboardType: string
   userRole: string
+  onNavigate?: () => void
 }) {
   const { setTheme, theme } = useTheme()
   const pathname = usePathname()
+  
+  const handleLinkClick = () => {
+    // Close the mobile menu after navigation
+    if (onNavigate) {
+      setTimeout(onNavigate, 100) // Small delay to allow navigation to start
+    }
+  }
   
   return (
     <div className="h-full py-4 overflow-y-auto">
       <div className="flex flex-col gap-6 px-4 py-2">
         <div className="flex items-center justify-center">
-          <Link href={`/${dashboardType}/dashboard`} className="flex items-center gap-2">
+          <Link 
+            href={`/${dashboardType}/dashboard`} 
+            className="flex items-center gap-2"
+            onClick={handleLinkClick}
+          >
             <span className="font-heading text-xl font-bold">Excellenta</span>
           </Link>
         </div>
@@ -202,6 +217,7 @@ function MobileSidebar({
                       ? "bg-primary text-primary-foreground"
                       : "hover:bg-muted hover:text-foreground"
                   )}
+                  onClick={handleLinkClick}
                 >
                   <Icon className="h-4 w-4" />
                   <span>{item.label}</span>

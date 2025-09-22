@@ -375,26 +375,28 @@ export function CoursesList() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
+      <div className="flex flex-col space-y-4 sm:flex-row sm:justify-between sm:items-center sm:space-y-0">
+        <div className="flex-1">
           <h1 className="text-2xl font-bold">Courses Management</h1>
           <p className="text-muted-foreground">Manage courses by grade level</p>
         </div>
         
-        <div className="flex items-center space-x-4">
-          <Select value={selectedGradeFilter} onValueChange={setSelectedGradeFilter}>
-            <SelectTrigger className="w-[200px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Grades</SelectItem>
-              {grades.map((grade) => (
-                <SelectItem key={grade.id} value={grade.id}>
-                  {grade.name} (Level {grade.level})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <div className="flex flex-col space-y-2 sm:flex-row sm:items-center sm:space-y-0 sm:space-x-4">
+          <div className="w-full sm:w-[200px]">
+            <Select value={selectedGradeFilter} onValueChange={setSelectedGradeFilter}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Grades</SelectItem>
+                {grades.map((grade) => (
+                  <SelectItem key={grade.id} value={grade.id}>
+                    {grade.name} (Level {grade.level})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           
           <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
             <DialogTrigger asChild>
