@@ -163,43 +163,43 @@ export function PricingSection() {
           {plans.map((plan, index) => (
             <ScrollReveal key={plan.id || index} delay={index * 0.1}>
               <Card
-                className={`h-full flex flex-col relative bg-card border-2 shadow-md ${
+                className={`h-full flex flex-col relative bg-card dark:bg-slate-900 border-2 shadow-md dark:shadow-xl ${
                   plan.popular
-                    ? "border-primary shadow-lg"
-                    : "border-border"
+                    ? "border-primary dark:border-emerald-500 shadow-lg dark:shadow-emerald-500/20"
+                    : "border-border dark:border-slate-700"
                 }`}
               >
                 {plan.popular && (
                   <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-                    <span className="bg-primary text-primary-foreground px-4 py-1 text-sm font-medium rounded-full">
+                    <span className="bg-primary dark:bg-emerald-500 text-primary-foreground dark:text-white px-4 py-1 text-sm font-medium rounded-full shadow-md dark:shadow-emerald-500/30">
                       Most Popular
                     </span>
                   </div>
                 )}
                 <CardHeader className="text-center">
-                  <CardTitle className="text-xl font-heading font-semibold text-card-foreground">
+                  <CardTitle className="text-xl font-heading font-semibold text-card-foreground dark:text-slate-100">
                     {plan.name}
                   </CardTitle>
-                  <CardDescription className="text-muted-foreground">{plan.description}</CardDescription>
+                  <CardDescription className="text-muted-foreground dark:text-slate-300">{plan.description}</CardDescription>
                   <div className="mt-4">
-                    <span className="text-4xl font-bold text-card-foreground">
+                    <span className="text-4xl font-bold text-card-foreground dark:text-slate-100">
                       {plan.price === 0 ? 'Free' : `KSH ${plan.price.toLocaleString()}`}
                     </span>
-                    <span className="text-muted-foreground ml-2">/ {plan.period}</span>
+                    <span className="text-muted-foreground dark:text-slate-400 ml-2">/ {plan.period}</span>
                   </div>
                 </CardHeader>
                 <CardContent className="flex-1 flex flex-col">
                   <ul className="space-y-3 mb-8 flex-1">
                     {(Array.isArray(plan.features) ? plan.features : []).map((feature, i) => (
                       <li key={i} className="flex items-center">
-                        <Check className="h-4 w-4 text-primary mr-3 flex-shrink-0" />
-                        <span className="text-muted-foreground">{feature}</span>
+                        <Check className="h-4 w-4 text-primary dark:text-emerald-400 mr-3 flex-shrink-0" />
+                        <span className="text-muted-foreground dark:text-slate-300">{feature}</span>
                       </li>
                     ))}
                   </ul>
 
                   <Button
-                    className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
+                    className="w-full bg-primary hover:bg-primary/90 dark:bg-emerald-500 dark:hover:bg-emerald-600 text-primary-foreground dark:text-white"
                     asChild
                   >
                     <Link href="/auth/register">

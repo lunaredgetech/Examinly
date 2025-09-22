@@ -49,7 +49,7 @@ export function FeaturesSection() {
         "Question banks for KCPE, KCSE prep. Support for Kiswahili, English, and local languages. Media-rich questions with images and audio.",
     },
     {
-  icon: <Shield className="h-10 w-10 text-foreground" />,
+  icon: <Shield className="h-10 w-10 text-emerald-600 dark:text-emerald-400" />,
       title: "Secure & Reliable",
       description:
         "Full-screen mode, tab-switch detection, access codes ensure exam integrity. Works offline for areas with poor connectivity.",
@@ -57,15 +57,15 @@ export function FeaturesSection() {
   ]
 
   return (
-  <section id="features" className="relative w-full py-16 md:py-24 bg-gray-50 dark:bg-gray-900">
+  <section id="features" className="relative w-full py-16 md:py-24 bg-gray-50 dark:bg-slate-950">
       <div className="container px-6 md:px-8">
         <ScrollReveal>
           <div className="flex flex-col items-center justify-center space-y-6 text-center mb-12">
             <div className="space-y-4">
-              <h2 className="text-3xl font-heading font-bold tracking-tight sm:text-4xl text-gray-900 dark:text-white">
+              <h2 className="text-3xl font-heading font-bold tracking-tight sm:text-4xl text-gray-900 dark:text-slate-100">
                 Built for Kenya's Education System
               </h2>
-              <p className="max-w-[900px] text-lg text-gray-600 dark:text-gray-300 leading-relaxed">
+              <p className="max-w-[900px] text-lg text-gray-600 dark:text-slate-200 leading-relaxed">
                 Everything you need to create CBC-aligned assessments, manage competency-based grading, and deliver
                 secure online examinations across Kenya.
               </p>
@@ -76,15 +76,15 @@ export function FeaturesSection() {
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
           {features.map((feature, index) => (
             <ScrollReveal key={index} delay={index * 0.1}>
-              <Card className="h-full bg-white dark:bg-gray-800 border border-emerald-100 dark:border-gray-700 hover:shadow-xl hover:border-emerald-200 dark:hover:border-emerald-600 transition-all duration-300 group">
+              <Card className="h-full bg-white dark:bg-slate-900 border border-emerald-100 dark:border-slate-700 hover:shadow-xl hover:border-emerald-200 dark:hover:border-emerald-500/50 transition-all duration-300 group">
                 <CardHeader className="text-center">
-                  <div className="mx-auto p-3 rounded-xl w-fit bg-emerald-50 dark:bg-emerald-900/30 mb-4 group-hover:bg-emerald-100 dark:group-hover:bg-emerald-900/50 transition-colors duration-300">{feature.icon}</div>
-                  <CardTitle className="text-xl font-heading font-semibold text-gray-900 dark:text-white">
+                  <div className="mx-auto p-3 rounded-xl w-fit bg-emerald-50 dark:bg-emerald-500/10 mb-4 group-hover:bg-emerald-100 dark:group-hover:bg-emerald-500/20 transition-colors duration-300 backdrop-blur-sm">{feature.icon}</div>
+                  <CardTitle className="text-xl font-heading font-semibold text-gray-900 dark:text-slate-100">
                     {feature.title}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <CardDescription className="text-gray-600 dark:text-gray-400 text-center leading-relaxed">
+                  <CardDescription className="text-gray-600 dark:text-slate-300 text-center leading-relaxed">
                     {feature.description}
                   </CardDescription>
                 </CardContent>

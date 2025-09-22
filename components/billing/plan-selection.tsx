@@ -148,10 +148,10 @@ export function PlanSelection({
               <div className="h-4 bg-gray-200 rounded w-1/2"></div>
             </CardHeader>
             <CardContent>
-              <div className="h-8 bg-gray-200 rounded mb-4"></div>
+              <div className="h-8 bg-gray-200 dark:bg-slate-700 rounded mb-4"></div>
               <div className="space-y-2">
                 {[...Array(4)].map((_, j) => (
-                  <div key={j} className="h-4 bg-gray-200 rounded"></div>
+                  <div key={j} className="h-4 bg-gray-200 dark:bg-slate-700 rounded"></div>
                 ))}
               </div>
             </CardContent>
@@ -172,8 +172,8 @@ export function PlanSelection({
   return (
     <div className="space-y-6">
       <div className="text-center space-y-2">
-        <h2 className="text-2xl font-bold">Choose Your Plan</h2>
-        <p className="text-muted-foreground">
+        <h2 className="text-2xl font-bold dark:text-slate-100">Choose Your Plan</h2>
+        <p className="text-muted-foreground dark:text-slate-300">
           Select the perfect subscription plan for your family's educational needs
         </p>
       </div>
@@ -186,13 +186,13 @@ export function PlanSelection({
           return (
             <Card 
               key={plan.id} 
-              className={`relative ${
-                isRecommended ? 'border-blue-500 shadow-lg scale-105' : ''
-              } ${plan.isCurrent ? 'border-green-500 bg-green-50/50' : ''}`}
+              className={`relative dark:bg-slate-900 dark:border-slate-700 ${
+                isRecommended ? 'border-emerald-500 dark:border-emerald-500 shadow-lg dark:shadow-emerald-500/20 scale-105' : ''
+              } ${plan.isCurrent ? 'border-green-500 dark:border-green-400 bg-green-50/50 dark:bg-green-900/20' : ''}`}
             >
               {isRecommended && (
                 <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-                  <Badge className="bg-blue-500 text-white px-3 py-1">
+                  <Badge className="bg-emerald-500 dark:bg-emerald-500 text-white dark:text-white px-3 py-1 shadow-md">
                     <Star className="h-3 w-3 mr-1" />
                     Most Popular
                   </Badge>
@@ -201,7 +201,7 @@ export function PlanSelection({
 
               {plan.isCurrent && (
                 <div className="absolute -top-3 right-4">
-                  <Badge variant="default" className="bg-green-500">
+                  <Badge variant="default" className="bg-green-500 dark:bg-green-500 text-white">
                     <Check className="h-3 w-3 mr-1" />
                     Current
                   </Badge>
@@ -253,8 +253,8 @@ export function PlanSelection({
                       >
                         <div className={`flex h-5 w-5 items-center justify-center rounded-full ${
                           feature.included 
-                            ? 'bg-green-100 text-green-600' 
-                            : 'bg-gray-100 text-gray-400'
+                            ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400' 
+                            : 'bg-gray-100 dark:bg-slate-700 text-gray-400 dark:text-slate-500'
                         }`}>
                           {feature.included ? (
                             <Check className="h-3 w-3" />
