@@ -88,7 +88,7 @@ export function HeroSection() {
           >
             <div className="relative h-[450px] w-full overflow-hidden rounded-xl bg-gradient-to-br from-[hsl(var(--muted))] to-[hsl(var(--background))] border border-border">
               <img
-                src="/placeholder.svg?height=450&width=600"
+                src="/download.jpeg"
                 alt="Students taking online exams"
                 className="w-full h-full object-cover"
               />
