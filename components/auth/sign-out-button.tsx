@@ -57,23 +57,28 @@ export function SignOutButton({
 
   return (
     <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <AlertDialogTrigger asChild>
-            <Button className={buttonClass} size={size}>
-              <LogOut className={showText 
-                ? `mr-2 ${iconSize === "small" ? "h-3.5 w-3.5" : "h-4 w-4"}` 
-                : `${iconSize === "small" ? "h-3.5 w-3.5" : "h-4 w-4"}`} 
-              />
-              {showText && "Sign out"}
-              {!showText && <span className="sr-only">Sign out</span>}
-            </Button>
-          </AlertDialogTrigger>
-        </TooltipTrigger>
-        <TooltipContent side={tooltipSide}>
-          Sign out
-        </TooltipContent>
-      </Tooltip>
+      {showText ? (
+        <AlertDialogTrigger asChild>
+          <Button className={buttonClass} size={size}>
+            <LogOut className={`mr-2 ${iconSize === "small" ? "h-3.5 w-3.5" : "h-4 w-4"}`} />
+            Sign out
+          </Button>
+        </AlertDialogTrigger>
+      ) : (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <AlertDialogTrigger asChild>
+              <Button className={buttonClass} size={size}>
+                <LogOut className={`${iconSize === "small" ? "h-3.5 w-3.5" : "h-4 w-4"}`} />
+                <span className="sr-only">Sign out</span>
+              </Button>
+            </AlertDialogTrigger>
+          </TooltipTrigger>
+          <TooltipContent side={tooltipSide}>
+            Sign out
+          </TooltipContent>
+        </Tooltip>
+      )}
       
       <AlertDialogContent>
         <AlertDialogHeader>

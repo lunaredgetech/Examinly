@@ -105,22 +105,24 @@ export function DashboardLayout({
           <span className="font-heading text-xl font-bold">Excellenta</span>
         </Link>
         
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="md:hidden">
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Toggle menu</span>
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="left" className="w-[280px] p-0">
-            <MobileSidebar 
-              session={session} 
-              navItems={navItems} 
-              dashboardType={dashboardType}
-              userRole={userRole}
-            />
-          </SheetContent>
-        </Sheet>
+        <TooltipProvider>
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="md:hidden">
+                <Menu className="h-5 w-5" />
+                <span className="sr-only">Toggle menu</span>
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="w-[280px] p-0">
+              <MobileSidebar 
+                session={session} 
+                navItems={navItems} 
+                dashboardType={dashboardType}
+                userRole={userRole}
+              />
+            </SheetContent>
+          </Sheet>
+        </TooltipProvider>
       </header>
       
       {/* Desktop sidebar and main content */}
@@ -177,18 +179,10 @@ function MobileSidebar({
   return (
     <div className="h-full py-4 overflow-y-auto">
       <div className="flex flex-col gap-6 px-4 py-2">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-center">
           <Link href={`/${dashboardType}/dashboard`} className="flex items-center gap-2">
             <span className="font-heading text-xl font-bold">Excellenta</span>
           </Link>
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden">
-                <X className="h-5 w-5" />
-                <span className="sr-only">Close menu</span>
-              </Button>
-            </SheetTrigger>
-          </Sheet>
         </div>
         
         <div className="flex flex-col gap-1">
