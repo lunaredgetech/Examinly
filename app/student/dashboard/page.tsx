@@ -144,7 +144,7 @@ export default function StudentDashboard() {
   const getStatusColor = (status: string) => {
     switch (status) {
       case "available":
-        return "blue"
+        return "emerald"
       case "in-progress":
         return "orange"
       case "completed":
@@ -197,19 +197,19 @@ export default function StudentDashboard() {
             )}
             {/* Welcome Banner */}
             <section>
-              <Card className="border-none bg-gradient-to-r from-blue-600 to-indigo-600 text-white overflow-hidden">
+              <Card className="border-none bg-gradient-to-r from-emerald-600 to-teal-600 text-white overflow-hidden">
                 <CardContent className="p-6 md:p-8">
                   <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                     <div className="space-y-2">
                       <h1 className="text-2xl md:text-3xl font-semibold font-heading">
                         Welcome back, {session?.user?.name || "Student"}
                       </h1>
-                      <p className="text-blue-100 max-w-lg">
+                      <p className="text-emerald-100 max-w-lg">
                         Track your academic progress, upcoming exams, and recent activities all in one place.
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-3">
-                      <Button className="bg-white text-blue-700 hover:bg-blue-50">
+                      <Button className="bg-white text-emerald-700 hover:bg-emerald-50">
                         <BookOpen className="mr-2 h-4 w-4" /> Browse Courses
                       </Button>
                     </div>
@@ -219,52 +219,52 @@ export default function StudentDashboard() {
             </section>
 
             {/* KPI Cards */}
-            <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <Card>
-                <CardContent className="p-6 flex flex-row items-center gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900">
-                    <Book className="h-6 w-6 text-blue-600 dark:text-blue-200" />
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Card className="hover:shadow-md transition-shadow touch-manipulation">
+                <CardContent className="p-4 sm:p-6 flex flex-row items-center gap-3 sm:gap-4">
+                  <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900 shrink-0">
+                    <Book className="h-5 w-5 sm:h-6 sm:w-6 text-emerald-600 dark:text-emerald-200" />
                   </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Exams Completed</p>
-                    <h3 className="text-2xl font-bold">{stats.completedExams}</h3>
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardContent className="p-6 flex flex-row items-center gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900">
-                    <Trophy className="h-6 w-6 text-emerald-600 dark:text-emerald-200" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Average Score</p>
-                    <h3 className="text-2xl font-bold">{stats.averageScore}%</h3>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs sm:text-sm text-muted-foreground">Exams Completed</p>
+                    <h3 className="text-xl sm:text-2xl font-bold">{stats.completedExams}</h3>
                   </div>
                 </CardContent>
               </Card>
               
-              <Card>
-                <CardContent className="p-6 flex flex-row items-center gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900">
-                    <BarChart3 className="h-6 w-6 text-amber-600 dark:text-amber-200" />
+              <Card className="hover:shadow-md transition-shadow touch-manipulation">
+                <CardContent className="p-4 sm:p-6 flex flex-row items-center gap-3 sm:gap-4">
+                  <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900 shrink-0">
+                    <Trophy className="h-5 w-5 sm:h-6 sm:w-6 text-emerald-600 dark:text-emerald-200" />
                   </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Total Marks</p>
-                    <h3 className="text-2xl font-bold">{stats.totalMarks}</h3>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs sm:text-sm text-muted-foreground">Average Score</p>
+                    <h3 className="text-xl sm:text-2xl font-bold">{stats.averageScore}%</h3>
                   </div>
                 </CardContent>
               </Card>
               
-              <Card>
-                <CardContent className="p-6 flex flex-row items-center gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900">
-                    <Trophy className="h-6 w-6 text-purple-600 dark:text-purple-200" />
+              <Card className="hover:shadow-md transition-shadow touch-manipulation">
+                <CardContent className="p-4 sm:p-6 flex flex-row items-center gap-3 sm:gap-4">
+                  <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900 shrink-0">
+                    <BarChart3 className="h-5 w-5 sm:h-6 sm:w-6 text-amber-600 dark:text-amber-200" />
                   </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Overall Rank</p>
-                    <h3 className="text-2xl font-bold">{stats.rank ? `#${stats.rank}` : '—'}</h3>
-                    <p className="text-xs text-muted-foreground">{stats.participants ? `${stats.participants} participants • ${stats.percentile ?? 0}%ile` : 'No participants yet'}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs sm:text-sm text-muted-foreground">Total Marks</p>
+                    <h3 className="text-xl sm:text-2xl font-bold">{stats.totalMarks}</h3>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card className="hover:shadow-md transition-shadow touch-manipulation">
+                <CardContent className="p-4 sm:p-6 flex flex-row items-center gap-3 sm:gap-4">
+                  <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900 shrink-0">
+                    <Trophy className="h-5 w-5 sm:h-6 sm:w-6 text-purple-600 dark:text-purple-200" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs sm:text-sm text-muted-foreground">Overall Rank</p>
+                    <h3 className="text-xl sm:text-2xl font-bold">{stats.rank ? `#${stats.rank}` : '—'}</h3>
+                    <p className="text-[10px] sm:text-xs text-muted-foreground truncate">{stats.participants ? `${stats.participants} participants • ${stats.percentile ?? 0}%ile` : 'No participants yet'}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -278,26 +278,32 @@ export default function StudentDashboard() {
               <CardDescription>Exams you can take now</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {availableExams.map((exam) => (
-                  <Card key={exam.id} className="border border-blue-200 hover:border-blue-400 transition-colors">
-                    <CardContent className="p-4">
+                  <Card key={exam.id} className="border border-emerald-200 hover:border-emerald-400 transition-colors hover:shadow-md touch-manipulation">
+                    <CardContent className="p-4 sm:p-5">
                       <div className="mb-4">
-                        <h4 className="text-lg font-semibold mb-2">{exam.title}</h4>
-                        <Badge className="mb-2 bg-blue-100 text-blue-700" variant="secondary">
+                        <h4 className="text-base sm:text-lg font-semibold mb-2 line-clamp-2">{exam.title}</h4>
+                        <Badge className="mb-3 bg-emerald-100 text-emerald-700 text-xs" variant="secondary">
                           {exam.subject}
                         </Badge>
-                        <div className="space-y-1">
-                          <div className="flex items-center text-sm text-muted-foreground">
-                            <Clock className="mr-2 h-4 w-4" /> {exam.duration} minutes
+                        <div className="space-y-2">
+                          <div className="flex items-center text-xs sm:text-sm text-muted-foreground">
+                            <Clock className="mr-2 h-3 w-3 sm:h-4 sm:w-4 shrink-0" /> 
+                            <span>{exam.duration} minutes</span>
                           </div>
-                          <div className="flex items-center text-sm text-muted-foreground">
-                            <Trophy className="mr-2 h-4 w-4" /> {exam.totalMarks} marks
+                          <div className="flex items-center text-xs sm:text-sm text-muted-foreground">
+                            <Trophy className="mr-2 h-3 w-3 sm:h-4 sm:w-4 shrink-0" /> 
+                            <span>{exam.totalMarks} marks</span>
                           </div>
                         </div>
                       </div>
-                      <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={() => router.push(`/student/exams/${exam.id}`)}>
-                        <PlayCircle className="mr-2 h-4 w-4" /> Start Exam
+                      <Button 
+                        className="w-full bg-emerald-600 hover:bg-emerald-700 min-h-[44px] touch-manipulation text-sm" 
+                        onClick={() => router.push(`/student/exams/${exam.id}`)}
+                      >
+                        <PlayCircle className="mr-2 h-4 w-4" /> 
+                        Start Exam
                       </Button>
                     </CardContent>
                   </Card>
@@ -356,7 +362,7 @@ export default function StudentDashboard() {
                         ? "bg-green-100 text-green-700"
                         : exam.status === "in-progress"
                         ? "bg-orange-100 text-orange-700"
-                        : "bg-blue-100 text-blue-700"
+                        : "bg-emerald-100 text-emerald-700"
                     } variant="secondary">
                       {getStatusText(exam.status)}
                     </Badge>

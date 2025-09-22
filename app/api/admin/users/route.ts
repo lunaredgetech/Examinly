@@ -241,6 +241,59 @@ export async function POST(req: NextRequest) {
       }
     })
 
+    // Create notification for admins about new user registration
+    try {
+      await prisma.notification.create({
+        data: {
+          type: "USER_REGISTERED",
+          priority: "LOW",
+          title: "New User Registered",
+          message: `${newUser.name || 'New user'} has registered as a ${newUser.role}${newUser.institution ? ` at ${newUser.institution.name}` : ''}.`,
+          targetRole: "SUPER_ADMIN",
+          createdById: session.user.id,
+          metadata: {
+            userId: newUser.id,
+            userName: newUser.name,
+            userEmail: newUser.email,
+            userRole: newUser.role,
+            institutionName: newUser.institution?.name
+          }
+        }
+      })
+      
+      // Also notify institution admin if applicable
+      if (newUser.institution && session.user.role === "SUPER_ADMIN") {
+        const institutionAdmin = await prisma.user.findFirst({
+          where: {
+            ownedInstitution: { id: newUser.institution.id },
+            role: "INSTITUTION_ADMIN"
+          }
+        })
+        
+        if (institutionAdmin) {
+          await prisma.notification.create({
+            data: {
+              type: "USER_REGISTERED",
+              priority: "MEDIUM",
+              title: "New User in Your Institution",
+              message: `${newUser.name || 'New user'} has joined ${newUser.institution.name} as a ${newUser.role}.`,
+              recipientId: institutionAdmin.id,
+              createdById: session.user.id,
+              metadata: {
+                userId: newUser.id,
+                userName: newUser.name,
+                userEmail: newUser.email,
+                userRole: newUser.role
+              }
+            }
+          })
+        }
+      }
+    } catch (notificationError) {
+      console.error("Error creating user registration notification:", notificationError)
+      // Don't fail user creation if notification fails
+    }
+
     return NextResponse.json({
       user: {
         ...newUser,

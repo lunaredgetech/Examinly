@@ -28,8 +28,13 @@ const itemVariants = {
 
 export function HeroSection() {
   return (
-    <section className="relative w-full py-12 md:py-24 lg:py-32 xl:py-48 bg-background overflow-hidden">
-  <div className="absolute inset-0 bg-gradient-to-br from-[hsl(var(--background))] to-[hsl(var(--muted))]"></div>
+    <section className="relative w-full py-12 md:py-24 lg:py-32 xl:py-48 overflow-hidden bg-gradient-to-br from-emerald-50 via-white to-emerald-100 dark:from-emerald-950 dark:via-gray-900 dark:to-gray-950">
+      {/* Animated background elements */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-0 -left-4 w-72 h-72 bg-emerald-300 dark:bg-emerald-600 rounded-full mix-blend-multiply dark:mix-blend-screen filter blur-3xl opacity-20 animate-blob"></div>
+        <div className="absolute top-10 -right-4 w-80 h-80 bg-emerald-400 dark:bg-emerald-500 rounded-full mix-blend-multiply dark:mix-blend-screen filter blur-3xl opacity-30 animate-blob animation-delay-2000"></div>
+        <div className="absolute -bottom-8 left-20 w-72 h-72 bg-emerald-200 dark:bg-emerald-700 rounded-full mix-blend-multiply dark:mix-blend-screen filter blur-3xl opacity-25 animate-blob animation-delay-4000"></div>
+      </div>
 
       <div className="container px-6 md:px-8 relative z-10">
         <div className="grid gap-8 lg:grid-cols-[1fr_400px] lg:gap-12 xl:grid-cols-[1fr_600px]">
@@ -40,10 +45,10 @@ export function HeroSection() {
             animate="visible"
           >
             <motion.div className="space-y-4" variants={itemVariants}>
-              <h1 className="text-4xl font-heading font-bold tracking-tight sm:text-5xl xl:text-6xl/none text-foreground">
+              <h1 className="text-4xl font-heading font-bold tracking-tight sm:text-5xl xl:text-6xl/none text-gray-900 dark:text-white">
                 Secure, Smart, and Simple Online Exams for Everyone
               </h1>
-              <p className="max-w-[600px] text-lg text-muted-foreground leading-relaxed">
+              <p className="max-w-[600px] text-lg text-gray-600 dark:text-gray-300 leading-relaxed">
                 One platform for schools, institutions, and families — create, deliver, and grade exams anywhere,
                 anytime.
               </p>
@@ -52,7 +57,7 @@ export function HeroSection() {
             <motion.div className="flex flex-col gap-4 sm:flex-row sm:items-center" variants={itemVariants}>
               <Button
                 size="lg"
-                className="bg-primary hover:bg-primary/90 text-primary-foreground px-8 py-3 text-base font-medium"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 text-base font-medium shadow-lg hover:shadow-xl transition-all duration-200 ring-1 ring-emerald-600/20"
                 asChild
               >
                 <Link href="/auth/register" className="flex items-center">
@@ -64,7 +69,7 @@ export function HeroSection() {
               <Button
                 variant="outline"
                 size="lg"
-                className="border-border text-foreground hover:bg-accent hover:text-accent-foreground px-8 py-3 text-base font-medium bg-transparent"
+                className="border-emerald-200 dark:border-emerald-800 text-gray-700 dark:text-gray-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-700 dark:hover:text-emerald-300 px-8 py-3 text-base font-medium bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm shadow-lg"
                 asChild
               >
                 <Link href="#how-it-works" className="flex items-center">

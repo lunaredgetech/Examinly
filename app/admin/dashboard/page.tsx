@@ -121,6 +121,11 @@ interface DashboardStats {
   newUsersThisWeek: number
   examSubmissionsThisWeek: number
   revenueGrowth: number
+  subjectDistribution: Array<{
+    subject: string
+    count: number
+    percentage: string
+  }>
 }
 
 export default function AdminDashboard() {
@@ -146,7 +151,8 @@ export default function AdminDashboard() {
     newStudentsThisMonth: 0,
     newUsersThisWeek: 0,
     examSubmissionsThisWeek: 0,
-    revenueGrowth: 0
+    revenueGrowth: 0,
+    subjectDistribution: []
   })
   const [loading, setLoading] = useState(true)
   const [activities, setActivities] = useState<SystemActivity[]>([])
@@ -691,41 +697,28 @@ export default function AdminDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Mathematics</span>
-                      <span>42 (26.9%)</span>
+                  {loading ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="h-6 w-6 animate-spin" />
+                      <span className="ml-2 text-sm text-muted-foreground">Loading distribution...</span>
                     </div>
-                    <Progress value={26.9} className="h-2" />
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Science</span>
-                      <span>38 (24.4%)</span>
+                  ) : stats.subjectDistribution.length > 0 ? (
+                    stats.subjectDistribution.map((item, index) => (
+                      <div key={item.subject} className="space-y-2">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">{item.subject}</span>
+                          <span>{item.count} ({item.percentage}%)</span>
+                        </div>
+                        <Progress value={parseFloat(item.percentage)} className="h-2" />
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                      <p>No exams available</p>
+                      <p className="text-sm">Create your first exam to see distribution</p>
                     </div>
-                    <Progress value={24.4} className="h-2" />
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">English</span>
-                      <span>35 (22.4%)</span>
-                    </div>
-                    <Progress value={22.4} className="h-2" />
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Social Studies</span>
-                      <span>24 (15.4%)</span>
-                    </div>
-                    <Progress value={15.4} className="h-2" />
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Other Subjects</span>
-                      <span>17 (10.9%)</span>
-                    </div>
-                    <Progress value={10.9} className="h-2" />
-                  </div>
+                  )}
                 </div>
               </CardContent>
             </Card>

@@ -18,6 +18,7 @@ import { Switch } from '@/components/ui/switch'
 import { Clock, Users, Target, BookOpen } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { Skeleton } from '@/components/ui/skeleton'
+import { OptimizedCourseDropdown } from './optimized-course-dropdown'
 
 interface Grade {
   id: string
@@ -346,32 +347,13 @@ export function CreateExamForm({ onSuccess }: CreateExamFormProps) {
                 
                 <div>
                   <Label htmlFor="courseId">Course</Label>
-                  {coursesLoading ? (
-                    <Skeleton className="h-10 w-full" />
-                  ) : (
-                    <Select 
-                      value={formData.courseId} 
-                      onValueChange={(value) => setFormData({ ...formData, courseId: value })}
-                      disabled={!formData.gradeId}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a course" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {courses.map((course) => (
-                          <SelectItem key={course.id} value={course.id}>
-                            <div className="flex items-center space-x-2">
-                              <div
-                                className="w-3 h-3 rounded-full"
-                                style={{ backgroundColor: course.color || '#3B82F6' }}
-                              />
-                              <span>{course.name} ({course.code})</span>
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
+                  <OptimizedCourseDropdown
+                    gradeId={formData.gradeId}
+                    courseId={formData.courseId}
+                    onCourseChange={(value) => setFormData({ ...formData, courseId: value })}
+                    disabled={!formData.gradeId}
+                    placeholder="Select a course"
+                  />
                 </div>
                 
                 <div>

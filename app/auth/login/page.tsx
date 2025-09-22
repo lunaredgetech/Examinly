@@ -157,8 +157,8 @@ export default function LoginPage() {
       case "parent":
         return {
           icon: <User className="h-5 w-5" />,
-          title: "Parent",
-          description: "For parents managing their children's accounts",
+          title: "Parent/Guardian",
+          description: "For parents and guardians managing their children's accounts",
           loginTypes: ["email", "phone"] as LoginType[]
         }
       case "student":
@@ -181,18 +181,18 @@ export default function LoginPage() {
   const currentUserInfo = getUserTypeInfo(loginData.userType)
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-br from-blue-950 via-slate-950 to-indigo-950">
-      {/* Animated blob background like before, layered below */}
-      <div className="pointer-events-none absolute inset-0 -z-10 opacity-60">
-        <div className="absolute top-0 -left-4 w-72 h-72 bg-blue-600 rounded-full mix-blend-screen filter blur-3xl opacity-70 animate-blob"></div>
-        <div className="absolute top-10 -right-4 w-80 h-80 bg-indigo-600 rounded-full mix-blend-screen filter blur-3xl opacity-60 animate-blob animation-delay-2000"></div>
-        <div className="absolute -bottom-8 left-20 w-72 h-72 bg-cyan-600 rounded-full mix-blend-screen filter blur-3xl opacity-50 animate-blob animation-delay-4000"></div>
+    <div className="relative min-h-screen bg-gradient-to-br from-emerald-600 via-emerald-800 to-emerald-950 dark:from-emerald-800 dark:via-gray-900 dark:to-gray-950">
+      {/* Animated blob background with emerald theme */}
+      <div className="pointer-events-none absolute inset-0 -z-10 opacity-40">
+        <div className="absolute top-0 -left-4 w-72 h-72 bg-emerald-400 rounded-full mix-blend-screen filter blur-3xl opacity-70 animate-blob"></div>
+        <div className="absolute top-10 -right-4 w-80 h-80 bg-emerald-500 rounded-full mix-blend-screen filter blur-3xl opacity-60 animate-blob animation-delay-2000"></div>
+        <div className="absolute -bottom-8 left-20 w-72 h-72 bg-teal-400 rounded-full mix-blend-screen filter blur-3xl opacity-50 animate-blob animation-delay-4000"></div>
       </div>
 
       <div className="relative z-10 min-h-screen flex flex-col">
-  {/* Header: Back to Home only (remove duplicate brand) */}
+  {/* Header: Back to Home */}
   <div className="pt-6 px-6 flex items-center">
-          <Button asChild className="group bg-white/10 text-white hover:bg-white/20 border-white/20 backdrop-blur-md shadow-lg shadow-blue-900/40 ring-1 ring-white/10">
+          <Button asChild className="group bg-white/10 dark:bg-white/5 text-white hover:bg-white/20 dark:hover:bg-white/10 border-white/20 dark:border-white/10 backdrop-blur-md shadow-lg shadow-emerald-900/40 ring-1 ring-white/10 transition-all duration-200">
             <Link 
               href="/" 
               className="inline-flex items-center"
@@ -218,11 +218,11 @@ export default function LoginPage() {
               transition={{ duration: 0.5 }}
               className="text-center mb-8"
             >
-              <div className="mx-auto h-16 w-16 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-blue-500/25">
+              <div className="mx-auto h-16 w-16 bg-gradient-to-r from-emerald-500 to-emerald-600 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-emerald-500/25 ring-2 ring-emerald-400/30">
                 <BookOpen className="h-8 w-8 text-white" />
               </div>
-              <h2 className="text-2xl font-bold text-white mb-2">Welcome Back</h2>
-              <p className="text-slate-300">Sign in to access your examination platform</p>
+              <h2 className="text-2xl font-bold text-white mb-2 drop-shadow-lg">Welcome Back</h2>
+              <p className="text-emerald-100 dark:text-emerald-200">Sign in to access your examination platform</p>
             </motion.div>
 
             {/* Main Form Card */}
@@ -231,19 +231,19 @@ export default function LoginPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.2 }}
             >
-              <Card className="shadow-2xl border-0 bg-white">
-                <CardHeader className="text-center pb-6 border-b border-slate-100">
-                  <CardTitle className="text-xl font-semibold text-slate-900">
+              <Card className="shadow-2xl border-0 bg-white dark:bg-gray-800 ring-1 ring-emerald-100 dark:ring-gray-700 backdrop-blur-sm">
+                <CardHeader className="text-center pb-6 border-b border-emerald-100 dark:border-gray-700">
+                  <CardTitle className="text-xl font-semibold text-gray-900 dark:text-white">
                     Sign In
                   </CardTitle>
-                  <CardDescription className="text-slate-600">
+                  <CardDescription className="text-gray-600 dark:text-gray-400">
                     Choose your account type to continue
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-8 space-y-6">
                 {/* User Type Selection */}
-                <Tabs 
-                  value={loginData.userType} 
+                <Tabs
+                  value={loginData.userType}
                   onValueChange={(value: string) => setLoginData((prev: any) => ({ 
                     ...prev, 
                     userType: value as UserType,
@@ -251,24 +251,22 @@ export default function LoginPage() {
                   }))}
                   className="w-full"
                 >
-                  <TabsList className="grid w-full grid-cols-3 bg-slate-100 dark:bg-slate-700">
-                    <TabsTrigger value="admin" className="flex items-center gap-1 text-xs data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-800 dark:data-[state=active]:text-white">
+                  <TabsList className="grid w-full grid-cols-3 bg-emerald-50 dark:bg-gray-700/50 border border-emerald-200 dark:border-gray-600">
+                    <TabsTrigger value="admin" className="flex items-center gap-1 text-xs data-[state=active]:bg-emerald-500 data-[state=active]:text-white dark:data-[state=active]:bg-emerald-600 dark:data-[state=active]:text-white text-emerald-700 dark:text-gray-300">
                       <Crown className="h-3 w-3" />
                       Admin
                     </TabsTrigger>
-                    <TabsTrigger value="parent" className="flex items-center gap-1 text-xs data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:data-[state=active]:bg-slate-800 dark:data-[state=active]:text-white">
+                    <TabsTrigger value="parent" className="flex items-center gap-1 text-xs data-[state=active]:bg-emerald-500 data-[state=active]:text-white dark:data-[state=active]:bg-emerald-600 dark:data-[state=active]:text-white text-emerald-700 dark:text-gray-300">
                       <User className="h-3 w-3" />
-                      Parent
+                      Parent/Guardian
                     </TabsTrigger>
-                    <TabsTrigger value="student" className="flex items-center gap-1 text-xs">
+                    <TabsTrigger value="student" className="flex items-center gap-1 text-xs data-[state=active]:bg-emerald-500 data-[state=active]:text-white dark:data-[state=active]:bg-emerald-600 dark:data-[state=active]:text-white text-emerald-700 dark:text-gray-300">
                       <GraduationCap className="h-3 w-3" />
                       Student
                     </TabsTrigger>
-                  </TabsList>
-
-                  <TabsContent value={loginData.userType} className="space-y-4 mt-6">
+                  </TabsList>                  <TabsContent value={loginData.userType} className="space-y-4 mt-6">
                     <div className="text-center">
-                      <div className="flex items-center justify-center gap-2 text-blue-600 dark:text-blue-400 mb-2">
+                      <div className="flex items-center justify-center gap-2 text-emerald-600 dark:text-emerald-400 mb-2">
                         {currentUserInfo.icon}
                         <span className="font-medium">{currentUserInfo.title}</span>
                       </div>
@@ -355,7 +353,7 @@ export default function LoginPage() {
                       {/* Submit Button */}
                       <Button
                         type="submit"
-                        className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+                        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-xl transition-all duration-200 ring-1 ring-emerald-600/20"
                         disabled={loading}
                       >
                         {loading ? "Signing in..." : "Sign in"}
@@ -364,8 +362,8 @@ export default function LoginPage() {
 
                     {/* Helper Text */}
                     {loginData.userType === "student" && (
-                      <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-                        <p className="text-sm text-blue-700 dark:text-blue-300">
+                      <div className="p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                        <p className="text-sm text-emerald-700 dark:text-emerald-300">
                           <strong>Students:</strong> Use the username provided by your parent or institution administrator.
                         </p>
                       </div>
@@ -392,15 +390,15 @@ export default function LoginPage() {
             className="mt-6"
           >
             <div className="text-center">
-              <p className="text-sm text-slate-600 dark:text-slate-400">
+              <p className="text-sm text-emerald-100 dark:text-emerald-200">
                 Don't have an account?{" "}
-                <Link href="/auth/register" className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300">
+                <Link href="/auth/register" className="font-medium text-white hover:text-emerald-200 dark:text-emerald-300 dark:hover:text-emerald-100 underline underline-offset-2 transition-colors duration-200">
                   Register here
                 </Link>
               </p>
-              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+              <p className="mt-2 text-sm text-emerald-200 dark:text-emerald-300">
                 Having trouble signing in?{" "}
-                <Link href="/auth/help" className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300">
+                <Link href="/auth/help" className="font-medium text-white hover:text-emerald-200 dark:text-emerald-300 dark:hover:text-emerald-100 underline underline-offset-2 transition-colors duration-200">
                   Get help
                 </Link>
               </p>

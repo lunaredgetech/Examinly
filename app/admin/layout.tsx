@@ -12,7 +12,8 @@ import {
   UserPlus,
   CreditCard,
   FileText,
-  GraduationCap
+  GraduationCap,
+  Bell
 } from "lucide-react"
 import { Role } from "@prisma/client"
 
@@ -42,8 +43,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   const isSuper = session?.user?.role === Role.SUPER_ADMIN
+  const isExaminer = session?.user?.role === Role.EXAMINER
 
-  // Base navigation items for all admin types
+  // Base navigation items for all admin types (except schedules for examiners)
   const baseNavItems = [
     {
       href: "/admin/dashboard",
@@ -90,14 +92,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       label: "Study Materials",
     },
     {
+      href: "/admin/notifications",
+      icon: Bell,
+      label: "Notifications",
+    }
+  ]
+
+  // Super admin only items - schedules, invitations, billing
+  const superAdminOnlyItems = [
+    {
       href: "/admin/schedules",
       icon: Calendar,
       label: "Schedules",
-    }
-  ]
-  
-  // Super admin specific navigation items
-  const superAdminItems = [
+    },
     {
       href: "/admin/dashboard/invitations",
       icon: UserPlus,
@@ -110,7 +117,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
   ]
   
-  // Settings is common for both
+  // Settings is common for all admin types
   const commonItems = [
     {
       href: "/admin/settings",
@@ -121,14 +128,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   
   // Combine the navigation items based on role
   const navItems = isSuper 
-    ? [...baseNavItems, ...superAdminItems, ...commonItems]
+    ? [...baseNavItems, ...superAdminOnlyItems, ...commonItems]
     : [...baseNavItems, ...commonItems]
+
+  // Determine user role display
+  const getUserRoleDisplay = () => {
+    if (isSuper) return "Super Administrator"
+    if (isExaminer) return "Examiner"
+    return "Institution Administrator"
+  }
 
   return (
     <DashboardLayout 
       navItems={navItems} 
       dashboardType="admin"
-      userRole={isSuper ? "Super Administrator" : "Examiner"}
+      userRole={getUserRoleDisplay()}
     >
       {children}
     </DashboardLayout>

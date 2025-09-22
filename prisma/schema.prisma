@@ -20,6 +20,7 @@ enum Role {
 
 enum PlanType {
   FREE_TRIAL
+  MONTHLY
   PER_TERM
   YEARLY
 }
@@ -29,6 +30,21 @@ enum PaymentStatus {
   COMPLETED
   FAILED
   CANCELLED
+  REFUNDED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  INACTIVE
+  CANCELLED
+  EXPIRED
+  TRIAL
+}
+
+enum PlanInterval {
+  MONTHLY
+  QUARTERLY
+  YEARLY
 }
 
 enum QuestionType {
@@ -94,6 +110,7 @@ model User {
   image         String?
   password      String
   role          Role      @default(STUDENT)
+  parentType    String?   // "Parent" or "Guardian" - only used when role is PARENT
   // Notification preferences
   emailNotifications Boolean  @default(true)
   smsNotifications   Boolean  @default(false)
@@ -135,6 +152,21 @@ model User {
   // Assignments created by/for this user
   assignedToAssignments ExamAssignment[] @relation("AssignedToStudent")
   assignedByAssignments ExamAssignment[] @relation("AssignedByParent")
+  
+  // Improvement system relations
+  improvementRecommendations ImprovementRecommendation[]
+  studentPreference         StudentPreference?
+  improvementProgress       ImprovementProgress[]
+  
+  // Notification relations
+  receivedNotifications     Notification[] @relation("NotificationRecipient")
+  createdNotifications      Notification[] @relation("NotificationCreator")
+  notificationPreferences   NotificationPreference? @relation("NotificationPreferences")
+  
+  // Billing & Subscription relations (Parent only)
+  subscriptions             Subscription[] @relation("ParentSubscriptions")
+  invoices                  Invoice[] @relation("ParentInvoices")
+  paymentMethods            PaymentMethod[] @relation("ParentPaymentMethods")
 }
 
 model VerificationToken {
@@ -160,6 +192,7 @@ model Institution {
   students    User[]   @relation("InstitutionStudents")
   classes     Class[]
   plan        InstitutionPlan?
+  notifications Notification[]
 }
 
 model Grade {
@@ -216,6 +249,8 @@ model Class {
   studyMaterials StudyMaterial[]
 }
 
+// DEPRECATED: Use Subscription model instead
+// Keeping for backward compatibility during migration
 model ParentPlan {
   id            String        @id @default(cuid())
   planType      PlanType
@@ -260,7 +295,7 @@ model Exam {
   isVisible     Boolean   @default(true)
   scheduledDate DateTime? // When the exam is scheduled to be taken
   releaseDate   DateTime? // When results will be released
-  maxAttempts   Int       @default(1) // Maximum attempts per student
+  maxAttempts   Int       @default(-1) // Maximum attempts per student (-1 = unlimited)
   // Arbitrary JSON blob to store miscellaneous exam settings (proctoring, accessibility, etc.)
   settings      Json?
   createdAt     DateTime  @default(now())
@@ -278,6 +313,7 @@ model Exam {
   schedules     ExamSchedule[] // Relationship to dedicated schedule model
   // Assignments created by parents for specific students
   assignments   ExamAssignment[]
+  notifications Notification[]
 }
 
 // Per-parent-per-student settings (auto scheduling/assignment toggles)
@@ -317,7 +353,7 @@ model ExamSchedule {
   instructions      String?        @db.Text // Special instructions for this scheduled exam
   venue             String?        // Exam venue/location
   supervisorNotes   String?        @db.Text // Notes for exam supervisors
-  maxAttempts       Int           @default(1) // Override exam's default max attempts
+  maxAttempts       Int           @default(-1) // Override exam's default max attempts (-1 = unlimited)
   timeLimit         Int?          // Override exam's default duration (minutes)
   
   // Notification settings
@@ -498,8 +534,377 @@ model StudyMaterial {
   courseId    String?
   grade       Grade?    @relation(fields: [gradeId], references: [id])
   gradeId     String?
+  notifications Notification[]
 
   @@index([classId])
   @@index([courseId])
   @@index([gradeId])
+}
+
+// Improvement Recommendation System
+model ImprovementRecommendation {
+  id                       String   @id @default(cuid())
+  studentId                String
+  type                     String   // study_focus, time_management, practice_more, etc.
+  priority                 String   // high, medium, low
+  title                    String
+  description              String   @db.Text
+  actionItems              String[] // Array of action items
+  subjectFocus             String?  // Optional subject focus
+  topicFocus               String[] // Optional topic focus array
+  estimatedTimeInvestment  String
+  expectedImprovementRange String
+  resources                Json?    // JSON array of resources
+  
+  // Tracking
+  isActive                 Boolean  @default(true)
+  completedActions         String[] // Array of completed action item IDs
+  dateGenerated            DateTime @default(now())
+  lastUpdated              DateTime @updatedAt
+  
+  // Relations
+  student                  User                     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  progressEntries          ImprovementProgress[]
+  
+  @@index([studentId, isActive])
+  @@index([dateGenerated])
+}
+
+model StudentPreference {
+  id                  String   @id @default(cuid())
+  studentId           String   @unique
+  
+  // Recommendation preferences
+  enableRecommendations    Boolean  @default(true)
+  preferredStudyTime       String?  // morning, afternoon, evening
+  studyGoal               String?  // improve_grades, maintain_performance, prepare_for_exams
+  weaknessThreshold       Int      @default(60) // Score below which subjects are considered weak
+  reminderFrequency       String   @default("weekly") // daily, weekly, monthly
+  
+  // Learning preferences
+  preferredResourceTypes  String[] // study_material, practice_test, video, article
+  difficultyPreference    String   @default("adaptive") // easy, medium, hard, adaptive
+  
+  // Privacy settings
+  shareProgressWithParents Boolean  @default(true)
+  allowDataAnalysis       Boolean  @default(true)
+  
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  
+  // Relations
+  student                User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model ImprovementProgress {
+  id                String   @id @default(cuid())
+  studentId         String
+  recommendationId  String
+  actionItemIndex   Int
+  completedAt       DateTime @default(now())
+  
+  // Optional progress notes
+  notes             String?
+  
+  // Relations
+  student           User                     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  recommendation    ImprovementRecommendation @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
+  
+  @@unique([recommendationId, actionItemIndex])
+  @@index([studentId])
+}
+
+enum NotificationType {
+  EXAM_PUBLISHED      // Examiner publishes new exam
+  EXAM_REMINDER       // Upcoming exam reminder
+  EXAM_GRADED         // Exam has been graded
+  EXAM_DEADLINE       // Exam deadline approaching
+  STUDY_MATERIAL_NEW  // New study material added
+  USER_REGISTERED     // New user registered (admin notification)
+  PAYMENT_SUCCESS     // Payment completed
+  PAYMENT_FAILED      // Payment failed
+  SYSTEM_MAINTENANCE  // System maintenance notification
+  ACCOUNT_UPDATE      // Account information updated
+  ASSIGNMENT_NEW      // New assignment created
+  ASSIGNMENT_REMINDER // Assignment deadline reminder
+  GRADE_UPDATE        // Grade has been updated
+  COURSE_UPDATE       // Course information updated
+  INSTITUTION_UPDATE  // Institution-related updates
+  SECURITY_ALERT      // Security-related notifications
+  GENERAL             // General system notifications
+}
+
+enum NotificationPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model Notification {
+  id           String              @id @default(cuid())
+  type         NotificationType
+  priority     NotificationPriority @default(MEDIUM)
+  title        String
+  message      String              @db.Text
+  metadata     Json?               // Additional data (exam ID, user ID, etc.)
+  
+  // Recipients
+  recipientId  String?             // Specific user recipient
+  recipient    User?               @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  
+  // Role-based notifications (when recipientId is null)
+  targetRole   Role?               // Send to all users with this role
+  
+  // Institution-based notifications
+  institutionId String?
+  institution   Institution?       @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  
+  // Creator information
+  createdById   String?
+  createdBy     User?              @relation("NotificationCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  
+  // Related entities
+  examId        String?
+  exam          Exam?              @relation(fields: [examId], references: [id], onDelete: Cascade)
+  
+  studyMaterialId String?
+  studyMaterial   StudyMaterial?   @relation(fields: [studyMaterialId], references: [id], onDelete: Cascade)
+  
+  // Status and timing
+  isRead        Boolean            @default(false)
+  readAt        DateTime?
+  scheduledFor  DateTime?          // For scheduled notifications
+  expiresAt     DateTime?          // When notification becomes irrelevant
+  
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  
+  @@index([recipientId, isRead])
+  @@index([targetRole, isRead])
+  @@index([institutionId, isRead])
+  @@index([type, createdAt])
+  @@index([scheduledFor])
+}
+
+model NotificationPreference {
+  id            String           @id @default(cuid())
+  userId        String           @unique
+  user          User             @relation("NotificationPreferences", fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Notification type preferences
+  examNotifications       Boolean @default(true)
+  gradeNotifications      Boolean @default(true)
+  assignmentNotifications Boolean @default(true)
+  systemNotifications     Boolean @default(true)
+  marketingNotifications  Boolean @default(false)
+  
+  // Delivery method preferences
+  emailEnabled            Boolean @default(true)
+  smsEnabled              Boolean @default(false)
+  inAppEnabled            Boolean @default(true)
+  
+  // Timing preferences
+  quietHoursStart         String?  // "22:00"
+  quietHoursEnd           String?  // "08:00"
+  timezone                String?  // "Africa/Nairobi"
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// =============================================
+// BILLING & SUBSCRIPTION MODELS
+// =============================================
+
+model SubscriptionPlan {
+  id              String        @id @default(cuid())
+  name            String        // e.g., "Basic Monthly", "Premium Yearly"
+  description     String?
+  interval        PlanInterval  // MONTHLY, QUARTERLY, YEARLY
+  intervalCount   Int           @default(1) // e.g., every 3 months
+  price           Decimal       @db.Decimal(10, 2)
+  currency        String        @default("KES")
+
+  // Features
+  maxStudents     Int           @default(1) // Maximum students allowed
+  examAccess      Boolean       @default(true)
+  studyMaterialAccess Boolean   @default(true)
+  practiceTestAccess Boolean    @default(false)
+  prioritySupport Boolean       @default(false)
+  advancedAnalytics Boolean     @default(false)
+
+  // Stripe integration
+  stripeProductId String?       @unique
+  stripePriceId   String?       @unique
+
+  // Marketing & Display
+  isPopular       Boolean       @default(false) // Highlight as popular plan
+  ctaText         String?       // Call-to-action button text
+  marketingFeatures Json?       // Array of marketing feature descriptions
+  limitations     Json?         // Array of limitations (for trial plans)
+
+  // Admin configuration
+  isActive        Boolean       @default(true)
+  isVisible       Boolean       @default(true) // Show to parents
+  sortOrder       Int           @default(0)
+
+  // Trial settings
+  trialDays       Int           @default(0)
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  // Relations
+  subscriptions   Subscription[]
+}
+
+model Subscription {
+  id              String              @id @default(cuid())
+  status          SubscriptionStatus  @default(TRIAL)
+
+  // Stripe integration
+  stripeCustomerId      String?
+  stripeSubscriptionId  String?       @unique
+
+  // Billing cycle
+  currentPeriodStart    DateTime?
+  currentPeriodEnd      DateTime?
+  trialStart           DateTime?
+  trialEnd             DateTime?
+
+  // Cancellation
+  cancelAtPeriodEnd    Boolean       @default(false)
+  canceledAt           DateTime?
+
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  // Relations
+  plan                 SubscriptionPlan @relation(fields: [planId], references: [id])
+  planId               String
+  parent               User             @relation("ParentSubscriptions", fields: [parentId], references: [id])
+  parentId             String
+
+  // Billing history
+  invoices             Invoice[]
+  payments             Payment[]
+
+  @@unique([parentId]) // One active subscription per parent
+}
+
+model Invoice {
+  id                String        @id @default(cuid())
+  invoiceNumber     String        @unique
+  status            PaymentStatus @default(PENDING)
+  
+  // Amount details
+  subtotal          Decimal       @db.Decimal(10, 2)
+  tax               Decimal       @db.Decimal(10, 2) @default(0)
+  total             Decimal       @db.Decimal(10, 2)
+  currency          String        @default("KES")
+  
+  // Billing period
+  periodStart       DateTime
+  periodEnd         DateTime
+  
+  // Stripe integration
+  stripeInvoiceId   String?       @unique
+  stripePaymentIntentId String?   @unique
+  
+  // Payment details
+  paidAt            DateTime?
+  dueDate           DateTime?
+  
+  // Metadata
+  description       String?
+  notes             String?
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  
+  // Relations
+  subscription      Subscription  @relation(fields: [subscriptionId], references: [id])
+  subscriptionId    String
+  parent            User          @relation("ParentInvoices", fields: [parentId], references: [id])
+  parentId          String
+  
+  // Invoice items
+  items             InvoiceItem[]
+}
+
+model InvoiceItem {
+  id          String    @id @default(cuid())
+  description String
+  quantity    Int       @default(1)
+  unitPrice   Decimal   @db.Decimal(10, 2)
+  amount      Decimal   @db.Decimal(10, 2)
+  
+  createdAt   DateTime  @default(now())
+  
+  // Relations
+  invoice     Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoiceId   String
+}
+
+model PaymentMethod {
+  id              String    @id @default(cuid())
+  type            String    // "card", "bank_account", etc.
+  
+  // Card details (if applicable)
+  cardLast4       String?
+  cardBrand       String?   // "visa", "mastercard", etc.
+  cardExpMonth    Int?
+  cardExpYear     Int?
+  
+  // Stripe integration
+  stripePaymentMethodId String? @unique
+  
+  isDefault       Boolean   @default(false)
+  isActive        Boolean   @default(true)
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  // Relations
+  parent          User      @relation("ParentPaymentMethods", fields: [parentId], references: [id])
+  parentId        String
+}
+
+model Payment {
+  id                      String        @id @default(cuid())
+  status                  PaymentStatus @default(PENDING)
+  
+  // Amount details
+  amount                  Decimal       @db.Decimal(10, 2)
+  currency                String        @default("KES")
+  
+  // Payment method details
+  paymentMethod           String        // "MPESA", "STRIPE", "BANK_TRANSFER"
+  
+  // External transaction tracking
+  externalTransactionId   String?       // M-Pesa CheckoutRequestID, Stripe PaymentIntent ID, etc.
+  transactionId           String?       // M-Pesa receipt number, Stripe transaction ID
+  
+  // Processing details
+  processedAt             DateTime?
+  failedAt                DateTime?
+  
+  // Metadata (JSON for payment-specific data)
+  metadata                Json?
+  
+  // Notes and descriptions
+  description             String?
+  failureReason           String?
+  
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+  
+  // Relations
+  subscription            Subscription  @relation(fields: [subscriptionId], references: [id])
+  subscriptionId          String
+  
+  @@index([externalTransactionId])
+  @@index([transactionId])
+  @@index([status])
 }

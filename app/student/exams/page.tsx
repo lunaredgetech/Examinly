@@ -1,13 +1,15 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import React, { useState, useEffect } from "react"
 import { useRouter } from 'next/navigation'
 import { useSession } from "next-auth/react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
+import { SubscriptionGuard } from "@/components/subscription-guard"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Calendar, Clock, Trophy, PlayCircle, BookOpen, CheckCircle, FileText, AlertCircle, ChevronRight, Filter, Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -25,6 +27,7 @@ interface Exam {
   scheduledTime?: string
   dueDate?: string
   completedAt?: string
+  resultId?: string
 }
 
 export default function StudentExams() {
@@ -35,6 +38,7 @@ export default function StudentExams() {
   const [selectedTab, setSelectedTab] = useState("all")
   const [searchQuery, setSearchQuery] = useState("")
   const [subjectFilter, setSubjectFilter] = useState("all")
+  const [loading, setLoading] = useState(true)
   
   useEffect(() => {
     let mounted = true
@@ -42,6 +46,7 @@ export default function StudentExams() {
 
     async function load() {
       try {
+        setLoading(true)
         const res = await fetch('/api/student/exams', { signal: controller.signal })
         if (!res.ok) {
           console.error('Failed to load exams')
@@ -58,7 +63,14 @@ export default function StudentExams() {
           scheduledDate: e.scheduledDate ? new Date(e.scheduledDate).toLocaleDateString() : undefined,
           scheduledTime: e.scheduledDate ? new Date(e.scheduledDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : undefined,
           dueDate: e.dueDate ?? undefined,
-          completedAt: e.result?.completedAt ?? undefined,
+          completedAt: e.result?.completedAt ? new Date(e.result.completedAt).toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          }) : undefined,
+          resultId: e.result?.id,
           // keep assignment info on the client in the exam object
           // @ts-ignore
           assigned: e.assigned,
@@ -72,6 +84,10 @@ export default function StudentExams() {
       } catch (err) {
         if ((err as any)?.name === 'AbortError') return
         console.error('Error fetching student exams', err)
+      } finally {
+        if (mounted) {
+          setLoading(false)
+        }
       }
     }
 
@@ -119,7 +135,7 @@ export default function StudentExams() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "upcoming":
-        return <Badge className="bg-blue-100 text-blue-700" variant="secondary">Upcoming</Badge>
+        return <Badge className="bg-emerald-100 text-emerald-700" variant="secondary">Upcoming</Badge>
       case "available":
         return <Badge className="bg-green-100 text-green-700" variant="secondary">Available</Badge>
       case "in-progress":
@@ -143,34 +159,135 @@ export default function StudentExams() {
         return <Button variant="outline" size="sm">Set Reminder</Button>
       case "available":
         return anyCanAttempt
-          ? <Button className="bg-blue-600 hover:bg-blue-700" size="sm" onClick={() => router.push(`/student/exams/${exam.id}`)}>Start Exam</Button>
+          ? <Button className="bg-emerald-600 hover:bg-emerald-700" size="sm" onClick={() => router.push(`/student/exams/${exam.id}`)}>Start Exam</Button>
           : <Button variant="outline" size="sm" disabled title={assigned ? 'Assigned but not available' : 'Ask a parent to assign this exam'}>Locked</Button>
       case "in-progress":
         return anyCanAttempt
           ? <Button className="bg-orange-600 hover:bg-orange-700" size="sm" onClick={() => router.push(`/student/exams/${exam.id}`)}>Continue Exam</Button>
           : <Button variant="outline" size="sm" disabled>Continue (locked)</Button>
       case "completed":
-        return <Button variant="outline" size="sm">View Results</Button>
+        return exam.resultId 
+          ? <Button variant="outline" size="sm" onClick={() => router.push(`/student/results`)}>View Results</Button>
+          : <Button variant="outline" size="sm" disabled>View Results</Button>
       case "missed":
         return <Button variant="outline" size="sm" className="text-red-600 border-red-200 hover:bg-red-50">Request Retake</Button>
       default:
         return <Button variant="outline" size="sm">View Details</Button>
     }
   }
+
+  // Loading skeleton component
+  const ExamCardSkeleton = () => (
+    <Card className="overflow-hidden">
+      <CardContent className="p-0">
+        <div className="grid grid-cols-1 md:grid-cols-4">
+          <div className="p-4 md:p-6 md:border-r">
+            <div className="space-y-2">
+              <Skeleton className="h-6 w-20" />
+              <Skeleton className="h-6 w-3/4" />
+              <Skeleton className="h-4 w-1/2" />
+            </div>
+          </div>
+          <div className="p-4 md:p-6 bg-muted/30 md:col-span-3">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="space-y-1">
+                <Skeleton className="h-4 w-16" />
+                <div className="flex items-center">
+                  <Skeleton className="h-4 w-4 mr-1 rounded-full" />
+                  <Skeleton className="h-4 w-20" />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Skeleton className="h-4 w-20" />
+                <div className="flex items-center">
+                  <Skeleton className="h-4 w-4 mr-1 rounded-full" />
+                  <Skeleton className="h-4 w-24" />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-4 w-12" />
+              </div>
+              <div className="flex items-center justify-end">
+                <Skeleton className="h-9 w-20" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+
+  // Show loading state
+  if (loading) {
+    return (
+      <div className="p-6 space-y-6 md:p-8 bg-background">
+        <Card className="border-none bg-gradient-to-r from-emerald-600 to-teal-600 text-white overflow-hidden">
+          <CardContent className="p-6 md:p-8">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <div className="space-y-2">
+                <h1 className="text-2xl md:text-3xl font-semibold font-heading">Your Exams</h1>
+                <p className="text-emerald-100 max-w-lg">
+                  Manage your upcoming, in-progress, and completed exams in one place.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Button className="bg-white text-emerald-700 hover:bg-emerald-50">
+                  <Calendar className="mr-2 h-4 w-4" /> View Exam Schedule
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
+              <div>
+                <CardTitle>Exam Manager</CardTitle>
+                <CardDescription>View and manage all your exams</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <Tabs defaultValue="all" className="space-y-6">
+              <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
+                <TabsList className="grid w-full md:w-auto grid-cols-4">
+                  <TabsTrigger value="all">All</TabsTrigger>
+                  <TabsTrigger value="available">Available</TabsTrigger>
+                  <TabsTrigger value="upcoming">Upcoming</TabsTrigger>
+                  <TabsTrigger value="completed">Completed</TabsTrigger>
+                </TabsList>
+              </div>
+
+              <TabsContent value="all" className="space-y-4">
+                <div className="grid gap-4">
+                  {[...Array(3)].map((_, i) => (
+                    <ExamCardSkeleton key={i} />
+                  ))}
+                </div>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
   
   return (
-    <div className="p-6 space-y-6 md:p-8 bg-background">
-      <Card className="border-none bg-gradient-to-r from-blue-600 to-indigo-600 text-white overflow-hidden">
+    <SubscriptionGuard resourceType="exam">
+      <div className="p-6 space-y-6 md:p-8 bg-background">
+      <Card className="border-none bg-gradient-to-r from-emerald-600 to-teal-600 text-white overflow-hidden">
         <CardContent className="p-6 md:p-8">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div className="space-y-2">
               <h1 className="text-2xl md:text-3xl font-semibold font-heading">Your Exams</h1>
-              <p className="text-blue-100 max-w-lg">
+              <p className="text-emerald-100 max-w-lg">
                 Manage your upcoming, in-progress, and completed exams in one place.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Button className="bg-white text-blue-700 hover:bg-blue-50">
+              <Button className="bg-white text-emerald-700 hover:bg-emerald-50">
                 <Calendar className="mr-2 h-4 w-4" /> View Exam Schedule
               </Button>
             </div>
@@ -212,69 +329,77 @@ export default function StudentExams() {
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="all" className="space-y-4" onValueChange={setSelectedTab}>
-            <TabsList className="grid grid-cols-3 md:grid-cols-6 md:w-fit">
-              <TabsTrigger value="all">All Exams</TabsTrigger>
-              <TabsTrigger value="upcoming">Upcoming</TabsTrigger>
-              <TabsTrigger value="available">Available</TabsTrigger>
-              <TabsTrigger value="in-progress">In Progress</TabsTrigger>
-              <TabsTrigger value="completed">Completed</TabsTrigger>
-              <TabsTrigger value="missed">Missed</TabsTrigger>
-            </TabsList>
+            <div className="overflow-x-auto">
+              <TabsList className="grid grid-cols-6 min-w-[600px] md:w-fit">
+                <TabsTrigger value="all" className="text-xs sm:text-sm">All</TabsTrigger>
+                <TabsTrigger value="upcoming" className="text-xs sm:text-sm">Upcoming</TabsTrigger>
+                <TabsTrigger value="available" className="text-xs sm:text-sm">Available</TabsTrigger>
+                <TabsTrigger value="in-progress" className="text-xs sm:text-sm">In Progress</TabsTrigger>
+                <TabsTrigger value="completed" className="text-xs sm:text-sm">Completed</TabsTrigger>
+                <TabsTrigger value="missed" className="text-xs sm:text-sm">Missed</TabsTrigger>
+              </TabsList>
+            </div>
             
             <TabsContent value="all" className="space-y-4">
               {filteredExams.length > 0 ? (
                 <div className="grid gap-4">
                   {filteredExams.map(exam => (
-                    <Card key={exam.id} className="overflow-hidden">
+                    <Card key={exam.id} className="overflow-hidden hover:shadow-md transition-shadow touch-manipulation">
                       <CardContent className="p-0">
                         <div className="grid grid-cols-1 md:grid-cols-4">
-                          <div className="p-4 md:p-6 md:border-r">
-                            <div className="space-y-2">
-                              <div className="flex items-center gap-2">
+                          <div className="p-4 md:p-6 md:border-r border-b md:border-b-0">
+                            <div className="space-y-3">
+                              <div className="flex flex-wrap items-center gap-2">
                                 {getStatusBadge(exam.status)}
                                 {/* Assigned badge */}
                                 {(exam as any).assigned ? (
-                                  <Badge className="bg-emerald-100 text-emerald-700" variant="secondary">Assigned</Badge>
+                                  <Badge className="bg-emerald-100 text-emerald-700 text-xs" variant="secondary">Assigned</Badge>
                                 ) : (
-                                  <Badge className="bg-muted text-muted-foreground" variant="outline">Not assigned</Badge>
+                                  <Badge className="bg-muted text-muted-foreground text-xs" variant="outline">Not assigned</Badge>
                                 )}
                               </div>
-                              <h3 className="text-lg font-semibold">{exam.title}</h3>
-                              <p className="text-sm text-muted-foreground">{exam.subject}</p>
+                              <div>
+                                <h3 className="text-base sm:text-lg font-semibold line-clamp-2 mb-1">{exam.title}</h3>
+                                <p className="text-sm text-muted-foreground">{exam.subject}</p>
+                              </div>
                             </div>
                           </div>
                           <div className="p-4 md:p-6 bg-muted/30 md:col-span-3">
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
                               <div className="space-y-1">
-                                <p className="text-sm font-medium">Duration</p>
-                                <div className="flex items-center text-sm text-muted-foreground">
-                                  <Clock className="mr-1 h-3.5 w-3.5" />
-                                  {exam.duration} minutes
+                                <p className="text-xs sm:text-sm font-medium text-muted-foreground">Duration</p>
+                                <div className="flex items-center text-xs sm:text-sm">
+                                  <Clock className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                  <span>{exam.duration}min</span>
                                 </div>
                               </div>
                               <div className="space-y-1">
-                                <p className="text-sm font-medium">Total Marks</p>
-                                <div className="flex items-center text-sm text-muted-foreground">
-                                  <Trophy className="mr-1 h-3.5 w-3.5" />
-                                  {exam.totalMarks} marks
+                                <p className="text-xs sm:text-sm font-medium text-muted-foreground">Total Marks</p>
+                                <div className="flex items-center text-xs sm:text-sm">
+                                  <Trophy className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                  <span>{exam.totalMarks}</span>
                                 </div>
                               </div>
-                              <div className="space-y-1">
-                                <p className="text-sm font-medium">
+                              <div className="space-y-1 hidden sm:block">
+                                <p className="text-xs sm:text-sm font-medium text-muted-foreground">
                                   {exam.status === "upcoming" ? "Scheduled" : 
                                    exam.status === "completed" ? "Completed" : 
                                    exam.status === "missed" ? "Missed" : "Due Date"}
                                 </p>
-                                <div className="flex items-center text-sm text-muted-foreground">
-                                  <Calendar className="mr-1 h-3.5 w-3.5" />
-                                  {exam.status === "upcoming" ? `${exam.scheduledDate} at ${exam.scheduledTime}` : 
-                                   exam.status === "completed" ? exam.completedAt : 
-                                   exam.status === "missed" ? exam.scheduledDate : 
-                                   exam.dueDate}
+                                <div className="flex items-center text-xs sm:text-sm">
+                                  <Calendar className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                  <span className="truncate">
+                                    {exam.status === "upcoming" ? `${exam.scheduledDate} at ${exam.scheduledTime}` : 
+                                     exam.status === "completed" ? exam.completedAt : 
+                                     exam.status === "missed" ? exam.scheduledDate : 
+                                     exam.dueDate}
+                                  </span>
                                 </div>
                               </div>
-                              <div className="flex items-center justify-end">
-                                {getActionButton(exam)}
+                              <div className="flex items-center justify-end sm:justify-start md:justify-end col-span-2 sm:col-span-1">
+                                <div className="w-full sm:w-auto">
+                                  {React.cloneElement(getActionButton(exam), { className: `${getActionButton(exam).props.className} min-h-[44px] touch-manipulation w-full sm:w-auto` })}
+                                </div>
                               </div>
                             </div>
                             
@@ -487,7 +612,7 @@ export default function StudentExams() {
                           : 0}%
                       </p>
                     </div>
-                    <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
+                    <div className="h-10 w-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
                       <Trophy className="h-5 w-5" />
                     </div>
                   </div>
@@ -554,7 +679,7 @@ export default function StudentExams() {
               <div className="bg-muted/30 p-4 rounded-lg border">
                 <div className="flex justify-between items-start mb-2">
                   <div className="flex items-start gap-3">
-                    <div className="mt-1 h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
+                    <div className="mt-1 h-8 w-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
                       <BookOpen className="h-4 w-4" />
                     </div>
                     <div>
@@ -626,5 +751,6 @@ export default function StudentExams() {
         </Card>
       </div>
     </div>
+    </SubscriptionGuard>
   )
 }

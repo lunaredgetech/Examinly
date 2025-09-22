@@ -234,8 +234,92 @@ export async function POST(request: NextRequest) {
     gradeId: finalGradeId ?? undefined,
     courseId: finalCourseId ?? undefined,
     classId: finalClassId ?? undefined,
+      },
+      include: {
+        creator: { select: { id: true, name: true } },
+        class: { select: { id: true, name: true } },
+        course: { select: { id: true, name: true } },
+        grade: { select: { id: true, name: true } }
       }
     })
+
+    // Create notifications for new study material if it's public
+    if (created.isPublic) {
+      try {
+        let recipients: { id: string; role: string }[] = []
+
+        if (created.classId) {
+          // Notify students and parents in the specific class
+          const classUsers = await prisma.user.findMany({
+            where: {
+              OR: [
+                { classId: created.classId, role: "STUDENT" },
+                { 
+                  role: "PARENT",
+                  students: {
+                    some: { classId: created.classId }
+                  }
+                }
+              ]
+            },
+            select: { id: true, role: true }
+          })
+          recipients = classUsers
+        } else if (created.gradeId) {
+          // Notify all students and parents in the grade
+          const gradeUsers = await prisma.user.findMany({
+            where: {
+              OR: [
+                { 
+                  role: "STUDENT",
+                  class: { gradeId: created.gradeId }
+                },
+                { 
+                  role: "PARENT",
+                  students: {
+                    some: { 
+                      class: { gradeId: created.gradeId }
+                    }
+                  }
+                }
+              ]
+            },
+            select: { id: true, role: true }
+          })
+          recipients = gradeUsers
+        }
+
+        // Create notifications
+        if (recipients.length > 0) {
+          const notificationPromises = recipients.map(recipient =>
+            prisma.notification.create({
+              data: {
+                type: "STUDY_MATERIAL_NEW",
+                priority: "MEDIUM",
+                title: "New Study Material Available",
+                message: `${created.creator.name} has added new study material: ${created.title}${created.class ? ` for ${created.class.name}` : created.grade ? ` for ${created.grade.name}` : ''}.`,
+                recipientId: recipient.id,
+                studyMaterialId: created.id,
+                createdById: session.user.id,
+                metadata: {
+                  materialTitle: created.title,
+                  materialType: created.type,
+                  className: created.class?.name,
+                  gradeName: created.grade?.name,
+                  courseName: created.course?.name
+                }
+              }
+            })
+          )
+
+          await Promise.allSettled(notificationPromises)
+          console.log(`Created notifications for ${recipients.length} users about new study material: ${created.title}`)
+        }
+      } catch (notificationError) {
+        console.error("Error creating study material notification:", notificationError)
+        // Don't fail the creation if notification fails
+      }
+    }
 
     return NextResponse.json({ item: created }, { status: 201 })
   } catch (error) {

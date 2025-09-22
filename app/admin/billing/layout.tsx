@@ -29,11 +29,16 @@ import {
 export default function BillingLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   
+  // For the main billing page, return content without sidebar
+  if (pathname === "/admin/billing") {
+    return <>{children}</>
+  }
+  
   const navItems = [
     {
       href: "/admin/billing",
       icon: LayoutDashboard,
-      label: "Overview",
+      label: "Back to Overview",
       active: pathname === "/admin/billing"
     },
     {

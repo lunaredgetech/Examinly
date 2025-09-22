@@ -24,6 +24,7 @@ interface ParentFormData {
   password: string
   confirmPassword: string
   phone: string
+  parentType: string
 }
 
 interface StudentAccount {
@@ -51,7 +52,8 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
     email: "",
     password: "",
     confirmPassword: "",
-    phone: ""
+    phone: "",
+    parentType: "Parent"
   })
 
   const [students, setStudents] = useState<StudentAccount[]>([
@@ -216,7 +218,8 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
           name: `${parentData.firstName} ${parentData.lastName}`,
           email: parentData.email,
           phone: formattedPhone,
-          password: parentData.password
+          password: parentData.password,
+          parentType: parentData.parentType
         },
         students: formattedStudents,
         plan: {
@@ -283,94 +286,121 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
     switch (currentStep) {
       case 0:
         return (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
               <div>
-                <Label htmlFor="firstName">First Name</Label>
+                <Label htmlFor="firstName" className="text-sm font-medium text-gray-900 dark:text-gray-100">First Name</Label>
                 <Input
                   id="firstName"
                   value={parentData.firstName}
                   onChange={(e: any) => setParentData({...parentData, firstName: e.target.value})}
                   placeholder="Your first name"
-                  className="mt-1"
+                  className="mt-2 min-h-[44px] transition-colors focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                  required
                 />
               </div>
               <div>
-                <Label htmlFor="lastName">Last Name</Label>
+                <Label htmlFor="lastName" className="text-sm font-medium text-gray-900 dark:text-gray-100">Last Name</Label>
                 <Input
                   id="lastName"
                   value={parentData.lastName}
                   onChange={(e: any) => setParentData({...parentData, lastName: e.target.value})}
                   placeholder="Your last name"
-                  className="mt-1"
+                  className="mt-2 min-h-[44px] transition-colors focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                  required
                 />
               </div>
+            </div>            <div>
+              <Label htmlFor="parentType" className="text-sm font-medium text-gray-900 dark:text-gray-100">I am a</Label>
+              <Select 
+                value={parentData.parentType} 
+                onValueChange={(value) => setParentData({...parentData, parentType: value})}
+              >
+                <SelectTrigger className="mt-2 min-h-[44px] transition-colors focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                  <SelectValue placeholder="Select your relationship to the student(s)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Parent">Parent</SelectItem>
+                  <SelectItem value="Guardian">Guardian</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             
             <div>
-              <Label htmlFor="email">Email Address</Label>
+              <Label htmlFor="email" className="text-sm font-medium text-gray-900 dark:text-gray-100">Email Address</Label>
               <Input
                 id="email"
                 type="email"
                 value={parentData.email}
                 onChange={(e: any) => setParentData({...parentData, email: e.target.value})}
                 placeholder="your.email@example.com"
-                className="mt-1"
+                className="mt-2 min-h-[44px] transition-colors focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                autoComplete="email"
+                required
               />
             </div>
             
             <div>
-              <Label htmlFor="phone">Phone Number</Label>
+              <Label htmlFor="phone" className="text-sm font-medium text-gray-900 dark:text-gray-100">Phone Number</Label>
               <Input
                 id="phone"
                 type="tel"
                 value={parentData.phone}
                 onChange={(e: any) => setParentData({...parentData, phone: e.target.value})}
-                placeholder="+1 (555) 123-4567"
-                className="mt-1"
+                placeholder="+254 123 456789"
+                className="mt-2 min-h-[44px] transition-colors focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                autoComplete="tel"
+                required
               />
             </div>
             
             <div>
-              <Label htmlFor="password">Password</Label>
-              <div className="relative mt-1">
+              <Label htmlFor="password" className="text-sm font-medium text-gray-900 dark:text-gray-100">Password</Label>
+              <div className="relative mt-2">
                 <Input
                   id="password"
                   type={showPassword ? "text" : "password"}
                   value={parentData.password}
                   onChange={(e: any) => setParentData({...parentData, password: e.target.value})}
                   placeholder="Create a secure password"
-                  className="pr-10"
+                  className="pr-12 min-h-[44px] transition-colors focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                  autoComplete="new-password"
+                  required
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 p-0"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 p-0 min-h-[40px] min-w-[40px] touch-manipulation"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </Button>
               </div>
+              <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">Must be at least 8 characters long</p>
             </div>
             
             <div>
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
-              <div className="relative mt-1">
+              <Label htmlFor="confirmPassword" className="text-sm font-medium text-gray-900 dark:text-gray-100">Confirm Password</Label>
+              <div className="relative mt-2">
                 <Input
                   id="confirmPassword"
                   type={showConfirmPassword ? "text" : "password"}
                   value={parentData.confirmPassword}
                   onChange={(e: any) => setParentData({...parentData, confirmPassword: e.target.value})}
                   placeholder="Confirm your password"
-                  className="pr-10"
+                  className="pr-12 min-h-[44px] transition-colors focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                  autoComplete="new-password"
+                  required
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 p-0"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 p-0 min-h-[40px] min-w-[40px] touch-manipulation"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  aria-label={showConfirmPassword ? "Hide password confirmation" : "Show password confirmation"}
                 >
                   {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </Button>
@@ -611,12 +641,12 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
   }
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-br from-blue-950 via-slate-950 to-indigo-950 flex items-center justify-center p-4">
-      {/* Animated blob background */}
-      <div className="pointer-events-none absolute inset-0 -z-10 opacity-60">
-        <div className="absolute top-0 -left-4 w-72 h-72 bg-blue-600 rounded-full mix-blend-screen filter blur-3xl opacity-70 animate-blob"></div>
-        <div className="absolute top-10 -right-4 w-80 h-80 bg-indigo-600 rounded-full mix-blend-screen filter blur-3xl opacity-60 animate-blob animation-delay-2000"></div>
-        <div className="absolute -bottom-8 left-20 w-72 h-72 bg-cyan-600 rounded-full mix-blend-screen filter blur-3xl opacity-50 animate-blob animation-delay-4000"></div>
+    <div className="relative min-h-screen bg-gradient-to-br from-emerald-600 via-emerald-800 to-emerald-950 dark:from-emerald-800 dark:via-gray-900 dark:to-gray-950 flex items-center justify-center p-4">
+      {/* Animated blob background with emerald theme */}
+      <div className="pointer-events-none absolute inset-0 -z-10 opacity-40">
+        <div className="absolute top-0 -left-4 w-72 h-72 bg-emerald-400 rounded-full mix-blend-screen filter blur-3xl opacity-70 animate-blob"></div>
+        <div className="absolute top-10 -right-4 w-80 h-80 bg-emerald-500 rounded-full mix-blend-screen filter blur-3xl opacity-60 animate-blob animation-delay-2000"></div>
+        <div className="absolute -bottom-8 left-20 w-72 h-72 bg-teal-400 rounded-full mix-blend-screen filter blur-3xl opacity-50 animate-blob animation-delay-4000"></div>
       </div>
       <div className="w-full max-w-2xl">
         {/* Header: Back to Home only (no duplicate brand) */}
@@ -630,7 +660,7 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
           </Button>
         </div>
         <div className="text-center mb-6">
-          <p className="text-slate-300">Individual Registration</p>
+          <p className="text-emerald-100 dark:text-emerald-200">Parent/Guardian Registration</p>
         </div>
 
         {/* Progress Steps */}
@@ -640,19 +670,19 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
               <div key={index} className="flex items-center">
                 <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
                   index <= currentStep 
-                    ? 'bg-blue-600 text-white' 
+                    ? 'bg-emerald-600 text-white' 
                     : 'bg-gray-200 text-gray-600'
                 }`}>
                   {index < currentStep ? <Check className="h-4 w-4" /> : index + 1}
                 </div>
                 <span className={`ml-2 text-sm hidden sm:block ${
-                  index <= currentStep ? 'text-blue-600 font-medium' : 'text-gray-500'
+                  index <= currentStep ? 'text-emerald-600 font-medium' : 'text-gray-500'
                 }`}>
                   {step.title}
                 </span>
                 {index < steps.length - 1 && (
                   <div className={`w-8 h-px mx-4 ${
-                    index < currentStep ? 'bg-blue-600' : 'bg-gray-300'
+                    index < currentStep ? 'bg-emerald-600' : 'bg-gray-300'
                   }`} />
                 )}
               </div>
@@ -661,19 +691,19 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
         </div>
 
         {/* Main Card */}
-  <Card className="shadow-2xl border-0 bg-white">
-          <CardHeader className="text-center">
+  <Card className="shadow-2xl border-0 bg-white dark:bg-gray-800 ring-1 ring-emerald-100 dark:ring-gray-700">
+          <CardHeader className="text-center px-4 sm:px-6">
             <CardTitle className="text-lg">
               {steps[currentStep].title} {currentStep === 0 ? "Details" : currentStep === 1 ? "Accounts" : currentStep === 2 ? "Selection" : "& Submit"}
             </CardTitle>
             <CardDescription>
-              {currentStep === 0 && "Enter your personal information"}
+              {currentStep === 0 && "Enter your personal information as parent/guardian"}
               {currentStep === 1 && "Create student accounts"}
               {currentStep === 2 && "Choose your subscription plan"}
               {currentStep === 3 && "Review and complete registration"}
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-4 sm:px-6">
             <div className="min-h-[300px]">
               {renderStepContent()}
             </div>
@@ -689,11 +719,12 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
                 Back
               </Button>
               
-              <div className="flex gap-3">
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
                 {currentStep > 0 && (
                   <Button 
                     variant="outline"
                     onClick={() => setCurrentStep(currentStep - 1)}
+                    className="min-h-[44px] order-2 sm:order-1 touch-manipulation"
                   >
                     Previous
                   </Button>
@@ -701,7 +732,7 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
                 {currentStep < steps.length - 1 ? (
                   <Button 
                     onClick={handleNext}
-                    className="bg-blue-600 hover:bg-blue-700"
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-xl transition-all duration-200 ring-1 ring-emerald-600/20 min-h-[44px] flex-1 sm:flex-none order-1 sm:order-2 touch-manipulation"
                   >
                     Next Step
                   </Button>
@@ -709,7 +740,7 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
                   <Button 
                     onClick={handleSubmit}
                     disabled={isLoading}
-                    className="bg-green-600 hover:bg-green-700"
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-xl transition-all duration-200 ring-1 ring-emerald-600/20 min-h-[44px] flex-1 sm:flex-none order-1 sm:order-2 touch-manipulation disabled:opacity-50"
                   >
                     {isLoading ? "Creating Account..." : "Complete Registration"}
                   </Button>

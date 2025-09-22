@@ -1,344 +1,349 @@
 "use client"
 
-import React, { useEffect, useState, useRef } from 'react'
-import dynamic from 'next/dynamic'
-// Dynamically load ReactQuill to avoid SSR issues. It's optional in package.json, so provide a fallback.
-const ReactQuillDynamic = dynamic(() => import('react-quill').then(mod => mod.default), { ssr: false, loading: () => null }) as any
+import React, { useEffect, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { Button } from '@/components/ui/button'
+import { SubscriptionGuard } from "@/components/subscription-guard"
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Badge } from '@/components/ui/badge'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { useToast } from '@/hooks/use-toast'
+import { SecureExamProvider, useSecureExam } from '@/contexts/SecureExamContext'
+import { useExamSecurity, useProctoring } from '@/hooks/use-exam-security'
+import { ExamNavigation, ExamBreadcrumb } from '@/components/student/exam-navigation'
+import { 
+  ExamLoadingSkeleton, 
+  ExamHeader, 
+  ExamProgress, 
+  SecurityWarningOverlay,
+  AutoSaveIndicator 
+} from '@/components/student/exam-ui-components'
+import { QuestionDisplay } from '@/components/student/question-display'
+import { 
+  Shield, 
+  CheckCircle, 
+  AlertTriangle, 
+  ArrowLeft, 
+  ArrowRight,
+  Send,
+  Eye,
+  Lock,
+} from 'lucide-react'
 
-export default function ExamRunnerPage() {
-  const params = useParams() as { id?: string }
-  const examId = params?.id ?? ''
-  const { data: session } = useSession()
-  const [exam, setExam] = useState<any | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [started, setStarted] = useState(false)
-  const [startedAt, setStartedAt] = useState<string | null>(null)
-  const [starting, setStarting] = useState(false)
-  const [answers, setAnswers] = useState<Record<string, any>>({})
-  const [currentIndex, setCurrentIndex] = useState(0)
-  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null)
+// Main exam interface component
+function SecureExamInterface() {
+  const { 
+    state, 
+    loadExam, 
+    startExam, 
+    updateAnswer,
+    navigateToQuestion,
+    getCurrentQuestion,
+    getUnansweredCount,
+    submitExam,
+  } = useSecureExam()
+  
   const router = useRouter()
-  const toast = useToast()
-  const proctorEvents = useRef<any[]>([])
-
+  const { toast } = useToast()
+  const [showSecurityWarning, setShowSecurityWarning] = useState(false)
+  
+  const examId = useParams()?.id as string
+  
+  // Initialize security measures based on exam settings
+  const securitySettings = state.exam?.settings?.antiCheating || {}
+  const securityStatus = useExamSecurity(securitySettings)
+  const proctoring = useProctoring(state.rules?.proctoring)
+  
+  // Load exam on mount
   useEffect(() => {
-    let mounted = true
-    console.log('[ExamRunner] mounted', { examId })
-    async function load() {
-      try {
-        const res = await fetch(`/api/student/exams/${examId}`)
-        if (!res.ok) throw new Error('Failed to load exam')
-        const data = await res.json()
-        if (!mounted) return
-        // restore locally saved answers if present
-        setExam(data.exam)
-        const saved = localStorage.getItem(`exam_${examId}_answers`)
-        if (saved) {
-          try { setAnswers(JSON.parse(saved)) } catch (_) {}
-        }
-        // if rules provided with timeLimit start countdown
-        if (data.rules?.timeLimit) {
-          setRemainingSeconds(data.rules.timeLimit * 60)
-        }
-      } catch (err) {
-        console.error(err)
-        toast.toast({ title: 'Error', description: 'Could not load exam' })
-      } finally {
-        if (mounted) setLoading(false)
-      }
+    if (examId) {
+      loadExam(examId)
     }
-    load()
-    return () => { mounted = false }
-  }, [examId])
-
-  // countdown timer
+  }, [examId, loadExam])
+  
+  // Handle security violations
   useEffect(() => {
-    if (remainingSeconds === null) return
-    const t = setInterval(() => setRemainingSeconds(s => (s !== null ? s - 1 : null)), 1000)
-    return () => clearInterval(t)
-  }, [remainingSeconds])
-
-  useEffect(() => {
-  // basic proctoring: log focus/blur and visibility changes
-    const onBlur = () => proctorEvents.current.push({ type: 'blur', ts: Date.now() })
-    const onFocus = () => proctorEvents.current.push({ type: 'focus', ts: Date.now() })
-    const onVisibility = () => proctorEvents.current.push({ type: document.hidden ? 'hidden' : 'visible', ts: Date.now() })
-
-    window.addEventListener('blur', onBlur)
-    window.addEventListener('focus', onFocus)
-    document.addEventListener('visibilitychange', onVisibility)
-
-    const flushInterval = setInterval(() => {
-      if (proctorEvents.current.length > 0) {
-        navigator.sendBeacon('/api/student/exams/' + examId + '/proctor', JSON.stringify({ events: proctorEvents.current }))
-        proctorEvents.current = []
-      }
-    }, 5000)
-
-    return () => {
-      window.removeEventListener('blur', onBlur)
-      window.removeEventListener('focus', onFocus)
-      document.removeEventListener('visibilitychange', onVisibility)
-      clearInterval(flushInterval)
+    const recentViolations = state.securityViolations.filter(
+      v => Date.now() - v.timestamp < 5000 // Last 5 seconds
+    )
+    if (recentViolations.length > 0 && state.isStarted) {
+      setShowSecurityWarning(true)
     }
-  }, [examId])
-
-  // Autosave periodically and on unload/visibilitychange
-  useEffect(() => {
-    if (!examId) return
-    let lastSaved = 0
-    const autosave = async () => {
-      const now = Date.now()
-      // throttle to 10s
-      if (now - lastSaved < 10000) return
-      lastSaved = now
-      try {
-        const payload = { answers }
-        await fetch(`/api/student/exams/${examId}/autosave`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), credentials: 'same-origin' })
-      } catch (e) {
-        // ignore autosave failures silently
-      }
-    }
-
-    const interval = setInterval(autosave, 15000)
-    const onUnload = () => {
-      try { navigator.sendBeacon(`/api/student/exams/${examId}/autosave`, JSON.stringify({ answers })) } catch (e) {}
-    }
-    const onVisibility = () => { if (!document.hidden) autosave() }
-
-    window.addEventListener('beforeunload', onUnload)
-    document.addEventListener('visibilitychange', onVisibility)
-
-    return () => {
-      clearInterval(interval)
-      window.removeEventListener('beforeunload', onUnload)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
-  }, [examId, answers])
-
-  const startExam = async () => {
-    if (!examId) {
-      console.warn('startExam called without examId')
-      toast.toast({ title: 'Start failed', description: 'Invalid exam id' })
-      return
-    }
+  }, [state.securityViolations, state.isStarted])
+  
+  const currentQuestion = getCurrentQuestion()
+  const unansweredCount = getUnansweredCount()
+  
+  const handleStartExam = async () => {
     try {
-      console.info('Starting exam', examId)
-      setStarting(true)
-      // include credentials to ensure session cookie is sent in dev and production
-      const res = await fetch(`/api/student/exams/${examId}/start`, { method: 'POST', credentials: 'same-origin' })
-      const data = await res.json()
-      if (!res.ok) {
-        console.error('Start API error', res.status, data)
-        throw new Error(data?.error || `Failed to start (status ${res.status})`)
-      }
-      console.info('Start API success', data)
-      setStarted(true)
-      setStartedAt(data.startedAt)
-      toast.toast({ title: 'Exam started' })
-    } catch (err) {
-      console.error('startExam error', err)
-      toast.toast({ title: 'Start failed', description: (err as any)?.message ?? 'An error occurred' })
-    }
-    finally {
-      setStarting(false)
+      await startExam(examId)
+    } catch (error) {
+      console.error('Failed to start exam:', error)
     }
   }
-
-  const submitExam = async () => {
-    try {
-      const res = await fetch(`/api/student/exams/${examId}/submit`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answers })
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data?.error || 'Submit failed')
-      toast.toast({ title: 'Submitted', description: `Score: ${data.score ?? 'N/A'}` })
-      router.push('/student/exams')
-    } catch (err) {
-      console.error(err)
-      toast.toast({ title: 'Submit failed', description: (err as any)?.message ?? 'An error occurred' })
+  
+  const handleAnswerChange = (questionId: string, answer: any) => {
+    updateAnswer(questionId, answer)
+  }
+  
+  const handlePrevious = () => {
+    if (state.currentQuestionIndex > 0) {
+      navigateToQuestion(state.currentQuestionIndex - 1)
     }
   }
-
-  if (loading) return (
-    <div className="p-6">
-      <Card>
-        <CardContent>
-          <div className="space-y-4">
-            <Skeleton className="h-8 w-3/4" />
-            <Skeleton className="h-4 w-full" />
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Skeleton className="h-24 w-full md:col-span-1" />
-              <div className="md:col-span-2 space-y-2">
-                <Skeleton className="h-4 w-1/2" />
-                <Skeleton className="h-3 w-full" />
-                <Skeleton className="h-10 w-40" />
+  
+  const handleNext = () => {
+    if (state.exam && state.currentQuestionIndex < state.exam.questions.length - 1) {
+      navigateToQuestion(state.currentQuestionIndex + 1)
+    }
+  }
+  
+  const handlePreview = () => {
+    router.push(`/student/exams/${examId}/preview`)
+  }
+  
+  const handleSubmit = async () => {
+    // Always show confirmation dialog for final submission
+    const totalQuestions = state.exam?.questions.length || 0
+    const answeredQuestions = totalQuestions - unansweredCount
+    
+    let message = `Are you sure you want to submit your exam?\n\n`
+    message += `Questions answered: ${answeredQuestions}/${totalQuestions}\n`
+    
+    if (unansweredCount > 0) {
+      message += `Unanswered questions: ${unansweredCount}\n\n`
+      message += `⚠️ Unanswered questions will be marked as incorrect.`
+    } else {
+      message += `\n✅ All questions have been answered.`
+    }
+    
+    message += `\n\nThis action cannot be undone.`
+    
+    const confirmed = confirm(message)
+    if (!confirmed) return
+    
+    try {
+      await submitExam()
+    } catch (error) {
+      console.error('Failed to submit exam:', error)
+    }
+  }
+  
+  // Loading state
+  if (state.isLoading || !state.exam) {
+    return <ExamLoadingSkeleton />
+  }
+  
+  // Pre-start state
+  if (!state.isStarted) {
+    return (
+      <div className="container mx-auto p-6 max-w-4xl">
+        <Card className="text-center">
+          <CardHeader>
+            <CardTitle className="text-2xl">{state.exam.title}</CardTitle>
+            <p className="text-gray-600">{state.exam.description}</p>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+              <div className="p-4 bg-blue-50 rounded-lg">
+                <div className="font-semibold text-blue-900">Duration</div>
+                <div className="text-blue-700">{state.exam.duration} minutes</div>
+              </div>
+              <div className="p-4 bg-green-50 rounded-lg">
+                <div className="font-semibold text-green-900">Questions</div>
+                <div className="text-green-700">{state.exam.questions.length}</div>
+              </div>
+              <div className="p-4 bg-purple-50 rounded-lg">
+                <div className="font-semibold text-purple-900">Total Marks</div>
+                <div className="text-purple-700">{state.exam.totalMarks}</div>
               </div>
             </div>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  )
-
-  if (!exam) return (
-    <div className="p-6">
-      <Card>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">Exam not found or you don't have permission to access this exam.</p>
-        </CardContent>
-      </Card>
-    </div>
-  )
-
-  return (
-    <div className="p-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>{exam.title}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p>{exam.description}</p>
-          <div className="mt-4">
-            {!started ? (
-              <div className="flex items-center gap-2">
-                <Button onPointerDown={() => console.log('[ExamRunner] pointerDown start')} onClick={startExam} disabled={starting}>{starting ? 'Starting…' : 'Start Exam'}</Button>
-                {/* Back button for navigation (replaces debug button) */}
-                <Button variant="ghost" onClick={() => router.back()} className="px-3 py-2" aria-label="Go back">Back</Button>
-              </div>
-            ) : (
-              <div>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Started at: {new Date(startedAt ?? '').toLocaleString()}</p>
-                    {remainingSeconds !== null && (
-                      <p className="text-sm font-medium">Time left: {Math.max(0, Math.floor(remainingSeconds / 60))}m {Math.max(0, remainingSeconds % 60)}s</p>
+            
+            {/* Security Information */}
+            {(securitySettings.fullScreenMode || 
+              securitySettings.preventTabSwitching || 
+              securitySettings.preventCopyPaste) && (
+              <Alert className="border-amber-200 bg-amber-50">
+                <Shield className="h-4 w-4 text-amber-600" />
+                <AlertDescription className="text-amber-800">
+                  <div className="font-medium mb-2">Security Measures Active</div>
+                  <ul className="text-sm space-y-1">
+                    {securitySettings.fullScreenMode && (
+                      <li>• Fullscreen mode will be enforced</li>
                     )}
+                    {securitySettings.preventTabSwitching && (
+                      <li>• Tab switching is monitored and restricted</li>
+                    )}
+                    {securitySettings.preventCopyPaste && (
+                      <li>• Copy/paste operations are disabled</li>
+                    )}
+                    {securitySettings.preventRightClick && (
+                      <li>• Right-click context menu is disabled</li>
+                    )}
+                  </ul>
+                </AlertDescription>
+              </Alert>
+            )}
+            
+            <div className="flex gap-4 justify-center">
+              <Button
+                onClick={handleStartExam}
+                disabled={state.isLoading}
+                className="px-8 py-3 bg-blue-600 hover:bg-blue-700"
+                size="lg"
+              >
+                {state.isLoading ? (
+                  <div className="flex items-center gap-2">
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                    Starting...
                   </div>
-                </div>
-
-                <div className="mt-4">
-                  {/* Render questions */}
-                  {exam.questions && exam.questions.length > 0 ? (
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div className="md:col-span-2">
-                        {exam.questions.map((q: any, idx: number) => (
-                          <div key={q.id} className={`${idx === currentIndex ? '' : 'hidden'} space-y-3` }>
-                            <div className="p-4 border rounded">
-                              <div className="mb-2">
-                                <div className="text-sm text-muted-foreground">Question {idx + 1} of {exam.questions.length}</div>
-                                <div className="font-medium mt-1">{q.question}</div>
-                                {q.media && q.media.length > 0 && (
-                                  <div className="mt-2">
-                                    {/* render first media as image/video for now */}
-                                    {q.media[0].type === 'IMAGE' && <img src={q.media[0].url} alt={q.media[0].caption || 'media'} className="max-w-full rounded" />}
-                                  </div>
-                                )}
-                              </div>
-
-                              <div>
-                                {q.type === 'MULTIPLE_CHOICE' && (
-                                  <div className="space-y-2">
-                                    {(q.options || []).map((opt: any, i: number) => {
-                                      const label = String.fromCharCode(65 + i) // A, B, C...
-                                      // Answers stored as indices for reliability; support legacy stored option text
-                                      const stored = answers[q.id]
-                                      const isChecked = Array.isArray(stored) ? (stored.includes(i) || stored.includes(opt)) : false
-                                      return (
-                                        <label key={i} className="flex items-center space-x-2">
-                                          <input
-                                            type="checkbox"
-                                            checked={!!isChecked}
-                                            onChange={(e) => {
-                                              const checked = e.target.checked
-                                              setAnswers(prev => {
-                                                // migrate string-based stored answers to index-based
-                                                const cur = Array.isArray(prev[q.id]) ? [...prev[q.id]] : []
-                                                // normalize any string entries to indices when equal
-                                                const normalized = cur.map((v: any) => typeof v === 'number' ? v : (q.options || []).indexOf(v)).filter((v: number) => v >= 0)
-                                                const idxSet = new Set<number>(normalized)
-                                                if (checked) idxSet.add(i)
-                                                else idxSet.delete(i)
-                                                const nextArr = Array.from(idxSet).sort((a,b)=>a-b)
-                                                const next = { ...prev, [q.id]: nextArr }
-                                                localStorage.setItem(`exam_${examId}_answers`, JSON.stringify(next))
-                                                return next
-                                              })
-                                            }}
-                                          />
-                                          <span className="font-medium mr-2">{label}.</span>
-                                          <span>{opt}</span>
-                                        </label>
-                                      )
-                                    })}
-                                  </div>
-                                )}
-
-                                {q.type === 'TRUE_FALSE' && (
-                                  <div className="flex items-center space-x-4">
-                                    <label className="flex items-center space-x-2"><input type="radio" name={`tf_${q.id}`} checked={answers[q.id] === true} onChange={() => { setAnswers(prev => { const next = { ...prev, [q.id]: true}; localStorage.setItem(`exam_${examId}_answers`, JSON.stringify(next)); return next }) }} /> <span>True</span></label>
-                                    <label className="flex items-center space-x-2"><input type="radio" name={`tf_${q.id}`} checked={answers[q.id] === false} onChange={() => { setAnswers(prev => { const next = { ...prev, [q.id]: false}; localStorage.setItem(`exam_${examId}_answers`, JSON.stringify(next)); return next }) }} /> <span>False</span></label>
-                                  </div>
-                                )}
-
-                                { (q.type === 'SHORT_ANSWER' || q.type === 'ESSAY') && (
-                                  <div>
-                                    {/* ReactQuill editor for essay/short answers (dynamic import to avoid SSR) */}
-                                    <div className="border rounded p-2">
-                                      <ReactQuillDynamic
-                                        value={answers[q.id] ?? ''}
-                                        onChange={(val: string) => setAnswers(prev => { const next = { ...prev, [q.id]: val }; localStorage.setItem(`exam_${examId}_answers`, JSON.stringify(next)); return next })}
-                                        theme="snow"
-                                        className="max-w-full"
-                                        modules={{ toolbar: [['bold','italic','underline'], [{ 'list': 'ordered'}, { 'list': 'bullet' }], ['clean']] }}
-                                      />
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-
-                        <div className="flex items-center justify-between mt-4">
-                          <div className="space-x-2">
-                            <Button disabled={currentIndex === 0} onClick={() => setCurrentIndex(i => Math.max(0, i - 1))}>Previous</Button>
-                            <Button disabled={currentIndex === exam.questions.length - 1} onClick={() => setCurrentIndex(i => Math.min(exam.questions.length - 1, i + 1))}>Next</Button>
-                          </div>
-                            <div>
-                            <Button variant="secondary" onClick={() => router.push(`/student/exams/${examId}/preview`)}>Finish</Button>
-                          </div>
-                        </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Lock className="h-4 w-4" />
+                    Start Exam
+                  </div>
+                )}
+              </Button>
+              
+              <Button
+                variant="outline"
+                onClick={() => router.back()}
+              >
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Back
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+  
+  // Main exam interface
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Exam Header */}
+      <ExamHeader />
+      
+      {/* Main Content */}
+      <div className="container mx-auto px-6 pb-6">
+        {/* Breadcrumb */}
+        <ExamBreadcrumb className="mb-4" />
+        
+        {/* Progress */}
+        <ExamProgress />
+        
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          {/* Question Display */}
+          <div className="lg:col-span-3 space-y-4">
+            {currentQuestion && (
+              <>
+                <QuestionDisplay
+                  question={currentQuestion}
+                  answer={state.answers[currentQuestion.id]}
+                  onAnswerChange={(answer) => handleAnswerChange(currentQuestion.id, answer)}
+                />
+                
+                {/* Navigation Controls */}
+                <Card>
+                  <CardContent className="pt-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          onClick={handlePrevious}
+                          disabled={state.currentQuestionIndex === 0}
+                        >
+                          <ArrowLeft className="h-4 w-4 mr-2" />
+                          Previous
+                        </Button>
+                        
+                        {state.currentQuestionIndex < state.exam.questions.length - 1 ? (
+                          <Button
+                            onClick={handleNext}
+                            className="bg-emerald-600 hover:bg-emerald-700"
+                          >
+                            Next
+                            <ArrowRight className="h-4 w-4 ml-2" />
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            onClick={handlePreview}
+                          >
+                            <Eye className="h-4 w-4 mr-2" />
+                            Preview & Submit
+                          </Button>
+                        )}
                       </div>
-
-                      <div className="md:col-span-1">
-                        <div className="p-2 border rounded space-y-2 sticky top-20">
-                          <div className="text-sm font-medium">Navigation</div>
-                          <div className="grid grid-cols-8 gap-2">
-                            {exam.questions.map((q: any, idx: number) => (
-                              <button key={q.id} onClick={() => setCurrentIndex(idx)} className={`p-2 rounded ${idx === currentIndex ? 'bg-primary text-white' : 'bg-gray-100'}`}>{idx + 1}</button>
-                            ))}
-                          </div>
-                        </div>
+                      
+                      <div className="flex gap-2">
+                        <AutoSaveIndicator 
+                          hasUnsavedChanges={state.hasUnsavedChanges} 
+                          className="mr-4"
+                        />
+                        
+                        {state.currentQuestionIndex === state.exam.questions.length - 1 && (
+                          <Button
+                            onClick={handleSubmit}
+                            disabled={state.isSubmitting}
+                            className="bg-red-600 hover:bg-red-700"
+                          >
+                            {state.isSubmitting ? (
+                              <div className="flex items-center gap-2">
+                                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                                Submitting...
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <Send className="h-4 w-4" />
+                                Submit Exam
+                              </div>
+                            )}
+                          </Button>
+                        )}
                       </div>
                     </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">No questions available for this exam.</p>
-                  )}
-                </div>
-              </div>
+                  </CardContent>
+                </Card>
+              </>
+            )}
+            
+            {!currentQuestion && (
+              <Card>
+                <CardContent className="pt-6 text-center">
+                  <AlertTriangle className="h-12 w-12 text-yellow-500 mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No Questions Available</h3>
+                  <p className="text-gray-600">This exam doesn't have any questions to display.</p>
+                </CardContent>
+              </Card>
             )}
           </div>
-        </CardContent>
-      </Card>
+          
+          {/* Navigation Sidebar */}
+          <div className="lg:col-span-1">
+            <ExamNavigation />
+          </div>
+        </div>
+      </div>
+      
+      {/* Security Warning Overlay */}
+      <SecurityWarningOverlay
+        isVisible={showSecurityWarning}
+        onDismiss={() => setShowSecurityWarning(false)}
+      />
     </div>
+  )
+}
+
+// Main component with provider
+export default function ExamRunnerPage() {
+  return (
+    <SubscriptionGuard resourceType="exam">
+      <SecureExamProvider>
+        <SecureExamInterface />
+      </SecureExamProvider>
+    </SubscriptionGuard>
   )
 }

@@ -69,15 +69,193 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
     })
   }
 
-  const formatAnswer = (answer: any, type: string) => {
-    if (!answer) return 'No answer provided'
-    
-    if (typeof answer === 'string') return answer
-    if (typeof answer === 'object' && answer !== null) {
-      if (Array.isArray(answer)) return answer.join(', ')
-      return JSON.stringify(answer)
+  const formatAnswer = (answer: any, type: string, options?: any) => {
+    // Handle null, undefined, empty string - but be more careful about what's actually empty
+    if (answer === null || answer === undefined) {
+      return 'No answer selected'
     }
-    return String(answer)
+    
+    // Handle empty string, but not the string "0" which could be a valid answer
+    if (answer === '') {
+      return 'No answer selected'
+    }
+    
+    // Handle different question types
+    if (type === 'MULTIPLE_CHOICE' && options) {
+      // Convert options to array if it's an object
+      const optionsArray = Array.isArray(options) ? options : Object.values(options);
+      
+      // Parse the answer if it's a JSON string or object
+      let parsedAnswer = answer
+      if (typeof answer === 'string') {
+        try {
+          parsedAnswer = JSON.parse(answer)
+        } catch {
+          // If parsing fails, try to use it as a direct index or value
+          const maybeIndex = parseInt(answer)
+          if (!isNaN(maybeIndex)) {
+            parsedAnswer = maybeIndex
+          } else {
+            parsedAnswer = answer
+          }
+        }
+      } else if (typeof answer === 'object' && answer !== null) {
+        // Handle object answers - extract the value
+        if (answer.selectedIndex !== undefined) {
+          parsedAnswer = answer.selectedIndex
+        } else if (answer.index !== undefined) {
+          parsedAnswer = answer.index
+        } else if (answer.value !== undefined) {
+          parsedAnswer = answer.value
+        } else if (answer.answer !== undefined) {
+          parsedAnswer = answer.answer
+        } else if (answer.option !== undefined) {
+          parsedAnswer = answer.option
+        }
+      }
+      
+      // Handle the parsed answer
+      if (typeof parsedAnswer === 'number') {
+        // Answer is an index
+        if (optionsArray && parsedAnswer >= 0 && parsedAnswer < optionsArray.length) {
+          return `${String.fromCharCode(65 + parsedAnswer)}. ${optionsArray[parsedAnswer]}`
+        }
+        return `Option ${parsedAnswer + 1}`
+      }
+      
+      if (typeof parsedAnswer === 'string') {
+        // Check if it's an option text
+        if (optionsArray && optionsArray.includes(parsedAnswer)) {
+          const index = optionsArray.indexOf(parsedAnswer)
+          return `${String.fromCharCode(65 + index)}. ${parsedAnswer}`
+        }
+        
+        // Check if it's a string number
+        const maybeIndex = parseInt(parsedAnswer)
+        if (!isNaN(maybeIndex) && optionsArray && maybeIndex >= 0 && maybeIndex < optionsArray.length) {
+          return `${String.fromCharCode(65 + maybeIndex)}. ${optionsArray[maybeIndex]}`
+        }
+        
+        return parsedAnswer
+      }
+      
+      // Handle array answers (multiple select)
+      if (Array.isArray(parsedAnswer)) {
+        if (parsedAnswer.length === 0) return 'No options selected'
+        const formattedOptions = parsedAnswer.map(ans => {
+          if (typeof ans === 'number' && optionsArray && ans >= 0 && ans < optionsArray.length) {
+            return `${String.fromCharCode(65 + ans)}. ${optionsArray[ans]}`
+          }
+          if (typeof ans === 'string' && optionsArray && optionsArray.includes(ans)) {
+            const index = optionsArray.indexOf(ans)
+            return `${String.fromCharCode(65 + index)}. ${ans}`
+          }
+          return String(ans)
+        })
+        return formattedOptions.join(', ')
+      }
+    }
+    
+    if (type === 'TRUE_FALSE') {
+      // Handle object answers first
+      if (typeof answer === 'object' && answer !== null) {
+        if (answer.value !== undefined) {
+          return formatAnswer(answer.value, type, options)
+        }
+        if (answer.answer !== undefined) {
+          return formatAnswer(answer.answer, type, options)
+        }
+      }
+      
+      // Handle JSON string
+      if (typeof answer === 'string') {
+        try {
+          const parsed = JSON.parse(answer)
+          if (typeof parsed === 'boolean') {
+            return parsed ? 'True' : 'False'
+          }
+          if (typeof parsed === 'object' && parsed !== null) {
+            return formatAnswer(parsed, type, options)
+          }
+        } catch {}
+        
+        // Handle string values directly
+        const lowerAnswer = answer.toLowerCase().trim()
+        if (lowerAnswer === 'true' || lowerAnswer === '1') return 'True'
+        if (lowerAnswer === 'false' || lowerAnswer === '0') return 'False'
+        return answer
+      }
+      
+      if (typeof answer === 'boolean') {
+        return answer ? 'True' : 'False'
+      }
+      if (answer === 1) return 'True'
+      if (answer === 0) return 'False'
+    }
+    
+    if (type === 'SHORT_ANSWER' || type === 'ESSAY') {
+      // Handle object answers first
+      if (typeof answer === 'object' && answer !== null) {
+        if (answer.text !== undefined) return String(answer.text).trim()
+        if (answer.value !== undefined) return String(answer.value).trim()
+        if (answer.answer !== undefined) return String(answer.answer).trim()
+      }
+      
+      // For text-based questions, just return the cleaned string
+      if (typeof answer === 'string') {
+        try {
+          const parsed = JSON.parse(answer)
+          if (typeof parsed === 'string') return parsed.trim()
+          if (typeof parsed === 'object' && parsed !== null) {
+            return formatAnswer(parsed, type, options)
+          }
+        } catch {
+          return answer.trim()
+        }
+      }
+      return String(answer).trim()
+    }
+    
+    // Handle JSON string answers
+    if (typeof answer === 'string') {
+      try {
+        const parsed = JSON.parse(answer)
+        // Recursively format the parsed answer
+        return formatAnswer(parsed, type, options)
+      } catch {
+        // If it's not JSON, return as string but cleaned up
+        return answer.trim()
+      }
+    }
+    
+    // Handle arrays (for multiple select questions)
+    if (Array.isArray(answer)) {
+      if (answer.length === 0) return 'No items selected'
+      return answer.map(item => String(item).trim()).join(', ')
+    }
+    
+    // Handle objects
+    if (typeof answer === 'object' && answer !== null) {
+      // Try to extract meaningful data from JSON objects
+      if (answer.value !== undefined) return formatAnswer(answer.value, type, options)
+      if (answer.text !== undefined) return String(answer.text).trim()
+      if (answer.answer !== undefined) return formatAnswer(answer.answer, type, options)
+      if (answer.selectedOption !== undefined) return formatAnswer(answer.selectedOption, type, options)
+      if (answer.selectedIndex !== undefined) return formatAnswer(answer.selectedIndex, type, options)
+      if (answer.index !== undefined) return formatAnswer(answer.index, type, options)
+      
+      // If it's a simple object, try to format it nicely
+      const keys = Object.keys(answer)
+      if (keys.length === 1) {
+        return formatAnswer(answer[keys[0]], type, options)
+      }
+      
+      // Last resort for complex objects
+      return 'Answer provided'
+    }
+    
+    // Fallback for any other type
+    return String(answer).trim()
   }
 
   const getQuestionStatusIcon = (isCorrect: boolean | null) => {
@@ -197,26 +375,116 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
                 <div>
                   <div className="text-sm font-medium mb-2">Options:</div>
                   <div className="grid gap-2">
-                    {Object.entries(question.options as Record<string, string>).map(([key, value]) => (
-                      <div 
-                        key={key}
-                        className={`p-2 rounded border text-sm ${
-                          question.correctAnswer === key 
-                            ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
-                            : question.studentAnswer === key
-                            ? 'bg-red-50 border-red-200 text-red-800'
-                            : 'bg-gray-50 border-gray-200'
-                        }`}
-                      >
-                        <span className="font-medium">{key}:</span> {value}
-                        {question.correctAnswer === key && (
-                          <CheckCircle className="w-4 h-4 inline ml-2 text-emerald-600" />
-                        )}
-                        {question.studentAnswer === key && question.correctAnswer !== key && (
-                          <XCircle className="w-4 h-4 inline ml-2 text-red-600" />
-                        )}
-                      </div>
-                    ))}
+                    {(Array.isArray(question.options) ? question.options : Object.values(question.options)).map((option: string, index: number) => {
+                      const letter = String.fromCharCode(65 + index); // A, B, C, D
+                      
+                      // Handle different formats of student answers and correct answers
+                      let isStudentAnswer = false;
+                      let isCorrectAnswer = false;
+                      
+                      // Parse student answer
+                      let studentAnswerIndex = -1;
+                      let studentAnswerValue = question.studentAnswer;
+                      
+                      // Handle different answer formats
+                      if (typeof question.studentAnswer === 'object' && question.studentAnswer !== null) {
+                        // Extract from object
+                        if (question.studentAnswer.selectedIndex !== undefined) {
+                          studentAnswerValue = question.studentAnswer.selectedIndex;
+                        } else if (question.studentAnswer.index !== undefined) {
+                          studentAnswerValue = question.studentAnswer.index;
+                        } else if (question.studentAnswer.value !== undefined) {
+                          studentAnswerValue = question.studentAnswer.value;
+                        } else if (question.studentAnswer.answer !== undefined) {
+                          studentAnswerValue = question.studentAnswer.answer;
+                        }
+                      }
+                      
+                      if (typeof studentAnswerValue === 'number') {
+                        studentAnswerIndex = studentAnswerValue;
+                      } else if (typeof studentAnswerValue === 'string') {
+                        try {
+                          const parsed = JSON.parse(studentAnswerValue);
+                          if (typeof parsed === 'number') {
+                            studentAnswerIndex = parsed;
+                          } else if (typeof parsed === 'object' && parsed !== null) {
+                            // Handle nested objects
+                            if (parsed.selectedIndex !== undefined) {
+                              studentAnswerIndex = parsed.selectedIndex;
+                            } else if (parsed.index !== undefined) {
+                              studentAnswerIndex = parsed.index;
+                            } else if (parsed.value !== undefined) {
+                              studentAnswerIndex = parsed.value;
+                            }
+                          } else if (Array.isArray(parsed) && parsed.includes(index)) {
+                            studentAnswerIndex = index;
+                          }
+                        } catch {
+                          // Check if it's the option text directly
+                          if (studentAnswerValue === option) {
+                            studentAnswerIndex = index;
+                          } else {
+                            // Check if it's a string number
+                            const maybeIndex = parseInt(studentAnswerValue);
+                            if (!isNaN(maybeIndex)) {
+                              studentAnswerIndex = maybeIndex;
+                            }
+                          }
+                        }
+                      }
+                      
+                      isStudentAnswer = studentAnswerIndex === index;
+                      
+                      // Parse correct answer
+                      if (typeof question.correctAnswer === 'string') {
+                        // Check if it's the option text
+                        isCorrectAnswer = question.correctAnswer === option;
+                      } else if (typeof question.correctAnswer === 'number') {
+                        isCorrectAnswer = question.correctAnswer === index;
+                      }
+                      
+                      return (
+                        <div 
+                          key={index}
+                          className={`p-3 rounded-lg border text-sm relative ${
+                            isCorrectAnswer && isStudentAnswer
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-900 shadow-sm' 
+                              : isCorrectAnswer
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                              : isStudentAnswer
+                              ? 'bg-red-50 border-red-300 text-red-900 shadow-sm'
+                              : 'bg-gray-50 border-gray-200'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-base">{letter}.</span>
+                              <span>{option}</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              {isCorrectAnswer && (
+                                <div className="flex items-center gap-1 text-emerald-600">
+                                  <CheckCircle className="w-4 h-4" />
+                                  <span className="text-xs font-medium">Correct</span>
+                                </div>
+                              )}
+                              {isStudentAnswer && !isCorrectAnswer && (
+                                <div className="flex items-center gap-1 text-red-600">
+                                  <XCircle className="w-4 h-4" />
+                                  <span className="text-xs font-medium">Your choice</span>
+                                </div>
+                              )}
+                              {isStudentAnswer && isCorrectAnswer && (
+                                <div className="flex items-center gap-1 text-emerald-600">
+                                  <CheckCircle className="w-4 h-4" />
+                                  <span className="text-xs font-medium">Your correct choice</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -224,17 +492,41 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
               {/* Student's Answer */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <div className="text-sm font-medium mb-2 text-muted-foreground">Your Answer:</div>
-                  <div className="p-3 bg-gray-50 border rounded">
-                    {formatAnswer(question.studentAnswer, question.type)}
+                  <div className="text-sm font-medium mb-2 flex items-center gap-2">
+                    <span className="text-muted-foreground">Your Answer</span>
+                    {question.isCorrect === true && (
+                      <CheckCircle className="w-4 h-4 text-emerald-600" />
+                    )}
+                    {question.isCorrect === false && (
+                      <XCircle className="w-4 h-4 text-red-600" />
+                    )}
+                  </div>
+                  <div className={`p-3 border rounded ${question.isCorrect === true ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 
+                    question.isCorrect === false ? 'bg-red-50 border-red-200 text-red-800' : 'bg-gray-50 border-gray-200'}`}>
+                    <div className="font-medium">
+                      {question.studentAnswer === null || question.studentAnswer === undefined || question.studentAnswer === '' 
+                        ? "No answer selected" 
+                        : formatAnswer(question.studentAnswer, question.type, question.options)}
+                    </div>
+                    {/* Temporary debug info to help diagnose the issue */}
+                    {process.env.NODE_ENV === 'development' && question.studentAnswer && (
+                      <div className="text-xs text-gray-500 mt-1 p-2 bg-gray-100 rounded">
+                        Debug: {JSON.stringify(question.studentAnswer)} (type: {typeof question.studentAnswer})
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 {/* Correct Answer */}
                 <div>
-                  <div className="text-sm font-medium mb-2 text-emerald-600">Correct Answer:</div>
+                  <div className="text-sm font-medium mb-2 flex items-center gap-2 text-emerald-600">
+                    <span>Correct Answer</span>
+                    <CheckCircle className="w-4 h-4" />
+                  </div>
                   <div className="p-3 bg-emerald-50 border border-emerald-200 rounded">
-                    {formatAnswer(question.correctAnswer, question.type)}
+                    <div className="font-medium text-emerald-800">
+                      {formatAnswer(question.correctAnswer, question.type, question.options)}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -250,15 +542,43 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
                 </div>
               )}
 
-              {/* Marks and Time */}
-              <div className="flex justify-between items-center text-sm text-muted-foreground pt-2 border-t">
-                <div>
-                  <span className="font-medium">Marks Awarded:</span> {question.marksAwarded} / {question.marks}
+              {/* Performance Summary */}
+              <div className="flex justify-between items-center pt-3 border-t">
+                <div className="flex items-center gap-3">
+                  <div className={`px-3 py-1 rounded-full text-sm font-medium ${
+                    question.isCorrect === true 
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : question.isCorrect === false
+                      ? 'bg-red-100 text-red-800'
+                      : question.marksAwarded > 0
+                      ? 'bg-yellow-100 text-yellow-800'
+                      : 'bg-gray-100 text-gray-800'
+                  }`}>
+                    {question.marksAwarded} / {question.marks} {question.marks === 1 ? 'mark' : 'marks'}
+                  </div>
+                  {question.isCorrect === false && (
+                    <div className="text-red-600 text-sm font-medium flex items-center gap-1">
+                      <XCircle className="w-4 h-4" />
+                      Incorrect Answer
+                    </div>
+                  )}
+                  {question.isCorrect === true && (
+                    <div className="text-emerald-600 text-sm font-medium flex items-center gap-1">
+                      <CheckCircle className="w-4 h-4" />
+                      Correct Answer
+                    </div>
+                  )}
+                  {question.isCorrect === null && question.marksAwarded > 0 && (
+                    <div className="text-yellow-600 text-sm font-medium flex items-center gap-1">
+                      <AlertCircle className="w-4 h-4" />
+                      Partial Credit
+                    </div>
+                  )}
                 </div>
                 {question.timeSpent && (
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 text-sm text-muted-foreground">
                     <Clock className="w-3 h-3" />
-                    <span>Time: {Math.round(question.timeSpent / 60)}m</span>
+                    <span>{Math.round(question.timeSpent / 60)}m {Math.round(question.timeSpent % 60)}s</span>
                   </div>
                 )}
               </div>

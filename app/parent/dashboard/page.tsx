@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { User, Plus, BarChart3, Trophy, Book, Settings, Calendar, Clock, Bell, ArrowRight, ArrowUpRight, BarChart2, LineChart, PieChart, BookOpen, FileText, GraduationCap, Medal, Brain, Target, Lightbulb, Zap, Check, Info, AlertCircle, CheckCircle, Sparkles } from "lucide-react"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import Link from "next/link"
+import { SubscriptionStatus } from "@/components/common/subscription-status"
 
 // Types
 interface Student {
@@ -279,6 +280,14 @@ export default function ParentDashboard() {
                   </div>
                 </CardContent>
               </Card>
+            </section>
+
+            {/* Subscription Status */}
+            <section>
+              <SubscriptionStatus 
+                onUpgradeClick={() => window.location.href = '/parent/billing'} 
+                compact={true}
+              />
             </section>
 
             {/* KPI Cards */}

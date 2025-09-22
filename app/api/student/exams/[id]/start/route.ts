@@ -48,13 +48,15 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const examSettings = (exam.settings as any) ?? {}
     const timeLimit = examSettings.timeLimit ?? exam.duration ?? null // minutes
     const proctoring = examSettings.proctoring ?? false
-    const maxAttempts = examSettings.maxAttempts ?? exam.maxAttempts ?? 1
-    const allowRetake = examSettings.allowRetake ?? (maxAttempts > 1)
+    const maxAttempts = examSettings.maxAttempts ?? exam.maxAttempts ?? -1
+    const allowRetake = examSettings.allowRetake ?? (maxAttempts > 1 || maxAttempts === -1)
 
-    // Check existing result to enforce simple attempt/retake rules
+    // Check existing result to enforce attempt limits
     const existing = await (prisma as any).examResult.findUnique({ where: { studentId_examId: { studentId: student.id, examId } } })
-    if (existing && existing.completedAt && !allowRetake) {
-      return NextResponse.json({ error: 'No attempts allowed for this exam' }, { status: 403 })
+    
+    // If maxAttempts is -1, allow unlimited attempts
+    if (maxAttempts !== -1 && existing && existing.completedAt && !allowRetake) {
+      return NextResponse.json({ error: 'No more attempts allowed for this exam' }, { status: 403 })
     }
 
     // upsert examResult with startedAt and required fields (score, totalMarks, percentage)

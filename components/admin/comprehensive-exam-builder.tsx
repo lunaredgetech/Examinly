@@ -37,6 +37,7 @@ import { cn } from '@/lib/utils'
 import { ExamSettingsStep } from './exam-settings-step'
 import { ReviewStep } from './review-step'
 import { QuestionBuilderModal } from './question-builder-modal'
+import { OptimizedCourseDropdown } from './optimized-course-dropdown'
 
 // Simple in-memory caches to avoid refetching while the page is active
 let gradesCache: Grade[] | null = null
@@ -277,7 +278,7 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
     gradeId: '',
     courseId: '',
     instructions: '',
-    maxAttempts: 1,
+    maxAttempts: -1,
     showResultsImmediately: false,
     allowReview: true,
     shuffleQuestions: false,
@@ -471,7 +472,7 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
         duration: Number(examSettings.duration) || 0,
         totalMarks: Number(examSettings.totalMarks) || 0,
         passMarks: Number(examSettings.passMarks) || 0,
-        maxAttempts: Number(examSettings.maxAttempts) || 1,
+        maxAttempts: examSettings.maxAttempts === 0 ? 0 : (Number(examSettings.maxAttempts) || -1),
         timeWarnings: Array.isArray(examSettings.timeWarnings) ? examSettings.timeWarnings.map((t: any) => Number(t) || 0) : [],
       }
 
@@ -1085,29 +1086,16 @@ function BasicInfoStep({ settings, onSettingsChange, grades, courses, classes, c
 
           <div>
             <Label htmlFor="course">Course / Subject</Label>
-            {coursesLoading ? (
-              <div className="p-2">
-                <Skeleton className="h-10 w-full" />
-              </div>
-            ) : (
-              <Select
-                value={settings.courseId}
-                onValueChange={(val) => {
-                  const selected = (courses ?? []).find(c => c.id === val)
-                  onSettingsChange({ ...settings, courseId: val, subject: selected?.name ?? settings.subject })
-                }}
-                disabled={!settings.gradeId}
-              >
-                <SelectTrigger id="course">
-                  <SelectValue placeholder="Select course/subject" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(courses ?? []).map((c) => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+            <OptimizedCourseDropdown
+              gradeId={settings.gradeId}
+              courseId={settings.courseId}
+              onCourseChange={(val) => {
+                const selected = (courses ?? []).find(c => c.id === val)
+                onSettingsChange({ ...settings, courseId: val, subject: selected?.name ?? settings.subject })
+              }}
+              disabled={!settings.gradeId}
+              placeholder="Select course/subject"
+            />
           </div>
         </div>
       </CardContent>

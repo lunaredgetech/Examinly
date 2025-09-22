@@ -8,9 +8,6 @@
     "lint": "next lint",
     "start": "next start"
   },
-  "prisma": {
-    "seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts"
-  },
   "dependencies": {
     "@ant-design/cssinjs": "^1.24.0",
     "@ant-design/icons": "latest",
@@ -62,6 +59,7 @@
     "input-otp": "1.4.1",
     "lucide-react": "^0.454.0",
     "mime-types": "^3.0.1",
+    "mpesa-api": "^3.0.2",
     "next": "14.2.16",
     "next-auth": "latest",
     "next-themes": "latest",
@@ -75,6 +73,7 @@
     "react-resizable-panels": "^2.1.7",
     "recharts": "2.15.0",
     "sonner": "^1.7.1",
+    "supports-color": "^10.2.2",
     "swr": "^2.3.6",
     "tailwind-merge": "^2.5.5",
     "tailwindcss-animate": "^1.0.7",

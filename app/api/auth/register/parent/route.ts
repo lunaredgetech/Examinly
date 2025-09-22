@@ -10,6 +10,7 @@ const parentRegistrationSchema = z.object({
     email: z.string().email("Invalid email address"),
     phone: z.string().min(10, "Phone number must be at least 10 digits"),
     password: z.string().min(8, "Password must be at least 8 characters"),
+    parentType: z.string().optional().default("Parent"),
   }),
   students: z.array(
     z.object({
@@ -67,6 +68,7 @@ export async function POST(request: NextRequest) {
           phone: parent.phone,
           password: hashedPassword,
           role: Role.PARENT,
+          parentType: parent.parentType,
           emailVerified: new Date(), // In production, implement email verification
           phoneVerified: new Date(), // In production, implement phone verification
         },

@@ -26,9 +26,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Only admins and examiners can view exam schedules
-    if (!["SUPER_ADMIN", "EXAMINER", "INSTITUTION_ADMIN"].includes(session.user.role)) {
-      return NextResponse.json({ error: "Permission denied" }, { status: 403 })
+    // Only SUPER_ADMIN can view exam schedules
+    if (session.user.role !== "SUPER_ADMIN") {
+      return NextResponse.json({ error: "Permission denied. Only Super Admins can manage schedules." }, { status: 403 })
     }
 
     const { searchParams } = new URL(request.url)
@@ -92,7 +92,7 @@ export async function GET(request: NextRequest) {
         duration: exam.duration,
         totalStudents: exam.class?._count?.students || 0,
         status: scheduleStatus,
-        isVisible: exam.isPublished,
+        isVisible: exam.isVisible,
         createdBy: exam.creator?.name || 'Unknown',
         description: exam.description,
         resultCount: exam._count.results,
@@ -126,9 +126,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Only admins and examiners can schedule exams
-    if (!["SUPER_ADMIN", "EXAMINER", "INSTITUTION_ADMIN"].includes(session.user.role)) {
-      return NextResponse.json({ error: "Permission denied" }, { status: 403 })
+    // Only SUPER_ADMIN can schedule exams
+    if (session.user.role !== "SUPER_ADMIN") {
+      return NextResponse.json({ error: "Permission denied. Only Super Admins can manage schedules." }, { status: 403 })
     }
 
     const body = await request.json()
@@ -199,7 +199,7 @@ export async function POST(request: NextRequest) {
       isVisible: updatedExam.isVisible,
       createdBy: creatorInfo?.name || 'Unknown',
       description: updatedExam.description,
-      maxAttempts: updatedExam.maxAttempts || 1,
+      maxAttempts: updatedExam.maxAttempts || -1,
     }
 
     return NextResponse.json({ 

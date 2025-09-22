@@ -1,11 +1,24 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
-import { Check, Star, ArrowRight } from "lucide-react"
+import { Check, Star, ArrowRight, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+
+interface Plan {
+  id: string
+  name: string
+  description: string
+  price: number
+  currency: string
+  period: string
+  popular: boolean
+  features: string[]
+  limitations: string[]
+  cta: string
+}
 
 interface PlanSelectionProps {
   onPlanSelect: (planId: string) => void
@@ -14,12 +27,17 @@ interface PlanSelectionProps {
 
 export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps) {
   const [hoveredPlan, setHoveredPlan] = useState<string | null>(null)
+  const [plans, setPlans] = useState<Plan[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  const plans = [
+  // Fallback plans for when API is not available
+  const fallbackPlans: Plan[] = [
     {
       id: "free",
       name: "Free Trial",
       price: 0,
+      currency: "KES",
       period: "14 days",
       description: "Perfect for trying out the platform. No payment required.",
       popular: false,
@@ -34,11 +52,13 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
         "Trial expires after 14 days",
         "Some advanced features locked",
       ],
+      cta: "Start Free Trial"
     },
     {
       id: "per-term",
       name: "Per Term",
-      price: 29,
+      price: 3800,
+      currency: "KES",
       period: "3 months",
       description: "Ideal for short-term academic periods.",
       popular: true,
@@ -51,12 +71,14 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
         "Custom branding",
         "Analytics & reports",
       ],
-      limitations: []
+      limitations: [],
+      cta: "Select Per Term"
     },
     {
       id: "yearly",
       name: "Yearly",
-      price: 99,
+      price: 12900,
+      currency: "KES",
       period: "12 months",
       description: "Best value for full academic year.",
       popular: false,
@@ -69,9 +91,54 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
         "API access",
         "White-label options",
       ],
-      limitations: []
+      limitations: [],
+      cta: "Select Yearly"
     }
   ]
+
+  useEffect(() => {
+    const fetchPlans = async () => {
+      try {
+        setLoading(true)
+        const response = await fetch('/api/subscription-plans')
+        
+        if (!response.ok) {
+          throw new Error('Failed to fetch subscription plans')
+        }
+        
+        const data = await response.json()
+        setPlans(data.plans || [])
+        setError(null)
+      } catch (err) {
+        console.error('Error fetching plans:', err)
+        setError('Failed to load plans')
+        setPlans(fallbackPlans)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchPlans()
+  }, [])
+
+  if (loading) {
+    return (
+      <div className="py-12">
+        <div className="text-center mb-12">
+          <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">
+            Choose Your Plan
+          </h2>
+          <p className="text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
+            Select the perfect plan for your needs. You can always upgrade or downgrade later.
+          </p>
+        </div>
+        <div className="flex items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin mr-2" />
+          <span className="text-gray-600 dark:text-gray-400">Loading pricing plans...</span>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="py-12">
@@ -82,6 +149,11 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
         <p className="text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
           Select the perfect plan for your needs. You can always upgrade or downgrade later.
         </p>
+        {error && (
+          <p className="text-sm text-amber-600 mt-2">
+            Note: Using cached pricing data. Please refresh if plans seem outdated.
+          </p>
+        )}
       </div>
 
   <div className="grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
@@ -119,7 +191,7 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
                 <div className="mt-4">
                   <div className="flex items-baseline justify-center">
                     <span className="text-3xl font-bold text-gray-900 dark:text-white">
-                      {plan.price === 0 ? 'Free' : `$${plan.price}`}
+                      {plan.price === 0 ? 'Free' : `KSH ${plan.price.toLocaleString()}`}
                     </span>
                     <span className="text-gray-600 dark:text-gray-400 ml-2">{plan.price === 0 ? '' : ` / ${plan.period}`}</span>
                   </div>
@@ -133,7 +205,7 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
                     What's Included:
                   </h4>
                   <ul className="space-y-2">
-                    {plan.features.map((feature, index) => (
+                    {(Array.isArray(plan.features) ? plan.features : []).map((feature, index) => (
                       <li key={index} className="flex items-start">
                         <Check className="h-4 w-4 text-green-500 mr-3 mt-0.5 flex-shrink-0" />
                         <span className="text-sm text-gray-700 dark:text-gray-300">
@@ -182,7 +254,7 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
                     </>
                   ) : (
                     <>
-                      {plan.id === 'free' ? 'Start Free Trial' : `Select ${plan.name}`}
+                      {plan.cta}
                       <ArrowRight className="h-4 w-4 ml-2" />
                     </>
                   )}

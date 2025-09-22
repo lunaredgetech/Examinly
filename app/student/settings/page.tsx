@@ -83,12 +83,12 @@ export default function StudentSettings() {
   
   return (
     <div className="p-6 space-y-6 md:p-8 bg-background">
-      <Card className="border-none bg-gradient-to-r from-blue-600 to-indigo-600 text-white overflow-hidden">
+      <Card className="border-none bg-gradient-to-r from-emerald-600 to-teal-600 text-white overflow-hidden">
         <CardContent className="p-6 md:p-8">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div className="space-y-2">
               <h1 className="text-2xl md:text-3xl font-semibold font-heading">Account Settings</h1>
-              <p className="text-blue-100 max-w-lg">
+              <p className="text-emerald-100 max-w-lg">
                 Manage your account settings, preferences, and security options.
               </p>
             </div>
@@ -254,7 +254,7 @@ export default function StudentSettings() {
                   </div>
                 </CardContent>
                 <CardFooter>
-                  <Button className="bg-blue-600 hover:bg-blue-700">Save Changes</Button>
+                  <Button className="bg-emerald-600 hover:bg-emerald-700">Save Changes</Button>
                 </CardFooter>
               </Card>
               
@@ -266,7 +266,7 @@ export default function StudentSettings() {
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between p-3 border rounded-md">
                     <div className="flex items-center gap-4">
-                      <div className="h-10 w-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-600">
+                      <div className="h-10 w-10 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600">
                         <Globe className="h-6 w-6" />
                       </div>
                       <div>
@@ -279,7 +279,7 @@ export default function StudentSettings() {
                   
                   <div className="flex items-center justify-between p-3 border rounded-md">
                     <div className="flex items-center gap-4">
-                      <div className="h-10 w-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-600">
+                      <div className="h-10 w-10 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600">
                         <Globe className="h-6 w-6" />
                       </div>
                       <div>
@@ -364,7 +364,7 @@ export default function StudentSettings() {
                         <input
                           id="logout-devices"
                           type="checkbox"
-                          className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600"
+                          className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
                         />
                       </div>
                       <div className="ml-3 text-sm">
@@ -377,7 +377,7 @@ export default function StudentSettings() {
                       </div>
                     </div>
                     
-                    <Button type="submit" className="bg-blue-600 hover:bg-blue-700 mt-2">
+                    <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700 mt-2">
                       Update Password
                     </Button>
                   </form>
@@ -554,7 +554,7 @@ export default function StudentSettings() {
                         <input
                           id="email-notifications"
                           type="checkbox"
-                          className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600"
+                          className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
                           defaultChecked
                         />
                         <Label htmlFor="email-notifications" className="text-sm">Email</Label>
@@ -563,7 +563,7 @@ export default function StudentSettings() {
                         <input
                           id="sms-notifications"
                           type="checkbox"
-                          className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600"
+                          className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
                           defaultChecked
                         />
                         <Label htmlFor="sms-notifications" className="text-sm">SMS</Label>
@@ -572,14 +572,14 @@ export default function StudentSettings() {
                         <input
                           id="push-notifications"
                           type="checkbox"
-                          className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600"
+                          className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
                           defaultChecked
                         />
                         <Label htmlFor="push-notifications" className="text-sm">Push</Label>
                       </div>
                     </div>
                   </div>
-                  <Button className="bg-blue-600 hover:bg-blue-700">Save Preferences</Button>
+                  <Button className="bg-emerald-600 hover:bg-emerald-700">Save Preferences</Button>
                 </CardFooter>
               </Card>
             </TabsContent>
@@ -618,7 +618,7 @@ export default function StudentSettings() {
                           className="w-full h-20 rounded-md border border-border bg-background flex items-center justify-center"
                           aria-label="System default"
                         >
-                          <Laptop className="h-8 w-8 text-blue-500" />
+                          <Laptop className="h-8 w-8 text-emerald-500" />
                         </button>
                         <span className="text-xs">System</span>
                       </div>
@@ -667,7 +667,7 @@ export default function StudentSettings() {
                   </div>
                 </CardContent>
                 <CardFooter>
-                  <Button className="bg-blue-600 hover:bg-blue-700">Save Appearance</Button>
+                  <Button className="bg-emerald-600 hover:bg-emerald-700">Save Appearance</Button>
                 </CardFooter>
               </Card>
             </TabsContent>

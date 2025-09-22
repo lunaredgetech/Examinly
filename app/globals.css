@@ -97,6 +97,25 @@ body.loaded .dark .bg-gray-900 {
     transition: all 300ms ease-in-out;
   }
 
+  /* Mobile Touch Optimizations */
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+    touch-action: manipulation;
+  }
+  
+  /* Improved tap highlighting */
+  .touch-manipulation {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  
+  /* Better scrolling on mobile */
+  .mobile-scroll {
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+  }
+
   /* Glassmorphic UI Elements */
   .glassmorphic-card {
     background-color: rgba(var(--background), 0.9);

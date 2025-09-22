@@ -9,7 +9,8 @@ import {
   FileText, 
   BookOpen, 
   Settings, 
-  Users
+  Users,
+  CreditCard
 } from "lucide-react"
 
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout"
@@ -69,17 +70,25 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
       label: "Courses",
     },
     {
+      href: "/parent/billing",
+      icon: CreditCard,
+      label: "Billing & Subscription",
+    },
+    {
       href: "/parent/settings",
       icon: Settings,
       label: "Settings",
     },
   ]
 
+  // Get the parent type from session, default to "Parent" if not available
+  const parentType = session?.user?.parentType || "Parent"
+
   return (
     <DashboardLayout 
       navItems={navItems} 
       dashboardType="parent"
-      userRole="Parent"
+      userRole={parentType}
     >
       {children}
     </DashboardLayout>

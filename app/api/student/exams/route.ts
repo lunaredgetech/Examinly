@@ -3,6 +3,8 @@ import { getServerSession } from "next-auth"
 import { prisma } from "@/lib/prisma"
 import { authOptions } from "@/lib/auth"
 
+export const dynamic = 'force-dynamic'
+
 export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
@@ -73,7 +75,7 @@ export async function GET(request: NextRequest) {
     const examIds = exams.map(e => e.id)
 
     // get any existing results for this student for these exams
-    const results = await prisma.examResult.findMany({ where: { studentId: student.id, examId: { in: examIds } }, select: { examId: true, score: true, totalMarks: true, startedAt: true, completedAt: true } })
+    const results = await prisma.examResult.findMany({ where: { studentId: student.id, examId: { in: examIds } }, select: { id: true, examId: true, score: true, totalMarks: true, startedAt: true, completedAt: true } })
 
     // check parent toggle if any (optional feature - may not exist yet)
     let parentToggle = false
@@ -114,7 +116,7 @@ export async function GET(request: NextRequest) {
   assigned,
   canAttempt,
   isVisible: isVisibleFlag,
-        result: result ? { score: result.score, totalMarks: result.totalMarks, completedAt: result.completedAt ? result.completedAt.toISOString() : null } : null
+        result: result ? { id: result.id, score: result.score, totalMarks: result.totalMarks, completedAt: result.completedAt ? result.completedAt.toISOString() : null } : null
       }
     })
 

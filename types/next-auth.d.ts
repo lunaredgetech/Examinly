@@ -10,6 +10,7 @@ declare module "next-auth" {
       username?: string | null
       image?: string | null
       role: Role
+      parentType?: string | null
       institutionId?: string | null
       parentId?: string | null
       classId?: string | null
@@ -39,6 +40,7 @@ declare module "next-auth" {
     username?: string | null
     image?: string | null
     role: Role
+    parentType?: string | null
     institutionId?: string | null
     parentId?: string | null
     classId?: string | null

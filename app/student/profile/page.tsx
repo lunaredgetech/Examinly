@@ -121,18 +121,18 @@ export default function StudentProfile() {
   
   return (
     <div className="p-6 space-y-6 md:p-8 bg-background">
-      <Card className="border-none bg-gradient-to-r from-blue-600 to-indigo-600 text-white overflow-hidden">
+      <Card className="border-none bg-gradient-to-r from-emerald-600 to-teal-600 text-white overflow-hidden">
         <CardContent className="p-6 md:p-8">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div className="space-y-2">
               <h1 className="text-2xl md:text-3xl font-semibold font-heading">Your Profile</h1>
-              <p className="text-blue-100 max-w-lg">
+              <p className="text-emerald-100 max-w-lg">
                 Manage your personal information, academic details, and achievements.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Button 
-                className="bg-white text-blue-700 hover:bg-blue-50"
+                className="bg-white text-emerald-700 hover:bg-emerald-50"
                 onClick={() => setIsEditing(!isEditing)}
               >
                 <Edit2 className="mr-2 h-4 w-4" /> {isEditing ? "Cancel Edit" : "Edit Profile"}

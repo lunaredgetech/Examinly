@@ -39,7 +39,7 @@ const createExamSchema = z.object({
   // Frontend uses a single Grade/Class dropdown. Accept gradeId and require it.
   gradeId: z.string().min(1, 'Grade is required'),
   courseId: z.string().min(1, "Course ID is required"),
-  maxAttempts: z.number().int().optional().default(1),
+  maxAttempts: z.number().int().optional().default(-1),
   instructions: z.string().optional(),
   timeWarnings: z.array(z.number()).optional(),
   proctoringEnabled: z.boolean().optional(),
@@ -205,10 +205,12 @@ export async function POST(request: NextRequest) {
         duration: examData.duration ?? 60,
         totalMarks: examData.totalMarks ?? 0,
         passMarks: examData.passMarks ?? 0,
-  isPublished: examData.isPublished ?? false,
-  // When an exam is published in the exam builder, make it visible by default
-  isVisible: examData.isPublished ? true : false,
-  maxAttempts: examData.maxAttempts ?? 1,
+        isPublished: examData.isPublished ?? false,
+        // When an exam is published: SUPER_ADMIN makes it visible by default, EXAMINER makes it hidden
+        isVisible: examData.isPublished 
+          ? (session.user.role === "SUPER_ADMIN" ? true : false)
+          : false,
+        maxAttempts: examData.maxAttempts ?? -1,
         creatorId: session.user.id,
   classId: classIdToUse,
         courseId: examData.courseId,
@@ -223,6 +225,56 @@ export async function POST(request: NextRequest) {
         _count: { select: { questions: true, results: true } },
       },
     })
+
+    // Create notification if exam is published
+    if (examData.isPublished && exam.isVisible) {
+      try {
+        // Notify students and parents in the same class
+        const recipients = await prisma.user.findMany({
+          where: {
+            OR: [
+              { classId: exam.classId, role: "STUDENT" },
+              { 
+                role: "PARENT",
+                students: {
+                  some: { classId: exam.classId }
+                }
+              }
+            ]
+          },
+          select: { id: true, role: true }
+        })
+
+        // Create notifications for each recipient
+        const notificationPromises = recipients.map(recipient =>
+          prisma.notification.create({
+            data: {
+              type: "EXAM_PUBLISHED",
+              priority: "HIGH",
+              title: "New Exam Published",
+              message: `${exam.creator.name} has published a new exam: ${exam.title}. Subject: ${exam.subject}. You can now take this exam.`,
+              recipientId: recipient.id,
+              examId: exam.id,
+              createdById: session.user.id,
+              metadata: {
+                examTitle: exam.title,
+                subject: exam.subject,
+                duration: exam.duration,
+                totalMarks: exam.totalMarks,
+                className: exam.class.name,
+                courseName: exam.course.name
+              }
+            }
+          })
+        )
+
+        await Promise.allSettled(notificationPromises)
+        console.log(`Created notifications for ${recipients.length} users about new exam: ${exam.title}`)
+      } catch (notificationError) {
+        console.error("Error creating exam notification:", notificationError)
+        // Don't fail the exam creation if notification fails
+      }
+    }
 
     return NextResponse.json({ exam }, { status: 201 })
   } catch (error) {

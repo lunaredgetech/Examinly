@@ -10,6 +10,7 @@ import { Progress } from "@/components/ui/progress"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   BarChart3,
   Calendar,
@@ -39,6 +40,9 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import ExamRankings from "@/components/common/exam-rankings"
+import { LineChart as RechartsLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart as RechartsPieChart, Pie, Cell, Legend } from 'recharts'
+import ImprovementRecommendations from '@/components/student/improvement-recommendations'
+import { ImprovementRecommendationEngine } from '@/lib/improvement-engine'
 
 // Define types
 interface ExamResult {
@@ -77,6 +81,51 @@ interface SubjectPerformance {
   trend: "up" | "down" | "stable"
 }
 
+// Loading skeleton component for result cards
+const ResultCardSkeleton = () => (
+  <Card className="overflow-hidden">
+    <CardContent className="p-0">
+      <div className="grid grid-cols-1 md:grid-cols-5">
+        <div className="p-4 md:p-6 md:border-r">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-5 w-16" />
+              <Skeleton className="h-5 w-14" />
+            </div>
+            <Skeleton className="h-5 w-3/4" />
+            <Skeleton className="h-4 w-20" />
+          </div>
+        </div>
+        <div className="p-4 md:p-6 bg-muted/30 md:col-span-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="space-y-1">
+              <Skeleton className="h-4 w-10" />
+              <div className="flex items-baseline gap-2">
+                <Skeleton className="h-6 w-12" />
+                <Skeleton className="h-4 w-12" />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Skeleton className="h-4 w-10" />
+              <Skeleton className="h-6 w-8" />
+            </div>
+            <div className="space-y-1">
+              <Skeleton className="h-4 w-14" />
+              <div className="flex items-center">
+                <Skeleton className="h-4 w-4 mr-1 rounded-full" />
+                <Skeleton className="h-4 w-16" />
+              </div>
+            </div>
+            <div className="flex items-center justify-end">
+              <Skeleton className="h-9 w-24" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </CardContent>
+  </Card>
+)
+
 export default function StudentResults() {
   const { data: session } = useSession()
   const [results, setResults] = useState<ExamResult[]>([])
@@ -88,12 +137,16 @@ export default function StudentResults() {
   const [statusFilter, setStatusFilter] = useState("all")
   const [dateRangeFilter, setDateRangeFilter] = useState("all")
   const [sortBy, setSortBy] = useState("date-desc")
+  const [recommendations, setRecommendations] = useState<any[]>([])
+  const [loadingRecommendations, setLoadingRecommendations] = useState(false)
+  const [loading, setLoading] = useState(true)
 
   // Fetch real results for the logged in student
   useEffect(() => {
     let mounted = true
     async function load() {
       try {
+        setLoading(true)
         const res = await fetch('/api/student/results')
         if (!res.ok) throw new Error('Failed to load results')
         const data = await res.json()
@@ -103,11 +156,37 @@ export default function StudentResults() {
         if ((data.results || []).length > 0) setSelectedResult((data.results || [])[0])
       } catch (err) {
         console.error(err)
+      } finally {
+        if (mounted) setLoading(false)
       }
     }
     load()
     return () => { mounted = false }
   }, [])
+
+  // Load improvement recommendations
+  useEffect(() => {
+    async function loadRecommendations() {
+      if (!session?.user?.id) return
+      
+      try {
+        setLoadingRecommendations(true)
+        const response = await fetch('/api/student/recommendations')
+        if (response.ok) {
+          const data = await response.json()
+          setRecommendations(data.recommendations || [])
+        }
+      } catch (error) {
+        console.error('Failed to load recommendations:', error)
+      } finally {
+        setLoadingRecommendations(false)
+      }
+    }
+
+    if (session?.user?.id && results.length > 0) {
+      loadRecommendations()
+    }
+  }, [session?.user?.id, results])
   
   // Calculate subject performance statistics
   const subjectPerformance = useMemo(() => {
@@ -189,6 +268,59 @@ export default function StudentResults() {
     const failed = results.filter(r => r.status === "failed").length
     
     return { average, highest, passed, failed }
+  }, [results])
+
+  // Prepare chart data for score trend
+  const chartData = useMemo(() => {
+    return results
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .map((result, index) => ({
+        exam: `Exam ${index + 1}`,
+        date: new Date(result.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        score: result.percentage,
+        subject: result.subject,
+        title: result.title
+      }))
+  }, [results])
+
+  // Prepare grade distribution data
+  const gradeDistributionData = useMemo(() => {
+    const gradeCount = new Map<string, number>()
+    
+    results.forEach(result => {
+      const grade = result.grade || 'N/A'
+      gradeCount.set(grade, (gradeCount.get(grade) || 0) + 1)
+    })
+
+    const colors = {
+      'A': '#10b981', // emerald-500
+      'A+': '#059669', // emerald-600
+      'A-': '#34d399', // emerald-400
+      'B': '#3b82f6', // blue-500
+      'B+': '#2563eb', // blue-600
+      'B-': '#60a5fa', // blue-400
+      'C': '#f59e0b', // amber-500
+      'C+': '#d97706', // amber-600
+      'C-': '#fbbf24', // amber-400
+      'D': '#f97316', // orange-500
+      'D+': '#ea580c', // orange-600
+      'D-': '#fb923c', // orange-400
+      'F': '#ef4444', // red-500
+      'N/A': '#6b7280' // gray-500
+    }
+
+    return Array.from(gradeCount.entries())
+      .map(([grade, count]) => ({
+        grade,
+        count,
+        percentage: ((count / results.length) * 100).toFixed(1),
+        color: colors[grade as keyof typeof colors] || colors['N/A']
+      }))
+      .sort((a, b) => {
+        // Sort grades in logical order
+        const gradeOrder = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'F', 'N/A']
+        return gradeOrder.indexOf(a.grade) - gradeOrder.indexOf(b.grade)
+      })
   }, [results])
   
   // Get all unique subjects
@@ -340,9 +472,10 @@ export default function StudentResults() {
       </Card>
 
       <Tabs defaultValue="results" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-2 md:w-[400px]">
+        <TabsList className="grid w-full grid-cols-3 md:w-[600px]">
           <TabsTrigger value="results">Results</TabsTrigger>
           <TabsTrigger value="analytics">Analytics</TabsTrigger>
+          <TabsTrigger value="recommendations">Improvements</TabsTrigger>
         </TabsList>
         
         {/* Results Tab */}
@@ -445,70 +578,90 @@ export default function StudentResults() {
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {filteredResults.map(result => (
-                        <Card 
-                          key={result.id} 
-                          className={`overflow-hidden hover:border-emerald-200 cursor-pointer transition-all ${
-                            selectedResult?.id === result.id ? 'border-emerald-400 ring-1 ring-emerald-400' : ''
-                          }`}
-                          onClick={() => {
-                            setSelectedResult(result)
-                            setViewMode("detail")
-                          }}
-                        >
-                          <CardContent className="p-0">
-                            <div className="grid grid-cols-1 md:grid-cols-5">
-                              <div className="p-4 md:p-6 md:border-r">
-                                <div className="space-y-2">
-                                  <div className="flex items-center justify-between">
-                                    <Badge variant="outline">{result.subject}</Badge>
-                                    {getStatusBadge(result.status)}
-                                  </div>
-                                  <h3 className="text-base font-semibold">{result.title}</h3>
-                                  <p className="text-sm text-muted-foreground">{formatDate(result.date)}</p>
-                                </div>
-                              </div>
-                              <div className="p-4 md:p-6 bg-muted/30 md:col-span-4">
-                                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                                  <div className="space-y-1">
-                                    <p className="text-sm font-medium">Score</p>
-                                    <div className="flex items-baseline gap-2">
-                                      <span className="text-lg font-bold">{result.marksObtained}/{result.totalMarks}</span>
-                                      <span className="text-sm text-muted-foreground">({result.percentage.toFixed(1)}%)</span>
+                      {loading ? (
+                        // Show loading skeletons
+                        Array.from({ length: 3 }).map((_, index) => (
+                          <ResultCardSkeleton key={index} />
+                        ))
+                      ) : filteredResults.length === 0 ? (
+                        // Show empty state
+                        <div className="text-center py-12">
+                          <FileText className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+                          <h3 className="text-lg font-medium text-muted-foreground mb-2">No results found</h3>
+                          <p className="text-sm text-muted-foreground">
+                            {searchQuery || subjectFilter !== "all" || statusFilter !== "all" 
+                              ? "Try adjusting your filters or search criteria"
+                              : "You haven't taken any exams yet"
+                            }
+                          </p>
+                        </div>
+                      ) : (
+                        // Show actual results
+                        filteredResults.map(result => (
+                          <Card 
+                            key={result.id} 
+                            className={`overflow-hidden hover:border-emerald-200 cursor-pointer transition-all ${
+                              selectedResult?.id === result.id ? 'border-emerald-400 ring-1 ring-emerald-400' : ''
+                            }`}
+                            onClick={() => {
+                              setSelectedResult(result)
+                              setViewMode("detail")
+                            }}
+                          >
+                            <CardContent className="p-0">
+                              <div className="grid grid-cols-1 md:grid-cols-5">
+                                <div className="p-4 md:p-6 md:border-r">
+                                  <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                      <Badge variant="outline">{result.subject}</Badge>
+                                      {getStatusBadge(result.status)}
                                     </div>
-                                  </div>
-                                  <div className="space-y-1">
-                                    <p className="text-sm font-medium">Grade</p>
-                                    <span className={`text-lg font-bold ${getGradeColorClass(result.grade)}`}>
-                                      {result.grade}
-                                    </span>
-                                  </div>
-                                  <div className="space-y-1">
-                                    <p className="text-sm font-medium">Duration</p>
-                                    <div className="flex items-center text-sm">
-                                      <Clock className="mr-1 h-3.5 w-3.5 text-muted-foreground" />
-                                      {result.duration} minutes
-                                    </div>
-                                  </div>
-                                  <div className="flex items-center justify-end">
-                                    <Button 
-                                      variant="ghost" 
-                                      className="gap-1"
-                                      onClick={(e) => {
-                                        e.stopPropagation()
-                                        setSelectedResult(result)
-                                        setViewMode("detail")
-                                      }}
-                                    >
-                                      View Details <ChevronRight className="h-4 w-4" />
-                                    </Button>
+                                    <h3 className="text-base font-semibold">{result.title}</h3>
+                                    <p className="text-sm text-muted-foreground">{formatDate(result.date)}</p>
                                   </div>
                                 </div>
+                                <div className="p-4 md:p-6 bg-muted/30 md:col-span-4">
+                                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                    <div className="space-y-1">
+                                      <p className="text-sm font-medium">Score</p>
+                                      <div className="flex items-baseline gap-2">
+                                        <span className="text-lg font-bold">{result.marksObtained}/{result.totalMarks}</span>
+                                        <span className="text-sm text-muted-foreground">({result.percentage.toFixed(1)}%)</span>
+                                      </div>
+                                    </div>
+                                    <div className="space-y-1">
+                                      <p className="text-sm font-medium">Grade</p>
+                                      <span className={`text-lg font-bold ${getGradeColorClass(result.grade)}`}>
+                                        {result.grade}
+                                      </span>
+                                    </div>
+                                    <div className="space-y-1">
+                                      <p className="text-sm font-medium">Duration</p>
+                                      <div className="flex items-center text-sm">
+                                        <Clock className="mr-1 h-3.5 w-3.5 text-muted-foreground" />
+                                        {result.duration} minutes
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center justify-end">
+                                      <Button 
+                                        variant="ghost" 
+                                        className="gap-1"
+                                        onClick={(e) => {
+                                          e.stopPropagation()
+                                          setSelectedResult(result)
+                                          setViewMode("detail")
+                                        }}
+                                      >
+                                        View Details <ChevronRight className="h-4 w-4" />
+                                      </Button>
+                                    </div>
+                                  </div>
+                                </div>
                               </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      ))}
+                            </CardContent>
+                          </Card>
+                        ))
+                      )}
                     </div>
                   )}
                 </CardContent>
@@ -797,12 +950,59 @@ export default function StudentResults() {
               
               <div>
                 <h3 className="text-lg font-semibold mb-4">Score Trend</h3>
-                <div className="h-[300px] bg-muted/30 rounded-lg flex items-center justify-center">
-                  <div className="text-center text-muted-foreground">
-                    <BarChart2 className="h-16 w-16 mx-auto mb-2 opacity-50" />
-                    <p>Score trends chart would appear here</p>
-                    <p className="text-sm">Shows your performance over time</p>
-                  </div>
+                <div className="h-[300px] w-full">
+                  {chartData.length > 0 ? (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <RechartsLineChart data={chartData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                        <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                        <XAxis 
+                          dataKey="date" 
+                          tick={{ fontSize: 12 }}
+                          tickLine={{ stroke: '#9CA3AF' }}
+                        />
+                        <YAxis 
+                          domain={[0, 100]}
+                          tick={{ fontSize: 12 }}
+                          tickLine={{ stroke: '#9CA3AF' }}
+                          label={{ value: 'Score (%)', angle: -90, position: 'insideLeft' }}
+                        />
+                        <Tooltip 
+                          content={({ active, payload, label }) => {
+                            if (active && payload && payload.length) {
+                              const data = payload[0].payload
+                              return (
+                                <div className="bg-white p-3 border rounded-lg shadow-lg">
+                                  <p className="font-medium">{data.title}</p>
+                                  <p className="text-sm text-gray-600">{data.subject}</p>
+                                  <p className="text-sm text-gray-600">Date: {label}</p>
+                                  <p className="text-lg font-bold text-emerald-600">
+                                    Score: {data.score}%
+                                  </p>
+                                </div>
+                              )
+                            }
+                            return null
+                          }}
+                        />
+                        <Line 
+                          type="monotone" 
+                          dataKey="score" 
+                          stroke="#10b981" 
+                          strokeWidth={3}
+                          dot={{ fill: '#10b981', strokeWidth: 2, r: 5 }}
+                          activeDot={{ r: 8, fill: '#059669' }}
+                        />
+                      </RechartsLineChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="h-full bg-muted/30 rounded-lg flex items-center justify-center">
+                      <div className="text-center text-muted-foreground">
+                        <BarChart2 className="h-16 w-16 mx-auto mb-2 opacity-50" />
+                        <p>No exam data available yet</p>
+                        <p className="text-sm">Take some exams to see your score trend</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
               
@@ -836,20 +1036,73 @@ export default function StudentResults() {
                 
                 <div>
                   <h3 className="text-lg font-semibold mb-4">Grade Distribution</h3>
-                  <div className="h-[300px] bg-muted/30 rounded-lg flex items-center justify-center">
-                    <div className="text-center text-muted-foreground">
-                      <PieChart className="h-16 w-16 mx-auto mb-2 opacity-50" />
-                      <p>Grade distribution chart would appear here</p>
-                      <p className="text-sm">Shows the breakdown of your grades</p>
-                    </div>
+                  <div className="h-[300px] w-full">
+                    {gradeDistributionData.length > 0 ? (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <RechartsPieChart>
+                          <Pie
+                            data={gradeDistributionData}
+                            cx="50%"
+                            cy="50%"
+                            outerRadius={80}
+                            innerRadius={40}
+                            paddingAngle={2}
+                            dataKey="count"
+                          >
+                            {gradeDistributionData.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.color} />
+                            ))}
+                          </Pie>
+                          <Tooltip 
+                            content={({ active, payload }) => {
+                              if (active && payload && payload.length) {
+                                const data = payload[0].payload
+                                return (
+                                  <div className="bg-white p-3 border rounded-lg shadow-lg">
+                                    <p className="font-medium">Grade: {data.grade}</p>
+                                    <p className="text-sm">Count: {data.count} exam{data.count !== 1 ? 's' : ''}</p>
+                                    <p className="text-sm">Percentage: {data.percentage}%</p>
+                                  </div>
+                                )
+                              }
+                              return null
+                            }}
+                          />
+                          <Legend 
+                            verticalAlign="bottom" 
+                            height={36}
+                            formatter={(value, entry) => {
+                              if (!entry || !entry.payload) return value
+                              const data = entry.payload as any
+                              if (!data.grade || data.count === undefined) return value
+                              return (
+                                <span style={{ color: entry.color, fontWeight: 500 }}>
+                                  {data.grade} ({data.count})
+                                </span>
+                              )
+                            }}
+                          />
+                        </RechartsPieChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <div className="h-full bg-muted/30 rounded-lg flex items-center justify-center">
+                        <div className="text-center text-muted-foreground">
+                          <PieChart className="h-16 w-16 mx-auto mb-2 opacity-50" />
+                          <p>No grade data available yet</p>
+                          <p className="text-sm">Complete some exams to see your grade distribution</p>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
               
               <div>
                 <h3 className="text-lg font-semibold mb-4">Topic Analysis</h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[600px] border-collapse">
+                
+                {/* Desktop Table View */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full border-collapse">
                     <thead>
                       <tr className="border-b">
                         <th className="text-left py-3 font-medium">Topic</th>
@@ -898,76 +1151,110 @@ export default function StudentResults() {
                     </tbody>
                   </table>
                 </div>
+
+                {/* Mobile Card View */}
+                <div className="md:hidden space-y-3">
+                  <div className="bg-white dark:bg-gray-800 rounded-lg border p-4">
+                    <div className="flex justify-between items-start mb-2">
+                      <h4 className="font-medium">Algebra</h4>
+                      <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Strong</Badge>
+                    </div>
+                    <div className="grid grid-cols-3 gap-4 text-sm">
+                      <div><span className="text-gray-500">Questions:</span> 18</div>
+                      <div><span className="text-gray-500">Correct:</span> 15</div>
+                      <div><span className="text-gray-500">Accuracy:</span> 83%</div>
+                    </div>
+                  </div>
+                  
+                  <div className="bg-white dark:bg-gray-800 rounded-lg border p-4">
+                    <div className="flex justify-between items-start mb-2">
+                      <h4 className="font-medium">Geometry</h4>
+                      <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">Average</Badge>
+                    </div>
+                    <div className="grid grid-cols-3 gap-4 text-sm">
+                      <div><span className="text-gray-500">Questions:</span> 14</div>
+                      <div><span className="text-gray-500">Correct:</span> 9</div>
+                      <div><span className="text-gray-500">Accuracy:</span> 64%</div>
+                    </div>
+                  </div>
+                  
+                  <div className="bg-white dark:bg-gray-800 rounded-lg border p-4">
+                    <div className="flex justify-between items-start mb-2">
+                      <h4 className="font-medium">Grammar</h4>
+                      <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">Average</Badge>
+                    </div>
+                    <div className="grid grid-cols-3 gap-4 text-sm">
+                      <div><span className="text-gray-500">Questions:</span> 20</div>
+                      <div><span className="text-gray-500">Correct:</span> 12</div>
+                      <div><span className="text-gray-500">Accuracy:</span> 60%</div>
+                    </div>
+                  </div>
+                  
+                  <div className="bg-white dark:bg-gray-800 rounded-lg border p-4">
+                    <div className="flex justify-between items-start mb-2">
+                      <h4 className="font-medium">Chemistry</h4>
+                      <Badge className="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">Weak</Badge>
+                    </div>
+                    <div className="grid grid-cols-3 gap-4 text-sm">
+                      <div><span className="text-gray-500">Questions:</span> 15</div>
+                      <div><span className="text-gray-500">Correct:</span> 7</div>
+                      <div><span className="text-gray-500">Accuracy:</span> 47%</div>
+                    </div>
+                  </div>
+                  
+                  <div className="bg-white dark:bg-gray-800 rounded-lg border p-4">
+                    <div className="flex justify-between items-start mb-2">
+                      <h4 className="font-medium">Computer Science</h4>
+                      <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Strong</Badge>
+                    </div>
+                    <div className="grid grid-cols-3 gap-4 text-sm">
+                      <div><span className="text-gray-500">Questions:</span> 25</div>
+                      <div><span className="text-gray-500">Correct:</span> 22</div>
+                      <div><span className="text-gray-500">Accuracy:</span> 88%</div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </CardContent>
-            <CardFooter className="flex justify-between border-t pt-6">
-              <Button variant="outline">
-                <Download className="mr-2 h-4 w-4" /> Export Analytics
+            <CardFooter className="flex flex-col sm:flex-row gap-3 sm:justify-between border-t pt-6">
+              <Button variant="outline" className="w-full sm:w-auto min-h-[44px] touch-manipulation">
+                <Download className="mr-2 h-4 w-4" /> 
+                <span className="hidden xs:inline">Export Analytics</span>
+                <span className="xs:hidden">Export</span>
               </Button>
-              <Button variant="outline">
-                <Printer className="mr-2 h-4 w-4" /> Print Report
+              <Button variant="outline" className="w-full sm:w-auto min-h-[44px] touch-manipulation">
+                <Printer className="mr-2 h-4 w-4" /> 
+                <span className="hidden xs:inline">Print Report</span>
+                <span className="xs:hidden">Print</span>
               </Button>
             </CardFooter>
           </Card>
-          
-          <Card>
-            <CardHeader>
-              <CardTitle>Improvement Recommendations</CardTitle>
-              <CardDescription>Personalized recommendations based on your performance</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="p-4 border rounded-lg bg-muted/30">
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="h-10 w-10 rounded-full bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center text-emerald-600 dark:text-emerald-300">
-                      <BookOpen className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-base font-medium">Chemistry - Periodic Table</h4>
-                      <p className="text-sm text-muted-foreground">Focus on element properties and periodic trends</p>
-                    </div>
-                  </div>
-                  <div className="ml-13 pl-13">
-                    <p className="text-sm mb-3">Based on your performance in the Chemistry exam, we recommend:</p>
-                    <ul className="list-disc pl-5 space-y-1 text-sm mb-3">
-                      <li>Review the properties of elements in each group</li>
-                      <li>Practice identifying patterns in the periodic table</li>
-                      <li>Study electron configurations and their relationship to element behavior</li>
-                    </ul>
-                    <div className="flex flex-wrap gap-2 mt-2">
-                      <Button size="sm" variant="outline">View Resources</Button>
-                      <Button size="sm" variant="outline">Practice Tests</Button>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="p-4 border rounded-lg bg-muted/30">
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="h-10 w-10 rounded-full bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center text-emerald-600 dark:text-emerald-300">
-                      <BookOpen className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-base font-medium">Mathematics - Calculus Basics</h4>
-                      <p className="text-sm text-muted-foreground">Strengthen core calculus concepts</p>
-                    </div>
-                  </div>
-                  <div className="ml-13 pl-13">
-                    <p className="text-sm mb-3">Your calculus exam results show significant room for improvement:</p>
-                    <ul className="list-disc pl-5 space-y-1 text-sm mb-3">
-                      <li>Work through basic limit examples step by step</li>
-                      <li>Practice derivative rules with multiple examples</li>
-                      <li>Connect calculus concepts to real-world applications</li>
-                      <li>Schedule a tutoring session to address fundamental gaps</li>
-                    </ul>
-                    <div className="flex flex-wrap gap-2 mt-2">
-                      <Button size="sm" variant="outline">View Resources</Button>
-                      <Button size="sm" variant="outline">Schedule Tutoring</Button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+        </TabsContent>
+
+        {/* Recommendations Tab */}
+        <TabsContent value="recommendations" className="space-y-6">
+          <div className="grid grid-cols-1 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingUp className="h-5 w-5 text-emerald-600" />
+                  Personalized Improvement Recommendations
+                </CardTitle>
+                <CardDescription>
+                  AI-powered suggestions to help you improve your academic performance based on your exam history and performance patterns.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {session?.user?.id && (
+                  <ImprovementRecommendations 
+                    studentId={session.user.id}
+                    recommendations={recommendations}
+                    isLoading={loadingRecommendations}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
       </Tabs>
     </div>

@@ -167,8 +167,9 @@ export async function PUT(
     const questionsPayload = updateData.questions ?? null
 
     // If caller sets isPublished true and did not specify isVisible, make it visible by default
+    // But for EXAMINER role, keep it hidden even when published
     if ((updateData as any).isPublished === true && (updateData as any).isVisible === undefined) {
-      finalUpdateData.isVisible = true
+      finalUpdateData.isVisible = session.user.role === "SUPER_ADMIN" ? true : false
     }
 
     const updatedExam = await prisma.$transaction(async (tx) => {

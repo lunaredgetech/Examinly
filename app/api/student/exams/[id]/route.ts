@@ -48,8 +48,8 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     const scheduleOverride = exam.schedules && exam.schedules.length > 0 ? exam.schedules[0] : null
     const timeLimit = examSettings.timeLimit ?? scheduleOverride?.timeLimit ?? exam.duration ?? null
     const proctoring = examSettings.proctoring ?? false
-    const maxAttempts = examSettings.maxAttempts ?? exam.maxAttempts ?? 1
-    const allowRetake = examSettings.allowRetake ?? (maxAttempts > 1)
+    const maxAttempts = examSettings.maxAttempts ?? exam.maxAttempts ?? -1
+    const allowRetake = examSettings.allowRetake ?? (maxAttempts > 1 || maxAttempts === -1)
 
     const payload = {
       exam: {

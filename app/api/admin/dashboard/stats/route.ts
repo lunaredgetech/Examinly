@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { Role } from "@prisma/client"
 
+export const dynamic = 'force-dynamic'
+
 export async function GET(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
@@ -257,6 +259,30 @@ export async function GET(req: NextRequest) {
     // Calculate revenue growth (mock for now)
     const revenueGrowth = 12 // Mock 12% growth
 
+    // Get exam subject distribution
+    const examSubjectDistribution = await prisma.exam.groupBy({
+      by: ['subject'],
+      where: institutionId ? {
+        creator: { institutionId }
+      } : {},
+      _count: {
+        subject: true
+      },
+      orderBy: {
+        _count: {
+          subject: 'desc'
+        }
+      }
+    })
+
+    // Format subject distribution with percentages
+    const totalExamsForDistribution = examSubjectDistribution.reduce((sum, item) => sum + item._count.subject, 0)
+    const subjectDistribution = examSubjectDistribution.map(item => ({
+      subject: item.subject || 'Other Subjects',
+      count: item._count.subject,
+      percentage: totalExamsForDistribution > 0 ? ((item._count.subject / totalExamsForDistribution) * 100).toFixed(1) : '0.0'
+    }))
+
     return NextResponse.json({
       totalUsers,
       totalInstitutions,
@@ -278,7 +304,8 @@ export async function GET(req: NextRequest) {
       newStudentsThisMonth,
       newUsersThisWeek,
       examSubmissionsThisWeek,
-      revenueGrowth
+      revenueGrowth,
+      subjectDistribution
     })
 
   } catch (error) {

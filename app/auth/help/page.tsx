@@ -61,7 +61,7 @@ export default function AuthHelpPage() {
             <li>You're using the correct login method for your account type</li>
             <li>Your email/phone/username is spelled correctly</li>
             <li>Your password is correct (passwords are case-sensitive)</li>
-            <li>You're logging in as the correct user type (Admin, Parent, or Student)</li>
+            <li>You're logging in as the correct user type (Admin, Parent/Guardian, or Student)</li>
           </ul>
         </div>
       ),
@@ -71,7 +71,7 @@ export default function AuthHelpPage() {
       content: (
         <div>
           <p><strong>Admin/Examiner/Institution Admin:</strong> Always use email + password</p>
-          <p><strong>Parent:</strong> Use email + password OR phone + password</p>
+          <p><strong>Parent/Guardian:</strong> Use email + password OR phone + password</p>
           <p><strong>Student:</strong> Always use username + password</p>
           <p className="mt-3">If you're unsure about your account type, contact your administrator.</p>
         </div>

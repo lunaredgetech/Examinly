@@ -22,9 +22,9 @@ export async function PUT(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Only admins and examiners can update schedules
-    if (!["SUPER_ADMIN", "EXAMINER", "INSTITUTION_ADMIN"].includes(session.user.role)) {
-      return NextResponse.json({ error: "Permission denied" }, { status: 403 })
+    // Only SUPER_ADMIN can update schedules (examiners cannot access schedules page)
+    if (session.user.role !== "SUPER_ADMIN") {
+      return NextResponse.json({ error: "Permission denied. Only Super Admins can manage schedules." }, { status: 403 })
     }
 
     const scheduleId = params.id
@@ -50,7 +50,7 @@ export async function PUT(
     // Update exam with new scheduling data
     const updateData: any = {}
     if (validatedData.isVisible !== undefined) {
-      updateData.isPublished = validatedData.isVisible
+      updateData.isVisible = validatedData.isVisible
     }
     // Note: In a full implementation, you'd also update:
     // if (validatedData.examDate) updateData.examDate = validatedData.examDate
@@ -78,10 +78,12 @@ export async function PUT(
     })
 
     let status: "draft" | "scheduled" | "released" | "active" | "completed" | "cancelled" = "draft"
-    if (updatedExam.isPublished) {
+    if (updatedExam.isVisible && updatedExam.isPublished) {
       status = resultCount > 0 ? "completed" : "released"
-    } else {
+    } else if (updatedExam.isPublished) {
       status = "scheduled"
+    } else {
+      status = "draft"
     }
 
     // Return updated schedule data
@@ -97,7 +99,7 @@ export async function PUT(
       duration: updatedExam.duration,
       totalStudents: 35, // Mock value
       status,
-      isVisible: updatedExam.isPublished,
+      isVisible: updatedExam.isVisible,
       createdBy: creatorInfo?.name || 'Unknown',
       description: updatedExam.description,
     }

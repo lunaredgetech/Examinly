@@ -72,9 +72,13 @@ export const authOptions: NextAuthOptions = {
             throw new Error("Invalid credentials")
           }
 
-          // Role-based validation
+          // Role-based validation - allow admin types to login regardless of specific role
           if (role && user.role !== role) {
-            throw new Error("Invalid role for this login method")
+            // Allow admin types to login with admin tab
+            const adminRoles = ["SUPER_ADMIN", "EXAMINER", "INSTITUTION_ADMIN"]
+            if (!(role === "SUPER_ADMIN" && adminRoles.includes(user.role))) {
+              throw new Error("Invalid role for this login method")
+            }
           }
 
           // Additional validation based on role
@@ -154,6 +158,7 @@ export const authOptions: NextAuthOptions = {
           session.user.email = dbUser.email
           session.user.phone = dbUser.phone
           session.user.username = dbUser.username
+          session.user.parentType = (dbUser as any).parentType
           session.user.institutionId = dbUser.institutionId
           session.user.parentId = dbUser.parentId
           session.user.classId = dbUser.classId

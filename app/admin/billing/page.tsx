@@ -23,7 +23,15 @@ import {
   ArrowUpRight,
   Clock,
   Wallet,
-  BarChart3
+  BarChart3,
+  Settings,
+  Plus,
+  Edit,
+  Trash2,
+  EyeOff,
+  XCircle,
+  PlusCircle,
+  Pencil
 } from "lucide-react"
 import { format, subDays } from "date-fns"
 
@@ -71,6 +79,10 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Switch } from "@/components/ui/switch"
+import { Separator } from "@/components/ui/separator"
 
 // Define types
 interface Transaction {
@@ -95,6 +107,448 @@ interface SubscriptionPlan {
   startDate: Date
   nextBillingDate: Date
   features: string[]
+}
+
+interface AdminSubscriptionPlan {
+  id: string
+  name: string
+  description: string
+  interval: "MONTHLY" | "QUARTERLY" | "YEARLY"
+  intervalCount: number
+  price: number
+  currency: string
+  maxStudents: number
+  examAccess: boolean
+  studyMaterialAccess: boolean
+  practiceTestAccess: boolean
+  prioritySupport: boolean
+  advancedAnalytics: boolean
+  isActive: boolean
+  isVisible: boolean
+  sortOrder: number
+  trialDays: number
+  createdAt: Date
+  updatedAt: Date
+  activeSubscriptions: number
+}
+
+interface Invoice {
+  id: string
+  invoiceNumber: string
+  institution: string
+  amount: number
+  status: "PAID" | "PENDING" | "OVERDUE"
+  date: Date
+  dueDate: Date
+}
+
+interface PaymentMethod {
+  id: string
+  type: "credit_card" | "bank_account" | "mobile_money"
+  details: {
+    name?: string
+    last4?: string
+    expiry?: string
+    bank?: string
+    accountNumber?: string
+    phone?: string
+  }
+  isDefault: boolean
+}
+
+// Plans Tab Component
+function PlansTabContent() {
+  const [plans, setPlans] = useState<AdminSubscriptionPlan[]>([])
+  const [loading, setLoading] = useState(true)
+  const [searchTerm, setSearchTerm] = useState("")
+  const [filterStatus, setFilterStatus] = useState<"all" | "active" | "inactive">("all")
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [selectedPlan, setSelectedPlan] = useState<AdminSubscriptionPlan | null>(null)
+
+  // Format currency helper function
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-KE', {
+      style: 'currency',
+      currency: 'KES',
+      minimumFractionDigits: 2
+    }).format(amount);
+  }
+
+  useEffect(() => {
+    const fetchPlans = async () => {
+      try {
+        const response = await fetch('/api/admin/subscription-plans')
+        if (response.ok) {
+          const data = await response.json()
+          setPlans(data.plans || [])
+        }
+      } catch (error) {
+        console.error('Error fetching plans:', error)
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchPlans()
+  }, [])
+
+  const filteredPlans = plans.filter(plan => {
+    const matchesSearch = plan.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         plan.description.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesStatus = filterStatus === "all" || 
+                         (filterStatus === "active" && plan.isActive) ||
+                         (filterStatus === "inactive" && !plan.isActive)
+    return matchesSearch && matchesStatus
+  })
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-medium">Subscription Plans</h3>
+          <p className="text-sm text-muted-foreground">
+            Create and manage subscription plans for your customers
+          </p>
+        </div>
+        <Button onClick={() => setIsCreateModalOpen(true)} className="gap-2">
+          <Plus className="h-4 w-4" />
+          Create Plan
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search plans..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-8"
+          />
+        </div>
+        <Select value={filterStatus} onValueChange={(value) => setFilterStatus(value as "all" | "active" | "inactive")}>
+          <SelectTrigger className="w-32">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Plans</SelectItem>
+            <SelectItem value="active">Active</SelectItem>
+            <SelectItem value="inactive">Inactive</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <Card>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Plan Name</TableHead>
+              <TableHead>Pricing</TableHead>
+              <TableHead>Features</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Subscribers</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={6} className="h-24 text-center">
+                  Loading plans...
+                </TableCell>
+              </TableRow>
+            ) : filteredPlans.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6} className="h-24 text-center">
+                  No plans found.
+                </TableCell>
+              </TableRow>
+            ) : (
+              filteredPlans.map((plan) => (
+                <TableRow key={plan.id}>
+                  <TableCell>
+                    <div>
+                      <div className="font-medium">{plan.name}</div>
+                      <div className="text-sm text-muted-foreground">{plan.description}</div>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div>
+                      <div className="font-medium">{formatCurrency(Number(plan.price))}</div>
+                      <div className="text-sm text-muted-foreground">per {plan.interval.toLowerCase()}</div>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="text-sm">
+                      <div>Max {plan.maxStudents} students</div>
+                      <div>
+                        {[
+                          plan.examAccess && "Exams",
+                          plan.studyMaterialAccess && "Study Materials",
+                          plan.practiceTestAccess && "Practice Tests",
+                          plan.prioritySupport && "Priority Support"
+                        ].filter(Boolean).join(", ")}
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={plan.isActive ? "default" : "secondary"}>
+                      {plan.isActive ? "Active" : "Inactive"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>{plan.activeSubscriptions}</TableCell>
+                  <TableCell className="text-right">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon">
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setSelectedPlan(plan)}>
+                          <Eye className="mr-2 h-4 w-4" />
+                          View Details
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>
+                          <Edit className="mr-2 h-4 w-4" />
+                          Edit Plan
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem className="text-red-600">
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          Delete Plan
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </Card>
+    </div>
+  )
+}
+
+// Invoices Tab Component
+function InvoicesTabContent() {
+  const [invoices, setInvoices] = useState<Invoice[]>([])
+  const [loading, setLoading] = useState(true)
+
+  // Format currency helper function
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-KE', {
+      style: 'currency',
+      currency: 'KES',
+      minimumFractionDigits: 2
+    }).format(amount);
+  }
+
+  useEffect(() => {
+    // Mock data for now
+    setTimeout(() => {
+      setInvoices([
+        {
+          id: "inv_1",
+          invoiceNumber: "INV-2025-001",
+          institution: "Springfield High School",
+          amount: 499.99,
+          status: "PAID",
+          date: subDays(new Date(), 5),
+          dueDate: subDays(new Date(), 0)
+        },
+        {
+          id: "inv_2",
+          invoiceNumber: "INV-2025-002",
+          institution: "Riverdale Academy",
+          amount: 199.99,
+          status: "PENDING",
+          date: subDays(new Date(), 2),
+          dueDate: new Date()
+        }
+      ])
+      setLoading(false)
+    }, 500)
+  }, [])
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-medium">Invoices</h3>
+          <p className="text-sm text-muted-foreground">
+            Manage and track all billing invoices
+          </p>
+        </div>
+      </div>
+
+      <Card>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Invoice</TableHead>
+              <TableHead>Institution</TableHead>
+              <TableHead>Amount</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Date</TableHead>
+              <TableHead>Due Date</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={7} className="h-24 text-center">
+                  Loading invoices...
+                </TableCell>
+              </TableRow>
+            ) : (
+              invoices.map((invoice) => (
+                <TableRow key={invoice.id}>
+                  <TableCell className="font-medium">{invoice.invoiceNumber}</TableCell>
+                  <TableCell>{invoice.institution}</TableCell>
+                  <TableCell>{formatCurrency(invoice.amount)}</TableCell>
+                  <TableCell>
+                    <Badge variant={invoice.status === "PAID" ? "default" : 
+                                   invoice.status === "PENDING" ? "outline" : "destructive"}>
+                      {invoice.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>{format(invoice.date, 'MMM dd, yyyy')}</TableCell>
+                  <TableCell>{format(invoice.dueDate, 'MMM dd, yyyy')}</TableCell>
+                  <TableCell className="text-right">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon">
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem>
+                          <Eye className="mr-2 h-4 w-4" />
+                          View Invoice
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>
+                          <Download className="mr-2 h-4 w-4" />
+                          Download PDF
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </Card>
+    </div>
+  )
+}
+
+// Payment Methods Tab Component
+function PaymentMethodsTabContent() {
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    // Mock data for now
+    setTimeout(() => {
+      setPaymentMethods([
+        {
+          id: "pm_1",
+          type: "credit_card",
+          details: {
+            name: "Visa ending in 4242",
+            last4: "4242",
+            expiry: "12/26"
+          },
+          isDefault: true
+        },
+        {
+          id: "pm_2",
+          type: "mobile_money",
+          details: {
+            name: "M-Pesa",
+            phone: "+254712345678"
+          },
+          isDefault: false
+        }
+      ])
+      setLoading(false)
+    }, 500)
+  }, [])
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-medium">Payment Methods</h3>
+          <p className="text-sm text-muted-foreground">
+            Manage accepted payment methods and configurations
+          </p>
+        </div>
+        <Button className="gap-2">
+          <PlusCircle className="h-4 w-4" />
+          Add Payment Method
+        </Button>
+      </div>
+
+      <div className="grid gap-4">
+        {loading ? (
+          <Card>
+            <CardContent className="pt-6">
+              <div className="text-center">Loading payment methods...</div>
+            </CardContent>
+          </Card>
+        ) : (
+          paymentMethods.map((method) => (
+            <Card key={method.id}>
+              <CardContent className="pt-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
+                      <CreditCard className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="font-medium">{method.details.name}</div>
+                      <div className="text-sm text-muted-foreground">
+                        {method.type.replace('_', ' ').toUpperCase()}
+                        {method.isDefault && " • Default"}
+                      </div>
+                    </div>
+                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon">
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem>
+                        <Pencil className="mr-2 h-4 w-4" />
+                        Edit
+                      </DropdownMenuItem>
+                      {!method.isDefault && (
+                        <DropdownMenuItem>
+                          <CheckCircle className="mr-2 h-4 w-4" />
+                          Set as Default
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem className="text-red-600">
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Remove
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </CardContent>
+            </Card>
+          ))
+        )}
+      </div>
+    </div>
+  )
 }
 
 export default function BillingPage() {
@@ -130,7 +584,13 @@ export default function BillingPage() {
     const fetchBillingData = async () => {
       try {
         setLoading(true);
-        const response = await fetch('/admin/billing');
+        const params = new URLSearchParams({
+          dateRange: dateFilter === "today" ? "1" : dateFilter === "week" ? "7" : dateFilter === "month" ? "30" : "365",
+          status: statusFilter,
+          category: categoryFilter
+        });
+        
+        const response = await fetch(`/api/admin/billing?${params}`);
         
         if (!response.ok) {
           throw new Error(`HTTP error! Status: ${response.status}`);
@@ -142,129 +602,81 @@ export default function BillingPage() {
       } catch (err) {
         console.error('Error fetching billing data:', err);
         setError('Failed to load billing data. Please try again later.');
+        // Fallback to mock data on error for development
+        setBillingData({
+          transactions: [],
+          subscriptions: [],
+          stats: {
+            totalRevenue: 0,
+            activeSubscriptions: 0,
+            pendingPayments: 0,
+            revenueGrowth: 0
+          }
+        });
       } finally {
         setLoading(false);
       }
     };
     
-    // Use mock data instead of API call for now
-    setTimeout(() => {
-      setBillingData({
-        transactions: [
-          {
-            id: "t1",
-            transactionId: "TRX-12345-ABCDE",
-            institution: "Springfield High School",
-            amount: 499.99,
-            status: "completed",
-            date: subDays(new Date(), 2),
-            method: "Credit Card",
-            description: "Annual subscription payment",
-            category: "subscription"
-          },
-          {
-            id: "t2",
-            transactionId: "TRX-67890-FGHIJ",
-            institution: "Riverdale Academy",
-            amount: 199.99,
-            status: "completed",
-            date: subDays(new Date(), 5),
-            method: "Bank Transfer",
-            description: "Monthly subscription payment",
-            category: "subscription"
-          },
-          {
-            id: "t3",
-            transactionId: "TRX-24680-KLMNO",
-            institution: "Cedar Valley Institute",
-            amount: 349.50,
-            status: "pending",
-            date: subDays(new Date(), 1),
-            method: "PayPal",
-            description: "Exam fee for 30 students",
-            category: "exam"
-          },
-          {
-            id: "t4",
-            transactionId: "TRX-13579-PQRST",
-            institution: "Westlake College",
-            amount: 599.99,
-            status: "completed",
-            date: subDays(new Date(), 10),
-            method: "Credit Card",
-            description: "Annual subscription payment",
-            category: "subscription"
-          },
-          {
-            id: "t5",
-            transactionId: "TRX-97531-UVWXY",
-            institution: "Green Hills School",
-            amount: 149.99,
-            status: "failed",
-            date: subDays(new Date(), 3),
-            method: "Credit Card",
-            description: "Monthly subscription payment",
-            category: "subscription"
-          }
-        ],
-        subscriptions: [
-          {
-            id: "s1",
-            name: "Professional Plan",
-            institution: "Springfield High School",
-            billingCycle: "annually",
-            amount: 499.99,
-            status: "active",
-            startDate: subDays(new Date(), 60),
-            nextBillingDate: subDays(new Date(), -303),
-            features: ["Unlimited exams", "100 students", "Advanced analytics", "24/7 support"]
-          },
-          {
-            id: "s2",
-            name: "Standard Plan",
-            institution: "Riverdale Academy",
-            billingCycle: "monthly",
-            amount: 199.99,
-            status: "active",
-            startDate: subDays(new Date(), 30),
-            nextBillingDate: subDays(new Date(), 0),
-            features: ["50 exams/month", "50 students", "Basic analytics", "Email support"]
-          },
-          {
-            id: "s3",
-            name: "Enterprise Plan",
-            institution: "Cedar Valley Institute",
-            billingCycle: "annually",
-            amount: 999.99,
-            status: "suspended",
-            startDate: subDays(new Date(), 90),
-            nextBillingDate: subDays(new Date(), -275),
-            features: ["Unlimited everything", "Custom branding", "API access", "Dedicated support"]
-          }
-        ],
-        stats: {
-          totalRevenue: 35250.75,
-          activeSubscriptions: 42,
-          pendingPayments: 5,
-          revenueGrowth: 15.8
-        }
-      });
-      setLoading(false);
-    }, 1000);
-  }, []);
+    fetchBillingData();
+  }, [dateFilter, statusFilter, categoryFilter]);
   
-  // Use the data from mock data
+  // Format currency helper function
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-KE', {
+      style: 'currency',
+      currency: 'KES',
+      minimumFractionDigits: 2
+    }).format(amount);
+  }
+
+  // Use the data from API response
   const transactions = billingData.transactions;
   const subscriptions = billingData.subscriptions;
   const stats = billingData.stats;
 
-  // Format currency
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2
-    }).format(amount);
+  // Loading state
+  if (loading) {
+    return (
+      <div className="container mx-auto p-6 space-y-8">
+        <div className="flex flex-col gap-4">
+          <h1 className="text-3xl font-bold">Billing & Payments</h1>
+          <p className="text-muted-foreground">
+            Loading billing data...
+          </p>
+        </div>
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+          {[...Array(4)].map((_, i) => (
+            <Card key={i} className="animate-pulse">
+              <CardHeader className="space-y-2">
+                <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+              </CardHeader>
+              <CardContent>
+                <div className="h-8 bg-gray-200 rounded mb-2"></div>
+                <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="container mx-auto p-6 space-y-8">
+        <div className="flex flex-col gap-4">
+          <h1 className="text-3xl font-bold">Billing & Payments</h1>
+        </div>
+        <div className="flex flex-col items-center justify-center h-[400px] text-center">
+          <AlertCircle className="h-12 w-12 text-red-500 mb-4" />
+          <h2 className="text-2xl font-semibold mb-2">Error Loading Data</h2>
+          <p className="text-gray-500 mb-4">{error}</p>
+          <Button onClick={() => window.location.reload()}>Try Again</Button>
+        </div>
+      </div>
+    );
   }
 
   // Filter transactions based on selected filters
@@ -318,30 +730,7 @@ export default function BillingPage() {
     );
   }
 
-  if (loading) {
-    return (
-      <div className="container mx-auto p-6">
-        <div className="flex h-[70vh] w-full items-center justify-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
-        </div>
-      </div>
-    );
-  }
 
-  if (error) {
-    return (
-      <div className="container mx-auto p-6">
-        <div className="flex h-[70vh] w-full items-center justify-center">
-          <div className="flex flex-col items-center text-center">
-            <AlertCircle className="h-12 w-12 text-red-500 mb-4" />
-            <h2 className="text-2xl font-semibold mb-2">Error Loading Data</h2>
-            <p className="text-gray-500 mb-4">{error}</p>
-            <Button onClick={() => window.location.reload()}>Try Again</Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="container mx-auto p-6 space-y-8">
@@ -411,11 +800,13 @@ export default function BillingPage() {
       </div>
 
       <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full md:w-auto grid-cols-2 md:grid-cols-4">
+        <TabsList className="grid w-full md:w-auto grid-cols-3 md:grid-cols-6">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
           <TabsTrigger value="subscriptions">Subscriptions</TabsTrigger>
-          <TabsTrigger value="analytics">Analytics</TabsTrigger>
+          <TabsTrigger value="plans">Plans</TabsTrigger>
+          <TabsTrigger value="invoices">Invoices</TabsTrigger>
+          <TabsTrigger value="payment-methods">Payment Methods</TabsTrigger>
         </TabsList>
 
         {/* Overview Tab */}
@@ -538,7 +929,7 @@ export default function BillingPage() {
                   </div>
                   
                   <div className="flex gap-2">
-                    <Select value={dateFilter} onValueChange={setDateFilter}>
+                    <Select value={dateFilter} onValueChange={(value) => setDateFilter(value)}>
                       <SelectTrigger className="w-[120px]">
                         <SelectValue placeholder="Date" />
                       </SelectTrigger>
@@ -550,7 +941,7 @@ export default function BillingPage() {
                       </SelectContent>
                     </Select>
                     
-                    <Select value={statusFilter} onValueChange={setStatusFilter}>
+                    <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value)}>
                       <SelectTrigger className="w-[120px]">
                         <SelectValue placeholder="Status" />
                       </SelectTrigger>
@@ -562,7 +953,7 @@ export default function BillingPage() {
                       </SelectContent>
                     </Select>
                     
-                    <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                    <Select value={categoryFilter} onValueChange={(value) => setCategoryFilter(value)}>
                       <SelectTrigger className="w-[140px]">
                         <SelectValue placeholder="Category" />
                       </SelectTrigger>
@@ -749,27 +1140,22 @@ export default function BillingPage() {
           </Card>
         </TabsContent>
 
-        {/* Analytics Tab */}
-        <TabsContent value="analytics" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Revenue Analytics</CardTitle>
-              <CardDescription>
-                Visualize your payment trends and revenue analytics
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-6">
-              <div className="flex flex-col items-center justify-center h-[400px] text-center">
-                <PieChart className="h-16 w-16 text-muted-foreground mb-4" />
-                <h3 className="text-xl font-medium mb-2">Analytics Coming Soon</h3>
-                <p className="text-muted-foreground max-w-md">
-                  We're working on building detailed analytics for your payment data. 
-                  This feature will be available in an upcoming update.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+        {/* Plans Tab */}
+        <TabsContent value="plans" className="space-y-6">
+          <PlansTabContent />
         </TabsContent>
+
+        {/* Invoices Tab */}
+        <TabsContent value="invoices" className="space-y-6">
+          <InvoicesTabContent />
+        </TabsContent>
+
+        {/* Payment Methods Tab */}
+        <TabsContent value="payment-methods" className="space-y-6">
+          <PaymentMethodsTabContent />
+        </TabsContent>
+
+
       </Tabs>
     </div>
   )

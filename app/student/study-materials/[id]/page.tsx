@@ -1,7 +1,12 @@
 import { prisma } from '@/lib/prisma'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { checkSubscriptionAccess } from '@/lib/subscription-access'
 import Link from 'next/link'
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Lock, CreditCard, AlertTriangle } from "lucide-react"
 
 // Cache for 5 minutes, then revalidate in background
 export const revalidate = 300
@@ -28,6 +33,99 @@ export default async function StudentStudyMaterialPage({ params }: { params: { i
       <div className="container mx-auto p-6">
         <h1 className="text-2xl font-bold">Unauthorized</h1>
         <p>Please sign in to view this study material.</p>
+      </div>
+    )
+  }
+
+  // Check subscription access for students
+  let parentId = session.user.id
+  if (session.user.role === 'STUDENT') {
+    const student = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { parentId: true }
+    })
+    
+    if (!student?.parentId) {
+      return (
+        <div className="container mx-auto p-6">
+          <Card className="max-w-md mx-auto">
+            <CardHeader className="text-center">
+              <div className="mx-auto mb-4 p-3 bg-orange-100 rounded-full w-fit">
+                <Lock className="h-8 w-8 text-orange-600" />
+              </div>
+              <CardTitle className="text-xl">Access Restricted</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Alert>
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>
+                  No parent account associated. Please contact your parent to set up your account.
+                </AlertDescription>
+              </Alert>
+            </CardContent>
+          </Card>
+        </div>
+      )
+    }
+    
+    parentId = student.parentId
+  }
+
+  // Check subscription access
+  const accessResult = await checkSubscriptionAccess(parentId, 'study_material')
+  
+  if (!accessResult.hasAccess) {
+    return (
+      <div className="container mx-auto p-6">
+        <Card className="max-w-md mx-auto">
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-4 p-3 bg-orange-100 rounded-full w-fit">
+              <Lock className="h-8 w-8 text-orange-600" />
+            </div>
+            <CardTitle className="text-xl">Subscription Required</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Alert>
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>
+                {accessResult.reason || "You need a valid subscription to access study materials"}
+              </AlertDescription>
+            </Alert>
+
+            <div className="text-center space-y-3">
+              <p className="text-sm text-gray-600">
+                {session.user.role === 'STUDENT' 
+                  ? "Please ask your parent to upgrade your family subscription"
+                  : "Upgrade your subscription to unlock this feature"
+                }
+              </p>
+              
+              {session.user.role === 'PARENT' && (
+                <div className="space-y-2">
+                  <Button asChild className="w-full">
+                    <Link href="/parent/billing">
+                      <CreditCard className="h-4 w-4 mr-2" />
+                      Upgrade Subscription
+                    </Link>
+                  </Button>
+                  <Button variant="outline" asChild className="w-full">
+                    <Link href="/parent/dashboard">
+                      Return to Dashboard
+                    </Link>
+                  </Button>
+                </div>
+              )}
+
+              {session.user.role === 'STUDENT' && (
+                <Button variant="outline" asChild className="w-full">
+                  <Link href="/student/dashboard">
+                    Return to Dashboard
+                  </Link>
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
       </div>
     )
   }

@@ -50,10 +50,11 @@ export default withAuth(
         return NextResponse.redirect(new URL("/unauthorized", req.url))
       }
       
-      // Super Admin specific pages
+      // Super Admin specific pages - examiners cannot access these
       if (
         pathname.startsWith("/admin/dashboard/invitations") || 
-        pathname.startsWith("/admin/dashboard/billing")
+        pathname.startsWith("/admin/billing") ||
+        pathname.startsWith("/admin/schedules")
       ) {
         if (userRole !== Role.SUPER_ADMIN) {
           return NextResponse.redirect(new URL("/unauthorized", req.url))
