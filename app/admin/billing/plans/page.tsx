@@ -132,6 +132,11 @@ export default function SubscriptionPlansPage() {
   const [formData, setFormData] = useState<PlanFormData>(defaultFormData)
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
 
+  // Debug modal state changes
+  useEffect(() => {
+    console.log("isCreateModalOpen changed to:", isCreateModalOpen)
+  }, [isCreateModalOpen])
+
   // Mock data for development
   useEffect(() => {
     const mockPlans: SubscriptionPlan[] = [
@@ -230,24 +235,63 @@ export default function SubscriptionPlansPage() {
   }
 
   const handleCreatePlan = async () => {
+    console.log("Creating plan - form data:", formData)
+    
     const errors = validateForm(formData)
     setFormErrors(errors)
     
-    if (Object.keys(errors).length > 0) return
+    if (Object.keys(errors).length > 0) {
+      console.log("Validation errors:", errors)
+      return
+    }
     
     try {
-      // TODO: API call to create plan
-      console.log("Creating plan:", formData)
+      const payload = {
+        name: formData.name,
+        description: formData.description,
+        interval: formData.interval,
+        intervalCount: formData.intervalCount,
+        price: parseFloat(formData.price),
+        currency: formData.currency,
+        maxStudents: parseInt(formData.maxStudents),
+        examAccess: formData.examAccess,
+        studyMaterialAccess: formData.studyMaterialAccess,
+        practiceTestAccess: formData.practiceTestAccess,
+        prioritySupport: formData.prioritySupport,
+        advancedAnalytics: formData.advancedAnalytics,
+        isActive: formData.isActive,
+        isVisible: formData.isVisible,
+        trialDays: parseInt(formData.trialDays)
+      }
       
-      // Mock success
-      setIsCreateModalOpen(false)
-      setFormData(defaultFormData)
-      setFormErrors({})
+      console.log("Sending API request with payload:", payload)
       
-      // Refresh plans list
-      // await fetchPlans()
+      const response = await fetch('/api/admin/subscription-plans', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      })
+
+      console.log("API response status:", response.status)
+      
+      if (response.ok) {
+        const newPlan = await response.json()
+        console.log("Created plan successfully:", newPlan)
+        setPlans(prev => [...prev, newPlan])
+        setIsCreateModalOpen(false)
+        setFormData(defaultFormData)
+        setFormErrors({})
+      } else {
+        const errorData = await response.json().catch(() => ({}))
+        console.error('Failed to create plan:', response.status, response.statusText, errorData)
+        alert(`Failed to create plan: ${errorData.error || response.statusText}`)
+      }
     } catch (error) {
       console.error("Error creating plan:", error)
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
+      alert(`Error creating plan: ${errorMessage}`)
     }
   }
 
@@ -260,17 +304,40 @@ export default function SubscriptionPlansPage() {
     if (Object.keys(errors).length > 0) return
     
     try {
-      // TODO: API call to update plan
-      console.log("Updating plan:", selectedPlan.id, formData)
-      
-      // Mock success
-      setIsEditModalOpen(false)
-      setSelectedPlan(null)
-      setFormData(defaultFormData)
-      setFormErrors({})
-      
-      // Refresh plans list
-      // await fetchPlans()
+      const response = await fetch(`/api/admin/subscription-plans/${selectedPlan.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: formData.name,
+          description: formData.description,
+          interval: formData.interval,
+          intervalCount: formData.intervalCount,
+          price: parseFloat(formData.price),
+          currency: formData.currency,
+          maxStudents: parseInt(formData.maxStudents),
+          examAccess: formData.examAccess,
+          studyMaterialAccess: formData.studyMaterialAccess,
+          practiceTestAccess: formData.practiceTestAccess,
+          prioritySupport: formData.prioritySupport,
+          advancedAnalytics: formData.advancedAnalytics,
+          isActive: formData.isActive,
+          isVisible: formData.isVisible,
+          trialDays: parseInt(formData.trialDays)
+        }),
+      })
+
+      if (response.ok) {
+        const updatedPlan = await response.json()
+        setPlans(prev => prev.map(p => p.id === selectedPlan.id ? updatedPlan : p))
+        setIsEditModalOpen(false)
+        setSelectedPlan(null)
+        setFormData(defaultFormData)
+        setFormErrors({})
+      } else {
+        console.error('Failed to update plan:', response.statusText)
+      }
     } catch (error) {
       console.error("Error updating plan:", error)
     }
@@ -282,11 +349,15 @@ export default function SubscriptionPlansPage() {
     }
     
     try {
-      // TODO: API call to delete plan
-      console.log("Deleting plan:", planId)
-      
-      // Mock success - remove from local state
-      setPlans(prev => prev.filter(p => p.id !== planId))
+      const response = await fetch(`/api/admin/subscription-plans/${planId}`, {
+        method: 'DELETE',
+      })
+
+      if (response.ok) {
+        setPlans(prev => prev.filter(p => p.id !== planId))
+      } else {
+        console.error('Failed to delete plan:', response.statusText)
+      }
     } catch (error) {
       console.error("Error deleting plan:", error)
     }
@@ -294,13 +365,22 @@ export default function SubscriptionPlansPage() {
 
   const handleToggleVisibility = async (planId: string, isVisible: boolean) => {
     try {
-      // TODO: API call to toggle visibility
-      console.log("Toggling visibility:", planId, isVisible)
-      
-      // Mock success - update local state
-      setPlans(prev => prev.map(p => 
-        p.id === planId ? { ...p, isVisible } : p
-      ))
+      const response = await fetch(`/api/admin/subscription-plans/${planId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ isVisible }),
+      })
+
+      if (response.ok) {
+        const updatedPlan = await response.json()
+        setPlans(prev => prev.map(p => 
+          p.id === planId ? updatedPlan : p
+        ))
+      } else {
+        console.error('Failed to toggle visibility:', response.statusText)
+      }
     } catch (error) {
       console.error("Error toggling visibility:", error)
     }
@@ -308,19 +388,29 @@ export default function SubscriptionPlansPage() {
 
   const handleToggleStatus = async (planId: string, isActive: boolean) => {
     try {
-      // TODO: API call to toggle status
-      console.log("Toggling status:", planId, isActive)
-      
-      // Mock success - update local state
-      setPlans(prev => prev.map(p => 
-        p.id === planId ? { ...p, isActive } : p
-      ))
+      const response = await fetch(`/api/admin/subscription-plans/${planId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ isActive }),
+      })
+
+      if (response.ok) {
+        const updatedPlan = await response.json()
+        setPlans(prev => prev.map(p => 
+          p.id === planId ? updatedPlan : p
+        ))
+      } else {
+        console.error('Failed to toggle status:', response.statusText)
+      }
     } catch (error) {
       console.error("Error toggling status:", error)
     }
   }
 
   const openEditModal = (plan: SubscriptionPlan) => {
+    console.log("Opening edit modal for plan:", plan)
     setSelectedPlan(plan)
     setFormData({
       name: plan.name,
@@ -341,6 +431,7 @@ export default function SubscriptionPlansPage() {
     })
     setFormErrors({})
     setIsEditModalOpen(true)
+    console.log("Edit modal state set to open:", true)
   }
 
   const getIntervalLabel = (interval: string, count: number) => {
@@ -366,7 +457,9 @@ export default function SubscriptionPlansPage() {
     onSubmit: () => void
     title: string
     submitText: string
-  }) => (
+  }) => {
+    console.log("PlanFormModal rendered with isOpen:", isOpen)
+    return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
@@ -610,7 +703,8 @@ export default function SubscriptionPlansPage() {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
+    )
+  }
 
   if (loading) {
     return (
@@ -629,7 +723,11 @@ export default function SubscriptionPlansPage() {
             Manage subscription plans that parents can choose from
           </p>
         </div>
-        <Button onClick={() => setIsCreateModalOpen(true)} className="gap-2">
+        <Button onClick={() => {
+          console.log("Create Plan button clicked")
+          alert("Create Plan button clicked!")
+          setIsCreateModalOpen(true)
+        }} className="gap-2">
           <Plus className="h-4 w-4" />
           Create Plan
         </Button>
@@ -901,7 +999,11 @@ export default function SubscriptionPlansPage() {
                 }
               </p>
               {plans.length === 0 && (
-                <Button onClick={() => setIsCreateModalOpen(true)} className="mt-4 gap-2">
+                <Button onClick={() => {
+                  console.log("Empty state Create Plan button clicked")
+                  alert("Empty state Create Plan button clicked!")
+                  setIsCreateModalOpen(true)
+                }} className="mt-4 gap-2">
                   <Plus className="h-4 w-4" />
                   Create Plan
                 </Button>
@@ -915,6 +1017,7 @@ export default function SubscriptionPlansPage() {
       <PlanFormModal
         isOpen={isCreateModalOpen}
         onClose={() => {
+          console.log("Create modal onClose called")
           setIsCreateModalOpen(false)
           setFormData(defaultFormData)
           setFormErrors({})

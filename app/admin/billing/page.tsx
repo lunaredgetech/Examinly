@@ -83,6 +83,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
 import { Separator } from "@/components/ui/separator"
+import { Checkbox } from "@/components/ui/checkbox"
 
 // Define types
 interface Transaction {
@@ -112,7 +113,7 @@ interface SubscriptionPlan {
 interface AdminSubscriptionPlan {
   id: string
   name: string
-  description: string
+  description?: string
   interval: "MONTHLY" | "QUARTERLY" | "YEARLY"
   intervalCount: number
   price: number
@@ -123,37 +124,60 @@ interface AdminSubscriptionPlan {
   practiceTestAccess: boolean
   prioritySupport: boolean
   advancedAnalytics: boolean
+  stripeProductId?: string
+  stripePriceId?: string
+  isPopular: boolean
+  ctaText?: string
+  marketingFeatures?: string[]
+  limitations?: string[]
   isActive: boolean
   isVisible: boolean
   sortOrder: number
   trialDays: number
   createdAt: Date
   updatedAt: Date
-  activeSubscriptions: number
+  activeSubscriptions?: number // This might be calculated field
 }
 
 interface Invoice {
   id: string
   invoiceNumber: string
   institution: string
+  parentEmail?: string
   amount: number
-  status: "PAID" | "PENDING" | "OVERDUE"
+  status: "PAID" | "PENDING" | "OVERDUE" | "FAILED"
   date: Date
-  dueDate: Date
+  dueDate: Date | null
+  paidAt?: Date | null
+  description?: string
+  currency: string
+  planName?: string
+  items?: InvoiceItem[]
+}
+
+interface InvoiceItem {
+  id: string
+  description: string
+  quantity: number
+  unitPrice: number
+  amount: number
 }
 
 interface PaymentMethod {
   id: string
-  type: "credit_card" | "bank_account" | "mobile_money"
+  type: string
   details: {
-    name?: string
+    name: string
     last4?: string
+    brand?: string
     expiry?: string
-    bank?: string
-    accountNumber?: string
-    phone?: string
   }
   isDefault: boolean
+  isActive: boolean
+  parentName: string
+  parentEmail: string
+  createdAt: Date
+  updatedAt: Date
 }
 
 // Plans Tab Component
@@ -163,7 +187,29 @@ function PlansTabContent() {
   const [searchTerm, setSearchTerm] = useState("")
   const [filterStatus, setFilterStatus] = useState<"all" | "active" | "inactive">("all")
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [selectedPlan, setSelectedPlan] = useState<AdminSubscriptionPlan | null>(null)
+  const [formData, setFormData] = useState({
+    name: "",
+    description: "",
+    interval: "MONTHLY" as "MONTHLY" | "QUARTERLY" | "YEARLY",
+    intervalCount: 1,
+    price: 0,
+    currency: "KES",
+    maxStudents: 1,
+    examAccess: true,
+    studyMaterialAccess: true,
+    practiceTestAccess: false,
+    prioritySupport: false,
+    advancedAnalytics: false,
+    isPopular: false,
+    ctaText: "",
+    isActive: true,
+    isVisible: true,
+    sortOrder: 0,
+    trialDays: 0
+  })
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({})
 
   // Format currency helper function
   const formatCurrency = (amount: number) => {
@@ -193,12 +239,184 @@ function PlansTabContent() {
 
   const filteredPlans = plans.filter(plan => {
     const matchesSearch = plan.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         plan.description.toLowerCase().includes(searchTerm.toLowerCase())
+                         (plan.description && plan.description.toLowerCase().includes(searchTerm.toLowerCase()))
     const matchesStatus = filterStatus === "all" || 
                          (filterStatus === "active" && plan.isActive) ||
                          (filterStatus === "inactive" && !plan.isActive)
     return matchesSearch && matchesStatus
   })
+
+  const validateForm = (data: typeof formData): Record<string, string> => {
+    const errors: Record<string, string> = {}
+    if (!data.name.trim()) errors.name = "Plan name is required"
+    if (!data.description.trim()) errors.description = "Description is required"
+    if (data.price < 0) errors.price = "Valid price is required"
+    if (data.maxStudents < 1) errors.maxStudents = "At least 1 student must be allowed"
+    if (data.trialDays < 0) errors.trialDays = "Trial days cannot be negative"
+    return errors
+  }
+
+  const handleCreatePlan = async () => {
+    console.log("Creating plan - form data:", formData)
+    
+    const errors = validateForm(formData)
+    setFormErrors(errors)
+    
+    if (Object.keys(errors).length > 0) {
+      console.log("Validation errors:", errors)
+      return
+    }
+    
+    try {
+      const response = await fetch('/api/admin/subscription-plans', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      })
+
+      console.log("API response status:", response.status)
+      
+      if (response.ok) {
+        const newPlan = await response.json()
+        console.log("Created plan successfully:", newPlan)
+        setPlans(prev => [...prev, newPlan])
+        setIsCreateModalOpen(false)
+        setFormData({
+          name: "",
+          description: "",
+          interval: "MONTHLY",
+          intervalCount: 1,
+          price: 0,
+          currency: "KES",
+          maxStudents: 1,
+          examAccess: true,
+          studyMaterialAccess: true,
+          practiceTestAccess: false,
+          prioritySupport: false,
+          advancedAnalytics: false,
+          isPopular: false,
+          ctaText: "",
+          isActive: true,
+          isVisible: true,
+          sortOrder: 0,
+          trialDays: 0
+        })
+        setFormErrors({})
+      } else {
+        const errorData = await response.json().catch(() => ({}))
+        console.error('Failed to create plan:', response.status, response.statusText, errorData)
+        alert(`Failed to create plan: ${errorData.error || response.statusText}`)
+      }
+    } catch (error) {
+      console.error("Error creating plan:", error)
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
+      alert(`Error creating plan: ${errorMessage}`)
+    }
+  }
+
+  const handleEditPlan = async () => {
+    if (!selectedPlan) return
+    
+    const errors = validateForm(formData)
+    setFormErrors(errors)
+    
+    if (Object.keys(errors).length > 0) return
+    
+    try {
+      const response = await fetch(`/api/admin/subscription-plans/${selectedPlan.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      })
+
+      if (response.ok) {
+        const updatedPlan = await response.json()
+        setPlans(prev => prev.map(p => p.id === selectedPlan.id ? updatedPlan : p))
+        setIsEditModalOpen(false)
+        setSelectedPlan(null)
+        setFormData({
+          name: "",
+          description: "",
+          interval: "MONTHLY",
+          intervalCount: 1,
+          price: 0,
+          currency: "USD",
+          maxStudents: 1,
+          examAccess: true,
+          studyMaterialAccess: true,
+          practiceTestAccess: false,
+          prioritySupport: false,
+          advancedAnalytics: false,
+          isActive: true,
+          isVisible: true,
+          trialDays: 0,
+          isPopular: false,
+          ctaText: "",
+          sortOrder: 0
+        })
+        setFormErrors({})
+      } else {
+        const errorData = await response.json().catch(() => ({}))
+        console.error('Failed to update plan:', response.statusText, errorData)
+        alert(`Failed to update plan: ${errorData.error || response.statusText}`)
+      }
+    } catch (error) {
+      console.error("Error updating plan:", error)
+    }
+  }
+
+  const handleDeletePlan = async (planId: string) => {
+    if (!confirm("Are you sure you want to delete this plan? This action cannot be undone.")) {
+      return
+    }
+    
+    try {
+      const response = await fetch(`/api/admin/subscription-plans/${planId}`, {
+        method: 'DELETE',
+      })
+
+      if (response.ok) {
+        setPlans(prev => prev.filter(p => p.id !== planId))
+      } else {
+        const errorData = await response.json().catch(() => ({}))
+        console.error('Failed to delete plan:', response.statusText, errorData)
+        alert(`Failed to delete plan: ${errorData.error || response.statusText}`)
+      }
+    } catch (error) {
+      console.error("Error deleting plan:", error)
+    }
+  }
+
+  const openEditModal = (plan: AdminSubscriptionPlan) => {
+    console.log("Opening edit modal for plan:", plan)
+    setSelectedPlan(plan)
+    setFormData({
+      name: plan.name,
+      description: plan.description || "",
+      interval: plan.interval,
+      intervalCount: plan.intervalCount,
+      price: plan.price,
+      currency: plan.currency,
+      maxStudents: plan.maxStudents,
+      examAccess: plan.examAccess,
+      studyMaterialAccess: plan.studyMaterialAccess,
+      practiceTestAccess: plan.practiceTestAccess,
+      prioritySupport: plan.prioritySupport,
+      advancedAnalytics: plan.advancedAnalytics,
+      isPopular: (plan as any).isPopular || false,
+      ctaText: (plan as any).ctaText || "",
+      isActive: plan.isActive,
+      isVisible: plan.isVisible,
+      sortOrder: (plan as any).sortOrder || 0,
+      trialDays: plan.trialDays
+    })
+    setFormErrors({})
+    setIsEditModalOpen(true)
+  }
 
   return (
     <div className="space-y-6">
@@ -209,7 +427,10 @@ function PlansTabContent() {
             Create and manage subscription plans for your customers
           </p>
         </div>
-        <Button onClick={() => setIsCreateModalOpen(true)} className="gap-2">
+        <Button onClick={() => {
+          console.log("Create Plan button clicked!")
+          setIsCreateModalOpen(true)
+        }} className="gap-2">
           <Plus className="h-4 w-4" />
           Create Plan
         </Button>
@@ -268,7 +489,7 @@ function PlansTabContent() {
                   <TableCell>
                     <div>
                       <div className="font-medium">{plan.name}</div>
-                      <div className="text-sm text-muted-foreground">{plan.description}</div>
+                      <div className="text-sm text-muted-foreground">{plan.description || "No description"}</div>
                     </div>
                   </TableCell>
                   <TableCell>
@@ -304,16 +525,19 @@ function PlansTabContent() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setSelectedPlan(plan)}>
+                        <DropdownMenuItem onClick={() => {
+                          console.log("View plan details clicked for:", plan.id)
+                          // TODO: Implement view details functionality
+                        }}>
                           <Eye className="mr-2 h-4 w-4" />
                           View Details
                         </DropdownMenuItem>
-                        <DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openEditModal(plan)}>
                           <Edit className="mr-2 h-4 w-4" />
                           Edit Plan
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem className="text-red-600">
+                        <DropdownMenuItem className="text-red-600" onClick={() => handleDeletePlan(plan.id)}>
                           <Trash2 className="mr-2 h-4 w-4" />
                           Delete Plan
                         </DropdownMenuItem>
@@ -326,6 +550,511 @@ function PlansTabContent() {
           </TableBody>
         </Table>
       </Card>
+
+      {/* Create Plan Modal */}
+      <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Create New Subscription Plan</DialogTitle>
+            <DialogDescription>
+              Configure the subscription plan details and features.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-6">
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium">Basic Information</h3>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Plan Name *</Label>
+                  <Input
+                    id="name"
+                    value={formData.name}
+                    onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="e.g., Family Monthly"
+                    className={formErrors.name ? "border-red-500" : ""}
+                  />
+                  {formErrors.name && <p className="text-sm text-red-500">{formErrors.name}</p>}
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="currency">Currency</Label>
+                  <Select
+                    value={formData.currency}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, currency: value }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="KES">KES (KSh)</SelectItem>
+                      <SelectItem value="USD">USD ($)</SelectItem>
+                      <SelectItem value="EUR">EUR (€)</SelectItem>
+                      <SelectItem value="GBP">GBP (£)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="description">Description</Label>
+                <Textarea
+                  id="description"
+                  value={formData.description}
+                  onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                  placeholder="Brief description of what this plan includes"
+                  className={formErrors.description ? "border-red-500" : ""}
+                />
+                {formErrors.description && <p className="text-sm text-red-500">{formErrors.description}</p>}
+              </div>
+
+              <div className="grid grid-cols-4 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="price">Price *</Label>
+                  <Input
+                    id="price"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={formData.price}
+                    onChange={(e) => setFormData(prev => ({ ...prev, price: parseFloat(e.target.value) || 0 }))}
+                    placeholder="0.00"
+                    className={formErrors.price ? "border-red-500" : ""}
+                  />
+                  {formErrors.price && <p className="text-sm text-red-500">{formErrors.price}</p>}
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="interval">Billing Interval</Label>
+                  <Select
+                    value={formData.interval}
+                    onValueChange={(value: "MONTHLY" | "QUARTERLY" | "YEARLY") => 
+                      setFormData(prev => ({ ...prev, interval: value }))
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="MONTHLY">Monthly</SelectItem>
+                      <SelectItem value="QUARTERLY">Quarterly</SelectItem>
+                      <SelectItem value="YEARLY">Yearly</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="maxStudents">Max Students *</Label>
+                  <Input
+                    id="maxStudents"
+                    type="number"
+                    min="1"
+                    value={formData.maxStudents}
+                    onChange={(e) => setFormData(prev => ({ ...prev, maxStudents: parseInt(e.target.value) || 1 }))}
+                    placeholder="1"
+                    className={formErrors.maxStudents ? "border-red-500" : ""}
+                  />
+                  {formErrors.maxStudents && <p className="text-sm text-red-500">{formErrors.maxStudents}</p>}
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="trialDays">Trial Days</Label>
+                  <Input
+                    id="trialDays"
+                    type="number"
+                    min="0"
+                    value={formData.trialDays}
+                    onChange={(e) => setFormData(prev => ({ ...prev, trialDays: parseInt(e.target.value) || 0 }))}
+                    placeholder="0"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="ctaText">Call-to-Action Text</Label>
+                  <Input
+                    id="ctaText"
+                    value={formData.ctaText}
+                    onChange={(e) => setFormData(prev => ({ ...prev, ctaText: e.target.value }))}
+                    placeholder="e.g., Get Started, Subscribe Now"
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="sortOrder">Sort Order</Label>
+                  <Input
+                    id="sortOrder"
+                    type="number"
+                    min="0"
+                    value={formData.sortOrder}
+                    onChange={(e) => setFormData(prev => ({ ...prev, sortOrder: parseInt(e.target.value) || 0 }))}
+                    placeholder="0"
+                  />
+                </div>
+              </div>
+              
+              <div className="space-y-4">
+                <h4 className="text-lg font-medium">Plan Features</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="examAccess"
+                      checked={formData.examAccess}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, examAccess: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="examAccess">Exam Access</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="studyMaterialAccess"
+                      checked={formData.studyMaterialAccess}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, studyMaterialAccess: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="studyMaterialAccess">Study Materials</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="practiceTestAccess"
+                      checked={formData.practiceTestAccess}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, practiceTestAccess: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="practiceTestAccess">Practice Tests</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="prioritySupport"
+                      checked={formData.prioritySupport}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, prioritySupport: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="prioritySupport">Priority Support</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="advancedAnalytics"
+                      checked={formData.advancedAnalytics}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, advancedAnalytics: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="advancedAnalytics">Advanced Analytics</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="isPopular"
+                      checked={formData.isPopular}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, isPopular: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="isPopular">Mark as Popular</Label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <h4 className="text-lg font-medium">Plan Status</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="isActive"
+                      checked={formData.isActive}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, isActive: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="isActive">Active</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="isVisible"
+                      checked={formData.isVisible}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, isVisible: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="isVisible">Visible to Users</Label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsCreateModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleCreatePlan}>
+              Create Plan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Plan Modal */}
+      <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Subscription Plan</DialogTitle>
+            <DialogDescription>
+              Update the subscription plan details and features.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-6">
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium">Basic Information</h3>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-name">Plan Name *</Label>
+                  <Input
+                    id="edit-name"
+                    value={formData.name}
+                    onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                    className={formErrors.name ? "border-red-500" : ""}
+                  />
+                  {formErrors.name && <p className="text-sm text-red-500">{formErrors.name}</p>}
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="edit-currency">Currency</Label>
+                  <Select
+                    value={formData.currency}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, currency: value }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="KES">KES (KSh)</SelectItem>
+                      <SelectItem value="USD">USD ($)</SelectItem>
+                      <SelectItem value="EUR">EUR (€)</SelectItem>
+                      <SelectItem value="GBP">GBP (£)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-description">Description</Label>
+                <Textarea
+                  id="edit-description"
+                  value={formData.description}
+                  onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                  placeholder="Brief description of what this plan includes"
+                  className={formErrors.description ? "border-red-500" : ""}
+                />
+                {formErrors.description && <p className="text-sm text-red-500">{formErrors.description}</p>}
+              </div>
+
+              <div className="grid grid-cols-4 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-price">Price *</Label>
+                  <Input
+                    id="edit-price"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={formData.price}
+                    onChange={(e) => setFormData(prev => ({ ...prev, price: parseFloat(e.target.value) || 0 }))}
+                    className={formErrors.price ? "border-red-500" : ""}
+                  />
+                  {formErrors.price && <p className="text-sm text-red-500">{formErrors.price}</p>}
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="edit-interval">Billing Interval</Label>
+                  <Select
+                    value={formData.interval}
+                    onValueChange={(value: "MONTHLY" | "QUARTERLY" | "YEARLY") => 
+                      setFormData(prev => ({ ...prev, interval: value }))
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="MONTHLY">Monthly</SelectItem>
+                      <SelectItem value="QUARTERLY">Quarterly</SelectItem>
+                      <SelectItem value="YEARLY">Yearly</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="edit-maxStudents">Max Students *</Label>
+                  <Input
+                    id="edit-maxStudents"
+                    type="number"
+                    min="1"
+                    value={formData.maxStudents}
+                    onChange={(e) => setFormData(prev => ({ ...prev, maxStudents: parseInt(e.target.value) || 1 }))}
+                    className={formErrors.maxStudents ? "border-red-500" : ""}
+                  />
+                  {formErrors.maxStudents && <p className="text-sm text-red-500">{formErrors.maxStudents}</p>}
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="edit-trialDays">Trial Days</Label>
+                  <Input
+                    id="edit-trialDays"
+                    type="number"
+                    min="0"
+                    value={formData.trialDays}
+                    onChange={(e) => setFormData(prev => ({ ...prev, trialDays: parseInt(e.target.value) || 0 }))}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-ctaText">Call-to-Action Text</Label>
+                  <Input
+                    id="edit-ctaText"
+                    value={formData.ctaText}
+                    onChange={(e) => setFormData(prev => ({ ...prev, ctaText: e.target.value }))}
+                    placeholder="e.g., Get Started, Subscribe Now"
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="edit-sortOrder">Sort Order</Label>
+                  <Input
+                    id="edit-sortOrder"
+                    type="number"
+                    min="0"
+                    value={formData.sortOrder}
+                    onChange={(e) => setFormData(prev => ({ ...prev, sortOrder: parseInt(e.target.value) || 0 }))}
+                  />
+                </div>
+              </div>
+              
+              <div className="space-y-4">
+                <h4 className="text-lg font-medium">Plan Features</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="edit-examAccess"
+                      checked={formData.examAccess}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, examAccess: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="edit-examAccess">Exam Access</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="edit-studyMaterialAccess"
+                      checked={formData.studyMaterialAccess}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, studyMaterialAccess: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="edit-studyMaterialAccess">Study Materials</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="edit-practiceTestAccess"
+                      checked={formData.practiceTestAccess}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, practiceTestAccess: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="edit-practiceTestAccess">Practice Tests</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="edit-prioritySupport"
+                      checked={formData.prioritySupport}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, prioritySupport: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="edit-prioritySupport">Priority Support</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="edit-advancedAnalytics"
+                      checked={formData.advancedAnalytics}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, advancedAnalytics: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="edit-advancedAnalytics">Advanced Analytics</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="edit-isPopular"
+                      checked={formData.isPopular}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, isPopular: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="edit-isPopular">Mark as Popular</Label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <h4 className="text-lg font-medium">Plan Status</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="edit-isActive"
+                      checked={formData.isActive}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, isActive: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="edit-isActive">Active</Label>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="edit-isVisible"
+                      checked={formData.isVisible}
+                      onCheckedChange={(checked) => 
+                        setFormData(prev => ({ ...prev, isVisible: !!checked }))
+                      }
+                    />
+                    <Label htmlFor="edit-isVisible">Visible to Users</Label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsEditModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleEditPlan}>
+              Update Plan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -334,42 +1063,84 @@ function PlansTabContent() {
 function InvoicesTabContent() {
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    totalPages: 1,
+    totalCount: 0
+  })
+  const [filters, setFilters] = useState({
+    status: "all",
+    search: ""
+  })
 
   // Format currency helper function
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = (amount: number, currency: string = 'KES') => {
     return new Intl.NumberFormat('en-KE', {
       style: 'currency',
-      currency: 'KES',
+      currency: currency,
       minimumFractionDigits: 2
     }).format(amount);
   }
 
-  useEffect(() => {
-    // Mock data for now
-    setTimeout(() => {
-      setInvoices([
-        {
-          id: "inv_1",
-          invoiceNumber: "INV-2025-001",
-          institution: "Springfield High School",
-          amount: 499.99,
-          status: "PAID",
-          date: subDays(new Date(), 5),
-          dueDate: subDays(new Date(), 0)
-        },
-        {
-          id: "inv_2",
-          invoiceNumber: "INV-2025-002",
-          institution: "Riverdale Academy",
-          amount: 199.99,
-          status: "PENDING",
-          date: subDays(new Date(), 2),
-          dueDate: new Date()
-        }
-      ])
+  // Fetch invoices from API
+  const fetchInvoices = async (page = 1) => {
+    try {
+      setLoading(true)
+      setError(null)
+      
+      const params = new URLSearchParams({
+        page: page.toString(),
+        limit: "10",
+        ...(filters.status !== "all" && { status: filters.status }),
+        ...(filters.search && { search: filters.search })
+      })
+
+      const response = await fetch(`/api/admin/invoices?${params}`)
+      
+      if (!response.ok) {
+        throw new Error(`Failed to fetch invoices: ${response.status}`)
+      }
+
+      const data = await response.json()
+      
+      setInvoices(data.invoices.map((invoice: any) => ({
+        ...invoice,
+        date: new Date(invoice.date),
+        dueDate: invoice.dueDate ? new Date(invoice.dueDate) : null,
+        paidAt: invoice.paidAt ? new Date(invoice.paidAt) : null
+      })))
+      
+      setPagination({
+        currentPage: data.currentPage,
+        totalPages: data.totalPages,
+        totalCount: data.totalCount
+      })
+      
+    } catch (err) {
+      console.error('Error fetching invoices:', err)
+      setError('Failed to load invoices. Please try again.')
+      setInvoices([])
+    } finally {
       setLoading(false)
-    }, 500)
-  }, [])
+    }
+  }
+
+  useEffect(() => {
+    fetchInvoices(1)
+  }, [filters])
+
+  const handlePageChange = (page: number) => {
+    fetchInvoices(page)
+  }
+
+  const handleStatusFilter = (status: string) => {
+    setFilters(prev => ({ ...prev, status }))
+  }
+
+  const handleSearch = (search: string) => {
+    setFilters(prev => ({ ...prev, search }))
+  }
 
   return (
     <div className="space-y-6">
@@ -377,10 +1148,49 @@ function InvoicesTabContent() {
         <div>
           <h3 className="text-lg font-medium">Invoices</h3>
           <p className="text-sm text-muted-foreground">
-            Manage and track all billing invoices
+            Manage and track all billing invoices ({pagination.totalCount} total)
           </p>
         </div>
+        <Button onClick={() => {
+          console.log("Create Invoice clicked")
+          // TODO: Implement create invoice modal
+        }} className="gap-2">
+          <PlusCircle className="h-4 w-4" />
+          Create Invoice
+        </Button>
       </div>
+
+      {/* Filters */}
+      <div className="flex items-center space-x-4">
+        <div className="flex-1">
+          <Input
+            placeholder="Search invoices..."
+            value={filters.search}
+            onChange={(e) => handleSearch(e.target.value)}
+            className="max-w-sm"
+          />
+        </div>
+        <Select value={filters.status} onValueChange={handleStatusFilter}>
+          <SelectTrigger className="w-[180px]">
+            <SelectValue placeholder="Filter by status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Status</SelectItem>
+            <SelectItem value="PENDING">Pending</SelectItem>
+            <SelectItem value="PAID">Paid</SelectItem>
+            <SelectItem value="OVERDUE">Overdue</SelectItem>
+            <SelectItem value="FAILED">Failed</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {error && (
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center text-red-600">{error}</div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <Table>
@@ -388,6 +1198,7 @@ function InvoicesTabContent() {
             <TableRow>
               <TableHead>Invoice</TableHead>
               <TableHead>Institution</TableHead>
+              <TableHead>Plan</TableHead>
               <TableHead>Amount</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Date</TableHead>
@@ -398,24 +1209,44 @@ function InvoicesTabContent() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center">
+                <TableCell colSpan={8} className="h-24 text-center">
                   Loading invoices...
+                </TableCell>
+              </TableRow>
+            ) : invoices.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                  No invoices found
                 </TableCell>
               </TableRow>
             ) : (
               invoices.map((invoice) => (
                 <TableRow key={invoice.id}>
                   <TableCell className="font-medium">{invoice.invoiceNumber}</TableCell>
-                  <TableCell>{invoice.institution}</TableCell>
-                  <TableCell>{formatCurrency(invoice.amount)}</TableCell>
                   <TableCell>
-                    <Badge variant={invoice.status === "PAID" ? "default" : 
-                                   invoice.status === "PENDING" ? "outline" : "destructive"}>
+                    <div>
+                      <div className="font-medium">{invoice.institution}</div>
+                      {invoice.parentEmail && (
+                        <div className="text-sm text-muted-foreground">{invoice.parentEmail}</div>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell>{invoice.planName || "-"}</TableCell>
+                  <TableCell>{formatCurrency(invoice.amount, invoice.currency)}</TableCell>
+                  <TableCell>
+                    <Badge variant={
+                      invoice.status === "PAID" ? "default" : 
+                      invoice.status === "PENDING" ? "outline" : 
+                      invoice.status === "OVERDUE" ? "secondary" :
+                      "destructive"
+                    }>
                       {invoice.status}
                     </Badge>
                   </TableCell>
                   <TableCell>{format(invoice.date, 'MMM dd, yyyy')}</TableCell>
-                  <TableCell>{format(invoice.dueDate, 'MMM dd, yyyy')}</TableCell>
+                  <TableCell>
+                    {invoice.dueDate ? format(invoice.dueDate, 'MMM dd, yyyy') : "-"}
+                  </TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -424,14 +1255,32 @@ function InvoicesTabContent() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => {
+                          console.log("View Invoice clicked for:", invoice.invoiceNumber)
+                          // TODO: Implement invoice view functionality
+                        }}>
                           <Eye className="mr-2 h-4 w-4" />
                           View Invoice
                         </DropdownMenuItem>
-                        <DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => {
+                          console.log("Download PDF clicked for:", invoice.invoiceNumber)
+                          // TODO: Implement PDF download functionality
+                        }}>
                           <Download className="mr-2 h-4 w-4" />
                           Download PDF
                         </DropdownMenuItem>
+                        {invoice.status === "PENDING" && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => {
+                              console.log("Mark as Paid clicked for:", invoice.invoiceNumber)
+                              // TODO: Implement mark as paid functionality
+                            }}>
+                              <CheckCircle className="mr-2 h-4 w-4" />
+                              Mark as Paid
+                            </DropdownMenuItem>
+                          </>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -440,6 +1289,48 @@ function InvoicesTabContent() {
             )}
           </TableBody>
         </Table>
+        
+        {/* Pagination */}
+        {pagination.totalPages > 1 && (
+          <div className="flex items-center justify-between px-6 py-4">
+            <div className="text-sm text-muted-foreground">
+              Showing {((pagination.currentPage - 1) * 10) + 1} to {Math.min(pagination.currentPage * 10, pagination.totalCount)} of {pagination.totalCount} invoices
+            </div>
+            <div className="flex items-center space-x-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handlePageChange(pagination.currentPage - 1)}
+                disabled={pagination.currentPage <= 1}
+              >
+                Previous
+              </Button>
+              <div className="flex items-center space-x-1">
+                {Array.from({ length: Math.min(5, pagination.totalPages) }, (_, i) => {
+                  const page = i + 1
+                  return (
+                    <Button
+                      key={page}
+                      variant={pagination.currentPage === page ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => handlePageChange(page)}
+                    >
+                      {page}
+                    </Button>
+                  )
+                })}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handlePageChange(pagination.currentPage + 1)}
+                disabled={pagination.currentPage >= pagination.totalPages}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
     </div>
   )
@@ -449,34 +1340,152 @@ function InvoicesTabContent() {
 function PaymentMethodsTabContent() {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [addFormData, setAddFormData] = useState({
+    type: "card",
+    parentId: "",
+    cardLast4: "",
+    cardBrand: "",
+    cardExpMonth: "",
+    cardExpYear: "",
+    isDefault: false
+  })
+
+  // Fetch payment methods from API
+  const fetchPaymentMethods = async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      
+      const response = await fetch('/api/admin/payment-methods')
+      
+      if (!response.ok) {
+        throw new Error(`Failed to fetch payment methods: ${response.status}`)
+      }
+
+      const data = await response.json()
+      
+      setPaymentMethods(data.paymentMethods.map((method: any) => ({
+        ...method,
+        createdAt: new Date(method.createdAt),
+        updatedAt: new Date(method.updatedAt)
+      })))
+      
+    } catch (err) {
+      console.error('Error fetching payment methods:', err)
+      setError('Failed to load payment methods. Please try again.')
+      setPaymentMethods([])
+    } finally {
+      setLoading(false)
+    }
+  }
 
   useEffect(() => {
-    // Mock data for now
-    setTimeout(() => {
-      setPaymentMethods([
-        {
-          id: "pm_1",
-          type: "credit_card",
-          details: {
-            name: "Visa ending in 4242",
-            last4: "4242",
-            expiry: "12/26"
-          },
-          isDefault: true
-        },
-        {
-          id: "pm_2",
-          type: "mobile_money",
-          details: {
-            name: "M-Pesa",
-            phone: "+254712345678"
-          },
-          isDefault: false
-        }
-      ])
-      setLoading(false)
-    }, 500)
+    fetchPaymentMethods()
   }, [])
+
+  // Handle add payment method
+  const handleAddPaymentMethod = async () => {
+    try {
+      if (!addFormData.type || !addFormData.parentId) {
+        alert('Please fill in all required fields')
+        return
+      }
+
+      setLoading(true)
+      
+      const response = await fetch('/api/admin/payment-methods', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          type: addFormData.type,
+          parentId: addFormData.parentId,
+          cardLast4: addFormData.cardLast4 || undefined,
+          cardBrand: addFormData.cardBrand || undefined,
+          cardExpMonth: addFormData.cardExpMonth ? parseInt(addFormData.cardExpMonth) : undefined,
+          cardExpYear: addFormData.cardExpYear ? parseInt(addFormData.cardExpYear) : undefined,
+          isDefault: addFormData.isDefault
+        })
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to add payment method')
+      }
+
+      await fetchPaymentMethods()
+      setIsAddModalOpen(false)
+      setAddFormData({
+        type: "card",
+        parentId: "",
+        cardLast4: "",
+        cardBrand: "",
+        cardExpMonth: "",
+        cardExpYear: "",
+        isDefault: false
+      })
+      
+    } catch (err) {
+      console.error('Error adding payment method:', err)
+      alert(`Error: ${err instanceof Error ? err.message : 'Failed to add payment method'}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Handle set as default
+  const handleSetAsDefault = async (methodId: string) => {
+    try {
+      const response = await fetch('/api/admin/payment-methods', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          id: methodId,
+          isDefault: true
+        })
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to update payment method')
+      }
+
+      await fetchPaymentMethods()
+      
+    } catch (err) {
+      console.error('Error setting default payment method:', err)
+      alert(`Error: ${err instanceof Error ? err.message : 'Failed to update payment method'}`)
+    }
+  }
+
+  // Handle remove payment method
+  const handleRemovePaymentMethod = async (methodId: string) => {
+    if (!confirm('Are you sure you want to remove this payment method?')) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/admin/payment-methods?id=${methodId}`, {
+        method: 'DELETE'
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to remove payment method')
+      }
+
+      await fetchPaymentMethods()
+      
+    } catch (err) {
+      console.error('Error removing payment method:', err)
+      alert(`Error: ${err instanceof Error ? err.message : 'Failed to remove payment method'}`)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -484,20 +1493,36 @@ function PaymentMethodsTabContent() {
         <div>
           <h3 className="text-lg font-medium">Payment Methods</h3>
           <p className="text-sm text-muted-foreground">
-            Manage accepted payment methods and configurations
+            Manage accepted payment methods and configurations ({paymentMethods.length} active)
           </p>
         </div>
-        <Button className="gap-2">
+        <Button onClick={() => setIsAddModalOpen(true)} className="gap-2">
           <PlusCircle className="h-4 w-4" />
           Add Payment Method
         </Button>
       </div>
+
+      {error && (
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center text-red-600">{error}</div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-4">
         {loading ? (
           <Card>
             <CardContent className="pt-6">
               <div className="text-center">Loading payment methods...</div>
+            </CardContent>
+          </Card>
+        ) : paymentMethods.length === 0 ? (
+          <Card>
+            <CardContent className="pt-6">
+              <div className="text-center text-muted-foreground">
+                No payment methods configured yet
+              </div>
             </CardContent>
           </Card>
         ) : (
@@ -514,6 +1539,10 @@ function PaymentMethodsTabContent() {
                       <div className="text-sm text-muted-foreground">
                         {method.type.replace('_', ' ').toUpperCase()}
                         {method.isDefault && " • Default"}
+                        {!method.isActive && " • Inactive"}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {method.parentName} ({method.parentEmail})
                       </div>
                     </div>
                   </div>
@@ -524,18 +1553,24 @@ function PaymentMethodsTabContent() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => {
+                        console.log("Edit payment method clicked for:", method.id)
+                        // TODO: Implement edit payment method functionality
+                      }}>
                         <Pencil className="mr-2 h-4 w-4" />
                         Edit
                       </DropdownMenuItem>
-                      {!method.isDefault && (
-                        <DropdownMenuItem>
+                      {!method.isDefault && method.isActive && (
+                        <DropdownMenuItem onClick={() => handleSetAsDefault(method.id)}>
                           <CheckCircle className="mr-2 h-4 w-4" />
                           Set as Default
                         </DropdownMenuItem>
                       )}
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem className="text-red-600">
+                      <DropdownMenuItem 
+                        className="text-red-600" 
+                        onClick={() => handleRemovePaymentMethod(method.id)}
+                      >
                         <Trash2 className="mr-2 h-4 w-4" />
                         Remove
                       </DropdownMenuItem>
@@ -547,6 +1582,130 @@ function PaymentMethodsTabContent() {
           ))
         )}
       </div>
+
+      {/* Add Payment Method Modal */}
+      <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add Payment Method</DialogTitle>
+            <DialogDescription>
+              Configure a new payment method for the platform
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="type">Payment Type *</Label>
+              <Select
+                value={addFormData.type}
+                onValueChange={(value) => setAddFormData(prev => ({ ...prev, type: value }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="card">Credit/Debit Card</SelectItem>
+                  <SelectItem value="mobile_money">Mobile Money</SelectItem>
+                  <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="parentId">Parent User ID *</Label>
+              <Input
+                id="parentId"
+                value={addFormData.parentId}
+                onChange={(e) => setAddFormData(prev => ({ ...prev, parentId: e.target.value }))}
+                placeholder="Enter parent user ID"
+              />
+            </div>
+
+            {addFormData.type === "card" && (
+              <>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="cardBrand">Card Brand</Label>
+                    <Select
+                      value={addFormData.cardBrand}
+                      onValueChange={(value) => setAddFormData(prev => ({ ...prev, cardBrand: value }))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select brand" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="visa">Visa</SelectItem>
+                        <SelectItem value="mastercard">Mastercard</SelectItem>
+                        <SelectItem value="amex">American Express</SelectItem>
+                        <SelectItem value="discover">Discover</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="cardLast4">Last 4 Digits</Label>
+                    <Input
+                      id="cardLast4"
+                      value={addFormData.cardLast4}
+                      onChange={(e) => setAddFormData(prev => ({ ...prev, cardLast4: e.target.value }))}
+                      placeholder="1234"
+                      maxLength={4}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="cardExpMonth">Exp Month</Label>
+                    <Input
+                      id="cardExpMonth"
+                      type="number"
+                      min="1"
+                      max="12"
+                      value={addFormData.cardExpMonth}
+                      onChange={(e) => setAddFormData(prev => ({ ...prev, cardExpMonth: e.target.value }))}
+                      placeholder="12"
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="cardExpYear">Exp Year</Label>
+                    <Input
+                      id="cardExpYear"
+                      type="number"
+                      min={new Date().getFullYear()}
+                      max={new Date().getFullYear() + 10}
+                      value={addFormData.cardExpYear}
+                      onChange={(e) => setAddFormData(prev => ({ ...prev, cardExpYear: e.target.value }))}
+                      placeholder="2026"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="isDefault"
+                checked={addFormData.isDefault}
+                onCheckedChange={(checked) => 
+                  setAddFormData(prev => ({ ...prev, isDefault: !!checked }))
+                }
+              />
+              <Label htmlFor="isDefault">Set as default payment method</Label>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsAddModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleAddPaymentMethod} disabled={loading}>
+              {loading ? "Adding..." : "Add Payment Method"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -968,7 +2127,10 @@ export default function BillingPage() {
                   </div>
                 </div>
                 
-                <Button>
+                <Button onClick={() => {
+                  console.log("Export transactions clicked")
+                  // TODO: Implement export transactions functionality
+                }}>
                   <Download className="mr-2 h-4 w-4" />
                   Export
                 </Button>
@@ -1022,16 +2184,25 @@ export default function BillingPage() {
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                <DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => {
+                                  console.log("View transaction details clicked for:", transaction.transactionId)
+                                  // TODO: Implement view transaction details functionality
+                                }}>
                                   <Eye className="mr-2 h-4 w-4" />
                                   View details
                                 </DropdownMenuItem>
-                                <DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => {
+                                  console.log("Download receipt clicked for:", transaction.transactionId)
+                                  // TODO: Implement download receipt functionality
+                                }}>
                                   <Download className="mr-2 h-4 w-4" />
                                   Download receipt
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => {
+                                  console.log("View institution clicked for:", transaction.institution)
+                                  // TODO: Implement view institution functionality
+                                }}>
                                   <Building className="mr-2 h-4 w-4" />
                                   View institution
                                 </DropdownMenuItem>
@@ -1107,23 +2278,35 @@ export default function BillingPage() {
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                <DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => {
+                                  console.log("View subscription details clicked for:", subscription.id)
+                                  // TODO: Implement view subscription details functionality
+                                }}>
                                   <Eye className="mr-2 h-4 w-4" />
                                   View details
                                 </DropdownMenuItem>
                                 {subscription.status === "active" ? (
-                                  <DropdownMenuItem className="text-amber-600">
+                                  <DropdownMenuItem className="text-amber-600" onClick={() => {
+                                    console.log("Suspend plan clicked for:", subscription.id)
+                                    // TODO: Implement suspend plan functionality
+                                  }}>
                                     <Clock className="mr-2 h-4 w-4" />
                                     Suspend plan
                                   </DropdownMenuItem>
                                 ) : subscription.status === "suspended" ? (
-                                  <DropdownMenuItem className="text-green-600">
+                                  <DropdownMenuItem className="text-green-600" onClick={() => {
+                                    console.log("Reactivate plan clicked for:", subscription.id)
+                                    // TODO: Implement reactivate plan functionality
+                                  }}>
                                     <CheckCircle className="mr-2 h-4 w-4" />
                                     Reactivate plan
                                   </DropdownMenuItem>
                                 ) : null}
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem className="text-red-600">
+                                <DropdownMenuItem className="text-red-600" onClick={() => {
+                                  console.log("Cancel plan clicked for:", subscription.id)
+                                  // TODO: Implement cancel plan functionality
+                                }}>
                                   <AlertCircle className="mr-2 h-4 w-4" />
                                   Cancel plan
                                 </DropdownMenuItem>
