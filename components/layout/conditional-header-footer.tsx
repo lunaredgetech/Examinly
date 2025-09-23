@@ -13,20 +13,14 @@ export function ConditionalHeaderFooter({ children }: { children: React.ReactNod
     path => pathname.startsWith(path)
   )
   
-  // Force stylesheet reload when navigating to root page
+  // Force re-render when navigating to root page to fix blank page issue
   useEffect(() => {
     if (pathname === '/') {
-      // Add a small delay to ensure styles are applied
+      // Force a gentle re-render to ensure styles are properly applied
       const timer = setTimeout(() => {
-        const styleTags = document.querySelectorAll('style[data-emotion]');
-        styleTags.forEach(tag => {
-          const parent = tag.parentNode;
-          if (parent) {
-            const clone = tag.cloneNode(true);
-            parent.replaceChild(clone, tag);
-          }
-        });
-      }, 50);
+        // Trigger a small visual update to force style recalculation
+        document.documentElement.style.setProperty('--force-render', Math.random().toString());
+      }, 10);
       
       return () => clearTimeout(timer);
     }

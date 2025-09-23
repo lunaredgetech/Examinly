@@ -50,10 +50,20 @@ export default function RootLayout({
         )}
       >
         <AuthProvider>
-          <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+          <ThemeProvider 
+            attribute="class" 
+            defaultTheme="light" 
+            enableSystem 
+            disableTransitionOnChange
+            storageKey="excellenta-theme"
+          >
             <div className="relative flex min-h-screen flex-col">
               <ConditionalHeaderFooter>
-                <Suspense>
+                <Suspense fallback={
+                  <div className="flex-1 flex items-center justify-center min-h-screen">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                  </div>
+                }>
                   <PageTransition>
                     <div className="flex-1">{children}</div>
                   </PageTransition>

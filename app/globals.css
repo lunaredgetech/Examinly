@@ -78,7 +78,23 @@ body.loaded .dark .bg-gray-900 {
   }
   body {
     @apply bg-background text-foreground;
+    /* Prevent blank page issues during navigation */
+    visibility: visible !important;
+    opacity: 1 !important;
+    min-height: 100vh;
   }
+  
+  html {
+    /* Ensure proper background during navigation */
+    background-color: hsl(var(--background));
+  }
+  
+  /* Prevent flash of unstyled content */
+  .landing-page {
+    opacity: 1;
+    visibility: visible;
+  }
+  
   h1,
   h2,
   h3,

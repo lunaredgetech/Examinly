@@ -9,18 +9,26 @@ import { CtaSection } from "@/components/sections/cta-section"
 import { useEffect } from "react"
 
 export default function HomePage() {
-  // Force the page to fully load with all styles
+  // Ensure proper hydration and visibility on route navigation
   useEffect(() => {
-    // Set a small timeout to ensure styles are applied
-    const timer = setTimeout(() => {
+    // Force visibility and ensure DOM is ready
+    const ensureVisible = () => {
+      document.body.style.visibility = 'visible';
+      document.body.style.opacity = '1';
       document.body.classList.add('loaded');
-    }, 100);
+    };
+    
+    // Immediate execution
+    ensureVisible();
+    
+    // Also run after a small delay to catch any late hydration
+    const timer = setTimeout(ensureVisible, 50);
     
     return () => clearTimeout(timer);
   }, []);
   
   return (
-    <main className="landing-page flex flex-col items-center relative bg-white dark:bg-gray-900">
+    <main className="landing-page flex flex-col items-center relative bg-white dark:bg-gray-900 min-h-screen">
       <HeroSection />
       <FeaturesSection />
       <HowItWorksSection />
