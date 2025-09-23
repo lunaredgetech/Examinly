@@ -35,7 +35,7 @@ export function SiteHeader() {
   return (
     <header
       className={cn(
-        "fixed top-0 z-50 w-full transition-all duration-300",
+        "fixed top-0 z-40 w-full transition-all duration-300",
         scrollPosition > 10
           ? "bg-white/95 dark:bg-gray-900/95 backdrop-blur-lg border-b border-gray-200 dark:border-gray-700"
           : "bg-white/90 dark:bg-gray-900/90",
@@ -111,20 +111,22 @@ export function SiteHeader() {
       <AnimatePresence>
         {mobileMenuOpen && (
           <motion.div
-            className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm md:hidden"
+            className="fixed inset-0 z-[60] bg-black/30 md:hidden"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
+            onClick={closeMobileMenu}
           >
             <motion.div
-              className="fixed inset-y-0 right-0 z-50 w-full max-w-xs bg-white dark:bg-gray-900 shadow-xl border-l border-gray-200 dark:border-gray-700"
+              className="fixed inset-y-0 right-0 z-[70] w-full max-w-xs bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl shadow-2xl border-l border-gray-200 dark:border-gray-700"
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
+              onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
+              <div className="flex items-center justify-between p-4 border-b border-gray-200/50 dark:border-gray-700/50 bg-white/90 dark:bg-gray-900/90">
                 <Link 
                   href="/" 
                   className="flex items-center space-x-2" 
@@ -139,20 +141,20 @@ export function SiteHeader() {
                 </Link>
                 <button
                   onClick={closeMobileMenu}
-                  className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  className="p-2 rounded-full hover:bg-gray-100/80 dark:hover:bg-gray-800/80 transition-colors"
                   aria-label="Close menu"
                 >
                   <X className="text-blue-900 dark:text-blue-400 h-5 w-5" />
                 </button>
               </div>
 
-              <div className="py-4 px-2">
+              <div className="py-4 px-2 bg-white/80 dark:bg-gray-900/80">
                 <nav className="flex flex-col space-y-1">
                   {navItems.map((item) => (
                     <Link
                       key={item.name}
                       href={item.href}
-                      className="px-4 py-3 text-base font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-blue-900 dark:hover:text-blue-400 rounded-md transition-colors"
+                      className="px-4 py-3 text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100/90 dark:hover:bg-gray-800/90 hover:text-blue-900 dark:hover:text-blue-400 rounded-md transition-colors"
                       onClick={(e) => {
                         e.preventDefault()
                         document.querySelector(item.href)?.scrollIntoView({
@@ -167,17 +169,17 @@ export function SiteHeader() {
                 </nav>
               </div>
 
-              <div className="mt-auto p-4 border-t border-gray-200 dark:border-gray-700">
+              <div className="mt-auto p-4 border-t border-gray-200/50 dark:border-gray-700/50 bg-white/90 dark:bg-gray-900/90">
                 <div className="grid grid-cols-2 gap-3">
                   <Button
-                    className="w-full border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 bg-transparent hover:bg-gray-50 dark:hover:bg-gray-800"
+                    className="w-full border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 bg-white/50 dark:bg-gray-800/50 hover:bg-gray-50 dark:hover:bg-gray-800"
                     asChild
                   >
                     <Link href="/auth/login" onClick={closeMobileMenu}>
                       Sign in
                     </Link>
                   </Button>
-                  <Button className="w-full bg-emerald-500 hover:bg-emerald-600 text-white" asChild>
+                  <Button className="w-full bg-emerald-500 hover:bg-emerald-600 text-white shadow-lg" asChild>
                     <Link href="/auth/register" onClick={closeMobileMenu}>
                       Get Started
                     </Link>
