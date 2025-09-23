@@ -508,12 +508,6 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
                         ? "No answer selected" 
                         : formatAnswer(question.studentAnswer, question.type, question.options)}
                     </div>
-                    {/* Temporary debug info to help diagnose the issue */}
-                    {process.env.NODE_ENV === 'development' && question.studentAnswer && (
-                      <div className="text-xs text-gray-500 mt-1 p-2 bg-gray-100 rounded">
-                        Debug: {JSON.stringify(question.studentAnswer)} (type: {typeof question.studentAnswer})
-                      </div>
-                    )}
                   </div>
                 </div>
 

@@ -724,8 +724,6 @@ export default function SubscriptionPlansPage() {
           </p>
         </div>
         <Button onClick={() => {
-          console.log("Create Plan button clicked")
-          alert("Create Plan button clicked!")
           setIsCreateModalOpen(true)
         }} className="gap-2">
           <Plus className="h-4 w-4" />
@@ -1000,8 +998,6 @@ export default function SubscriptionPlansPage() {
               </p>
               {plans.length === 0 && (
                 <Button onClick={() => {
-                  console.log("Empty state Create Plan button clicked")
-                  alert("Empty state Create Plan button clicked!")
                   setIsCreateModalOpen(true)
                 }} className="mt-4 gap-2">
                   <Plus className="h-4 w-4" />

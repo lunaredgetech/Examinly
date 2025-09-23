@@ -238,17 +238,13 @@ export default function ParentBillingPage() {
     
     // If plan is not available in subscription, try to get it from available plans
     if (!planToRenew && subscription.plan?.id) {
-      console.log("Plan not found in subscription, looking in available plans...")
       planToRenew = availablePlans.find(plan => plan.id === subscription.plan.id) || null
     }
     
     if (!planToRenew) {
-      console.error("No plan found in subscription or available plans:", subscription)
       setPaymentStatus("Unable to find subscription plan. Please try again or contact support.")
       return
     }
-    
-    console.log("Starting renewal for plan:", planToRenew)
     
     // Set renewal mode and current plan as selected plan
     setIsRenewalMode(true)
@@ -637,16 +633,6 @@ export default function ParentBillingPage() {
               }
             </DialogDescription>
           </DialogHeader>
-
-          {/* Debug Info - Remove in production */}
-          <div className="bg-gray-100 p-2 text-xs space-y-1">
-            <p>Debug: isRenewalMode = {isRenewalMode.toString()}</p>
-            <p>Debug: selectedPlan = {selectedPlan?.name || 'null'}</p>
-            <p>Debug: selectedPlan.price = {selectedPlan?.price?.toString() || 'null'}</p>
-            <p>Debug: subscription = {subscription ? 'exists' : 'null'}</p>
-            <p>Debug: subscription.plan = {subscription?.plan?.name || 'null'}</p>
-            <p>Debug: condition = {((selectedPlan && selectedPlan.price > 0) || (isRenewalMode && !!selectedPlan)).toString()}</p>
-          </div>
           
           {!isRenewalMode && (
             <PlanSelection
