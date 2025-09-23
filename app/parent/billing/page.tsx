@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef } from "react"
 import { useSession } from "next-auth/react"
 import { 
   CreditCard,
@@ -122,6 +122,9 @@ export default function ParentBillingPage() {
   const [isProcessingPayment, setIsProcessingPayment] = useState(false)
   const [paymentStatus, setPaymentStatus] = useState<string | null>(null)
   const [isRenewalMode, setIsRenewalMode] = useState(false)
+  
+  // Ref for payment form to scroll to when it appears
+  const paymentFormRef = useRef<HTMLDivElement>(null)
 
   // Fetch real data from APIs
   useEffect(() => {
@@ -176,6 +179,19 @@ export default function ParentBillingPage() {
       fetchBillingData()
     }
   }, [session])
+
+  // Auto-scroll to payment form when a paid plan is selected
+  useEffect(() => {
+    if (selectedPlan && selectedPlan.price > 0 && paymentFormRef.current) {
+      // Small delay to ensure the form is rendered
+      setTimeout(() => {
+        paymentFormRef.current?.scrollIntoView({ 
+          behavior: 'smooth', 
+          block: 'start' 
+        })
+      }, 100)
+    }
+  }, [selectedPlan])
 
   const handleUpgradeSubscription = async (plan: SubscriptionPlan) => {
     setIsRenewalMode(false)
@@ -644,7 +660,7 @@ export default function ParentBillingPage() {
 
           {/* M-Pesa Payment Form */}
           {(selectedPlan && selectedPlan.price > 0) || (isRenewalMode && selectedPlan) ? (
-            <div className="space-y-4 pt-4 border-t">
+            <div ref={paymentFormRef} className="space-y-4 pt-4 border-t">
               <div className="text-center">
                 <h3 className="text-lg font-semibold">
                   {isRenewalMode ? "Complete Renewal Payment" : "Complete Payment"}
