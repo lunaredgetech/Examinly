@@ -133,18 +133,21 @@ export function useCopyPastePrevention(enabled: boolean = false) {
 
     const handleCopy = (e: ClipboardEvent) => {
       e.preventDefault()
+      e.stopPropagation()
       reportSecurityViolation('COPY_ATTEMPT', 'Student attempted to copy content')
       return false
     }
 
     const handlePaste = (e: ClipboardEvent) => {
       e.preventDefault()
+      e.stopPropagation()
       reportSecurityViolation('PASTE_ATTEMPT', 'Student attempted to paste content')
       return false
     }
 
     const handleCut = (e: ClipboardEvent) => {
       e.preventDefault()
+      e.stopPropagation()
       reportSecurityViolation('CUT_ATTEMPT', 'Student attempted to cut content')
       return false
     }
@@ -181,16 +184,38 @@ export function useCopyPastePrevention(enabled: boolean = false) {
       }
     }
 
-    document.addEventListener('copy', handleCopy)
-    document.addEventListener('paste', handlePaste)
-    document.addEventListener('cut', handleCut)
-    document.addEventListener('keydown', handleKeyDown)
+    // Add event listeners with capture = true for better prevention
+    document.addEventListener('copy', handleCopy, { capture: true, passive: false })
+    document.addEventListener('paste', handlePaste, { capture: true, passive: false })
+    document.addEventListener('cut', handleCut, { capture: true, passive: false })
+    document.addEventListener('keydown', handleKeyDown, { capture: true, passive: false })
+    
+    // Also add to window for additional coverage
+    window.addEventListener('copy', handleCopy, { capture: true, passive: false })
+    window.addEventListener('paste', handlePaste, { capture: true, passive: false })
+    window.addEventListener('cut', handleCut, { capture: true, passive: false })
+
+    // Disable text selection and context menu
+    document.body.style.userSelect = 'none'
+    document.body.style.webkitUserSelect = 'none'
+    ;(document.body.style as any).mozUserSelect = 'none'
+    ;(document.body.style as any).msUserSelect = 'none'
 
     return () => {
-      document.removeEventListener('copy', handleCopy)
-      document.removeEventListener('paste', handlePaste)
-      document.removeEventListener('cut', handleCut)
-      document.removeEventListener('keydown', handleKeyDown)
+      document.removeEventListener('copy', handleCopy, { capture: true } as any)
+      document.removeEventListener('paste', handlePaste, { capture: true } as any)
+      document.removeEventListener('cut', handleCut, { capture: true } as any)
+      document.removeEventListener('keydown', handleKeyDown, { capture: true } as any)
+      
+      window.removeEventListener('copy', handleCopy, { capture: true } as any)
+      window.removeEventListener('paste', handlePaste, { capture: true } as any)
+      window.removeEventListener('cut', handleCut, { capture: true } as any)
+      
+      // Re-enable text selection
+      document.body.style.userSelect = ''
+      document.body.style.webkitUserSelect = ''
+      ;(document.body.style as any).mozUserSelect = ''
+      ;(document.body.style as any).msUserSelect = ''
     }
   }, [enabled, reportSecurityViolation])
 }
@@ -204,7 +229,7 @@ export function useRightClickPrevention(enabled: boolean = false) {
 
     const handleContextMenu = (e: MouseEvent) => {
       e.preventDefault()
-      reportSecurityViolation('RIGHT_CLICK_ATTEMPT', 'Student attempted to right-click')
+      // Security violation removed - silent blocking
       return false
     }
 

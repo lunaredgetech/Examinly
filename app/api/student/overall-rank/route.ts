@@ -11,23 +11,36 @@ export async function GET(req: Request) {
 
     const studentId = session.user.id
 
-    // get examIds student has completed
-    const studentResults = await prisma.examResult.findMany({ where: { studentId }, select: { examId: true, percentage: true } })
+    // get examIds student has completed (latest attempts only)
+    const studentResults = await (prisma as any).examResult.findMany({ 
+      where: { 
+        studentId,
+        isLatestAttempt: true  // Only consider latest attempts
+      }, 
+      select: { examId: true, percentage: true } 
+    })
     if (!studentResults.length) return NextResponse.json({ rank: null, participants: 0, percentile: null })
 
-    const examIds = Array.from(new Set(studentResults.map(r => r.examId)))
+    const examIds = Array.from(new Set(studentResults.map((r: any) => r.examId)))
 
-    // find all students who have at least one result for these exams
-    const otherResults = await prisma.examResult.findMany({ where: { examId: { in: examIds }, completedAt: { not: null } }, select: { studentId: true, percentage: true } })
+    // find all students who have at least one result for these exams (latest attempts only)
+    const otherResults = await (prisma as any).examResult.findMany({ 
+      where: { 
+        examId: { in: examIds }, 
+        completedAt: { not: null },
+        isLatestAttempt: true  // Only consider latest attempts
+      }, 
+      select: { studentId: true, percentage: true } 
+    })
 
     // compute average percentage per student across these matched results
     const map = new Map<string, { sum: number, count: number }>()
     for (const r of otherResults) {
-      const p = Number(r.percentage ?? 0)
-      const entry = map.get(r.studentId) ?? { sum: 0, count: 0 }
+      const p = Number((r as any).percentage ?? 0)
+      const entry = map.get((r as any).studentId) ?? { sum: 0, count: 0 }
       entry.sum += p
       entry.count += 1
-      map.set(r.studentId, entry)
+      map.set((r as any).studentId, entry)
     }
 
     const averages: Array<{ studentId: string, avg: number }> = []

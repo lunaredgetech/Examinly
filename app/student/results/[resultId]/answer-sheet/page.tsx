@@ -2,6 +2,10 @@ import { prisma } from '@/lib/prisma'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { notFound } from 'next/navigation'
+import Link from 'next/link'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Lock, ArrowLeft } from 'lucide-react'
 import StudentAnswerSheetView from '@/components/student/answer-sheet-view'
 
 export default async function StudentAnswerSheetPage({ 
@@ -13,6 +17,28 @@ export default async function StudentAnswerSheetPage({
   
   if (!session?.user || session.user.role !== 'STUDENT') {
     notFound()
+  }
+
+  // Check parent permission for result viewing
+  const student = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { parentId: true }
+  })
+
+  if (student?.parentId) {
+    const parentSettings = await prisma.parentStudentSetting.findUnique({
+      where: {
+        parentId_studentId: {
+          parentId: student.parentId,
+          studentId: session.user.id
+        }
+      }
+    })
+
+    // If parent settings exist and answer sheet viewing is not allowed, deny access
+    if (parentSettings && !parentSettings.allowAnswerSheetViewing) {
+      notFound()
+    }
   }
 
   // Get the exam result with detailed information including correct answers
@@ -27,6 +53,7 @@ export default async function StudentAnswerSheetPage({
           id: true,
           name: true,
           email: true,
+          parentId: true,
         }
       },
       exam: {
@@ -35,6 +62,7 @@ export default async function StudentAnswerSheetPage({
           title: true,
           subject: true,
           description: true,
+          settings: true,
           questions: {
             select: {
               id: true,
@@ -78,6 +106,47 @@ export default async function StudentAnswerSheetPage({
 
   if (!result) {
     notFound()
+  }
+
+  // Check parent permission for result viewing
+  if (result.student.parentId) {
+    const parentSettings = await prisma.parentStudentSetting.findUnique({
+      where: {
+        parentId_studentId: {
+          parentId: result.student.parentId,
+          studentId: session.user.id
+        }
+      }
+    })
+
+    // If parent settings exist and don't allow answer sheet viewing, deny access
+    if (parentSettings && !parentSettings.allowAnswerSheetViewing) {
+      return (
+        <div className="container mx-auto px-4 py-8 max-w-4xl">
+          <Card>
+            <CardContent className="pt-6 text-center">
+              <div className="flex flex-col items-center gap-4">
+                <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center">
+                  <Lock className="w-8 h-8 text-yellow-600" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold mb-2">Answer Sheet Access Restricted</h3>
+                  <p className="text-muted-foreground">
+                    Your parent has restricted access to answer sheets. Please contact your parent to request access.
+                  </p>
+                </div>
+                <Link href="/student/results">
+                  <Button variant="outline">
+                    <ArrowLeft className="w-4 h-4 mr-2" />
+                    Back to Results
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )
+    }
   }
 
   // Format the data for the component

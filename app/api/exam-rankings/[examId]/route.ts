@@ -30,9 +30,12 @@ export async function GET(request: NextRequest, { params }: { params: { examId: 
       return NextResponse.json({ error: 'Exam not found' }, { status: 404 })
     }
 
-    // Get all exam results for this exam with student information
-    let examResults = await prisma.examResult.findMany({
-      where: { examId },
+    // Get all latest attempt exam results for this exam with student information
+    let examResults = await (prisma as any).examResult.findMany({
+      where: { 
+        examId,
+        isLatestAttempt: true  // Only show results from latest attempts
+      },
       include: {
         student: {
           select: {
@@ -60,7 +63,7 @@ export async function GET(request: NextRequest, { params }: { params: { examId: 
     if (userRole === 'STUDENT') {
       // Students can only see their own result and anonymized others
       const currentStudentId = session.user.id
-      examResults = examResults.map((result, index) => ({
+      examResults = examResults.map((result: any, index: any) => ({
         ...result,
         student: result.studentId === currentStudentId 
           ? result.student 
@@ -82,7 +85,7 @@ export async function GET(request: NextRequest, { params }: { params: { examId: 
       
       const childrenIds = parent?.students?.map(student => student.id) || []
       
-      examResults = examResults.map((result, index) => ({
+      examResults = examResults.map((result: any, index: any) => ({
         ...result,
         student: childrenIds.includes(result.studentId)
           ? result.student
@@ -99,21 +102,21 @@ export async function GET(request: NextRequest, { params }: { params: { examId: 
 
     // Calculate statistics
     const totalStudents = examResults.length
-    const completedResults = examResults.filter(r => r.completedAt)
+    const completedResults = examResults.filter((r: any) => r.completedAt)
     const averageScore = completedResults.length > 0 
-      ? completedResults.reduce((sum, r) => sum + Number(r.percentage || 0), 0) / completedResults.length 
+      ? completedResults.reduce((sum: any, r: any) => sum + Number(r.percentage || 0), 0) / completedResults.length 
       : 0
     
     const highestScore = completedResults.length > 0 
-      ? Math.max(...completedResults.map(r => Number(r.percentage || 0)))
+      ? Math.max(...completedResults.map((r: any) => Number(r.percentage || 0)))
       : 0
       
     const lowestScore = completedResults.length > 0 
-      ? Math.min(...completedResults.map(r => Number(r.percentage || 0)))
+      ? Math.min(...completedResults.map((r: any) => Number(r.percentage || 0)))
       : 0
 
     // Format the response
-    const rankings = examResults.map((result, index) => ({
+    const rankings = examResults.map((result: any, index: any) => ({
       rank: index + 1,
       studentId: result.student?.id || 'unknown',
       studentName: result.student?.name || `Student ${index + 1}`,
@@ -149,7 +152,7 @@ export async function GET(request: NextRequest, { params }: { params: { examId: 
         highestScore,
         lowestScore,
         passRate: completedResults.length > 0 
-          ? Math.round((completedResults.filter(r => Number(r.percentage || 0) >= ((exam.passMarks / exam.totalMarks) * 100)).length / completedResults.length) * 100)
+          ? Math.round((completedResults.filter((r: any) => Number(r.percentage || 0) >= ((exam.passMarks / exam.totalMarks) * 100)).length / completedResults.length) * 100)
           : 0
       },
       rankings

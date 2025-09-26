@@ -19,12 +19,30 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   const score = correct
   const percentage = total === 0 ? 0 : (score / total) * 100
 
-    // update examResult
+    // Find the current active attempt (latest attempt that hasn't been completed)
+    const activeAttempt = await (prisma as any).examResult.findFirst({
+      where: { 
+        studentId: session.user.id, 
+        examId, 
+        completedAt: null
+      },
+      orderBy: { attemptNumber: 'desc' }
+    })
+
+    if (!activeAttempt) {
+      return NextResponse.json({ error: 'No active exam attempt found' }, { status: 404 })
+    }
+
+    // update examResult with completion data
     const now = new Date()
-    const result = await (prisma as any).examResult.upsert({
-      where: { studentId_examId: { studentId: session.user.id, examId } },
-      update: { completedAt: now, score, totalMarks: total, percentage },
-      create: { studentId: session.user.id, examId, startedAt: new Date(), completedAt: now, score, totalMarks: total, percentage }
+    const result = await (prisma as any).examResult.update({
+      where: { id: activeAttempt.id },
+      data: { 
+        completedAt: now, 
+        score, 
+        totalMarks: total, 
+        percentage 
+      }
     })
 
     return NextResponse.json({ success: true, score })

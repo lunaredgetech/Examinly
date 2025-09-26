@@ -74,8 +74,39 @@ export async function GET(request: NextRequest) {
 
     const examIds = exams.map(e => e.id)
 
-    // get any existing results for this student for these exams
-    const results = await prisma.examResult.findMany({ where: { studentId: student.id, examId: { in: examIds } }, select: { id: true, examId: true, score: true, totalMarks: true, startedAt: true, completedAt: true } })
+    // get latest attempt results for this student for these exams
+    const results = await prisma.examResult.findMany({ 
+      where: { 
+        studentId: student.id, 
+        examId: { in: examIds },
+        isLatestAttempt: true  // Only get the latest attempt for each exam
+      }, 
+      select: { 
+        id: true, 
+        examId: true, 
+        score: true, 
+        totalMarks: true, 
+        startedAt: true, 
+        completedAt: true,
+        attemptNumber: true
+      } 
+    })
+
+    // get attempt counts for each exam to show remaining attempts  
+    const attemptCounts = await prisma.examResult.groupBy({
+      by: ['examId'],
+      where: {
+        studentId: student.id,
+        examId: { in: examIds }
+      },
+      _count: { id: true }
+    })
+
+    // Get exam settings for maxAttempts info
+    const examSettings = await prisma.exam.findMany({
+      where: { id: { in: examIds } },
+      select: { id: true, maxAttempts: true, settings: true }
+    })
 
     // check parent toggle if any (optional feature - may not exist yet)
     let parentToggle = false
@@ -93,17 +124,49 @@ export async function GET(request: NextRequest) {
     const mapped = exams.map(exam => {
       const assignment = assignments.find((a: any) => a.examId === exam.id)
       const result = results.find(r => r.examId === exam.id)
+      const attemptCount = attemptCounts.find(ac => ac.examId === exam.id)?._count.id || 0
 
-      // determine status
+      // Get maxAttempts from exam settings or exam
+      const examData = examSettings.find(es => es.id === exam.id)
+      const examSettingsData = (examData?.settings as any) ?? {}
+      const maxAttempts = examSettingsData.maxAttempts ?? examData?.maxAttempts ?? -1
+
+      // determine status with better logic for resume vs retake
       let status: 'upcoming' | 'available' | 'in-progress' | 'completed' | 'missed' = 'available'
-      if (result?.completedAt) status = 'completed'
-      else if (result?.startedAt && !result?.completedAt) status = 'in-progress'
-      else if (exam.scheduledDate && new Date(exam.scheduledDate) > now) status = 'upcoming'
-      else status = 'available'
+      
+      if (result?.startedAt && !result?.completedAt) {
+        // Check if time has expired for in-progress exams
+        const examSettings = (examData?.settings as any) ?? {}
+        const timeLimit = examSettings.timeLimit ?? exam.duration // in minutes
+        
+        if (timeLimit) {
+          const startTime = new Date(result.startedAt)
+          const timeLimitMs = timeLimit * 60 * 1000
+          const timeExpired = (now.getTime() - startTime.getTime()) >= timeLimitMs
+          
+          if (timeExpired) {
+            status = 'completed' // Time expired, should auto-submit
+          } else {
+            status = 'in-progress' // Can resume
+          }
+        } else {
+          status = 'in-progress' // No time limit, can resume
+        }
+      }
+      else if (result?.completedAt) {
+        status = 'completed' // Completed attempt
+      }
+      else if (exam.scheduledDate && new Date(exam.scheduledDate) > now) {
+        status = 'upcoming'
+      }
+      else {
+        status = 'available'
+      }
 
   const assigned = Boolean(assignment)
   const canAttempt = assigned || parentToggle
   const isVisibleFlag = Boolean((exam as any).isVisible)
+      const hasAttemptsRemaining = maxAttempts === -1 || attemptCount < maxAttempts
 
       return {
   id: exam.id,
@@ -116,7 +179,16 @@ export async function GET(request: NextRequest) {
   assigned,
   canAttempt,
   isVisible: isVisibleFlag,
-        result: result ? { id: result.id, score: result.score, totalMarks: result.totalMarks, completedAt: result.completedAt ? result.completedAt.toISOString() : null } : null
+        attemptNumber: attemptCount,
+        maxAttempts,
+        hasAttemptsRemaining,
+        result: result ? { 
+          id: result.id, 
+          score: result.score, 
+          totalMarks: result.totalMarks, 
+          attemptNumber: (result as any).attemptNumber,
+          completedAt: result.completedAt ? result.completedAt.toISOString() : null
+        } : null
       }
     })
 

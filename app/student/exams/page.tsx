@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Calendar, Clock, Trophy, PlayCircle, BookOpen, CheckCircle, FileText, AlertCircle, ChevronRight, Filter, Search } from "lucide-react"
+import { Calendar, Clock, Trophy, PlayCircle, BookOpen, CheckCircle, FileText, AlertCircle, ChevronRight, Filter, Search, Eye } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import Link from "next/link"
@@ -28,6 +28,9 @@ interface Exam {
   dueDate?: string
   completedAt?: string
   resultId?: string
+  attemptNumber?: number
+  maxAttempts?: number
+  hasAttemptsRemaining?: boolean
 }
 
 export default function StudentExams() {
@@ -71,6 +74,9 @@ export default function StudentExams() {
             minute: '2-digit'
           }) : undefined,
           resultId: e.result?.id,
+          attemptNumber: e.attemptNumber || 0,
+          maxAttempts: e.maxAttempts || -1,
+          hasAttemptsRemaining: e.hasAttemptsRemaining || false,
           // keep assignment info on the client in the exam object
           // @ts-ignore
           assigned: e.assigned,
@@ -163,9 +169,30 @@ export default function StudentExams() {
           : <Button variant="outline" size="sm" disabled title={assigned ? 'Assigned but not available' : 'Ask a parent to assign this exam'}>Locked</Button>
       case "in-progress":
         return anyCanAttempt
-          ? <Button className="bg-orange-600 hover:bg-orange-700" size="sm" onClick={() => router.push(`/student/exams/${exam.id}`)}>Continue Exam</Button>
-          : <Button variant="outline" size="sm" disabled>Continue (locked)</Button>
+          ? <Button className="bg-orange-600 hover:bg-orange-700" size="sm" onClick={() => router.push(`/student/exams/${exam.id}`)}>Resume Exam</Button>
+          : <Button variant="outline" size="sm" disabled>Resume (locked)</Button>
       case "completed":
+        // Show retake option if attempts are remaining
+        if (exam.hasAttemptsRemaining && anyCanAttempt) {
+          return (
+            <div className="flex flex-col gap-1 w-full">
+              <Button 
+                className="bg-emerald-600 hover:bg-emerald-700" 
+                size="sm" 
+                onClick={() => router.push(`/student/exams/${exam.id}`)}
+              >
+                Retake Exam
+              </Button>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => router.push(`/student/results`)}
+              >
+                View Results
+              </Button>
+            </div>
+          )
+        }
         return exam.resultId 
           ? <Button variant="outline" size="sm" onClick={() => router.push(`/student/results`)}>View Results</Button>
           : <Button variant="outline" size="sm" disabled>View Results</Button>
@@ -365,7 +392,7 @@ export default function StudentExams() {
                             </div>
                           </div>
                           <div className="p-4 md:p-6 bg-muted/30 md:col-span-3">
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
                               <div className="space-y-1">
                                 <p className="text-xs sm:text-sm font-medium text-muted-foreground">Duration</p>
                                 <div className="flex items-center text-xs sm:text-sm">
@@ -380,6 +407,21 @@ export default function StudentExams() {
                                   <span>{exam.totalMarks}</span>
                                 </div>
                               </div>
+                              {/* Attempt Info */}
+                              {(exam.attemptNumber || exam.maxAttempts) && (
+                                <div className="space-y-1">
+                                  <p className="text-xs sm:text-sm font-medium text-muted-foreground">Attempts</p>
+                                  <div className="flex items-center text-xs sm:text-sm">
+                                    <Eye className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                    <span>
+                                      {exam.attemptNumber || 0}/{exam.maxAttempts === -1 ? '∞' : exam.maxAttempts}
+                                      {exam.hasAttemptsRemaining && exam.status === 'completed' && (
+                                        <span className="text-blue-600 ml-1">(Can retake)</span>
+                                      )}
+                                    </span>
+                                  </div>
+                                </div>
+                              )}
                               <div className="space-y-1 hidden sm:block">
                                 <p className="text-xs sm:text-sm font-medium text-muted-foreground">
                                   {exam.status === "upcoming" ? "Scheduled" : 
@@ -396,8 +438,8 @@ export default function StudentExams() {
                                   </span>
                                 </div>
                               </div>
-                              <div className="flex items-center justify-end sm:justify-start md:justify-end col-span-2 sm:col-span-1">
-                                <div className="w-full sm:w-auto">
+                              <div className="flex items-start justify-end sm:justify-start md:justify-end col-span-2 sm:col-span-1">
+                                <div className="w-full sm:w-auto min-w-[120px]">
                                   {React.cloneElement(getActionButton(exam), { className: `${getActionButton(exam).props.className} min-h-[44px] touch-manipulation w-full sm:w-auto` })}
                                 </div>
                               </div>
@@ -467,13 +509,24 @@ export default function StudentExams() {
                                   {exam.totalMarks} marks
                                 </div>
                               </div>
-                              <div className="space-y-1">
-                                <p className="text-sm font-medium">Scheduled</p>
-                                <div className="flex items-center text-sm text-muted-foreground">
-                                  <Calendar className="mr-1 h-3.5 w-3.5" />
-                                  {exam.scheduledDate} at {exam.scheduledTime}
+                              {/* Show attempts info if available */}
+                              {(exam.maxAttempts && exam.maxAttempts !== -1) ? (
+                                <div className="space-y-1">
+                                  <p className="text-sm font-medium">Max Attempts</p>
+                                  <div className="flex items-center text-sm text-muted-foreground">
+                                    <Eye className="mr-1 h-3.5 w-3.5" />
+                                    {exam.maxAttempts === -1 ? 'Unlimited' : exam.maxAttempts}
+                                  </div>
                                 </div>
-                              </div>
+                              ) : (
+                                <div className="space-y-1">
+                                  <p className="text-sm font-medium">Scheduled</p>
+                                  <div className="flex items-center text-sm text-muted-foreground">
+                                    <Calendar className="mr-1 h-3.5 w-3.5" />
+                                    {exam.scheduledDate} at {exam.scheduledTime}
+                                  </div>
+                                </div>
+                              )}
                               <div className="flex items-center justify-end">
                                 {getActionButton(exam)}
                               </div>
@@ -529,10 +582,13 @@ export default function StudentExams() {
                                 </div>
                               </div>
                               <div className="space-y-1">
-                                <p className="text-sm font-medium">Completed</p>
+                                <p className="text-sm font-medium">Attempts</p>
                                 <div className="flex items-center text-sm text-muted-foreground">
-                                  <Calendar className="mr-1 h-3.5 w-3.5" />
-                                  {exam.completedAt}
+                                  <Eye className="mr-1 h-3.5 w-3.5" />
+                                  {exam.attemptNumber || 1}/{exam.maxAttempts === -1 ? '∞' : exam.maxAttempts}
+                                  {exam.hasAttemptsRemaining && (
+                                    <span className="text-blue-600 ml-2 font-medium">(Can retake)</span>
+                                  )}
                                 </div>
                               </div>
                               <div className="flex items-center justify-end">

@@ -50,6 +50,11 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
   const isAnswered = status === 'answered'
   const isFlagged = status === 'flagged'
 
+  // Sync localAnswer when answer prop changes (question navigation)
+  useEffect(() => {
+    setLocalAnswer(answer)
+  }, [answer])
+
   // Debounced answer update
   useEffect(() => {
     if (debounceRef.current) {

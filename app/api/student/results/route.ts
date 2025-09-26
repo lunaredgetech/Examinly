@@ -11,9 +11,14 @@ export async function GET(request: NextRequest) {
 
     const studentId = session.user.id
 
-    const results = await prisma.examResult.findMany({
-      where: { studentId },
-      include: { exam: true }
+    // Get only the latest attempt results for each exam using raw query
+    const results = await (prisma as any).examResult.findMany({
+      where: { 
+        studentId,
+        isLatestAttempt: true
+      },
+      include: { exam: true },
+      orderBy: { completedAt: 'desc' }
     })
 
     const payload = results.map((r: any) => ({

@@ -43,6 +43,7 @@ export interface ExamData {
     screenReader?: boolean
     keyboardNav?: boolean
     highContrast?: boolean
+    showResultsImmediately?: boolean
   }
 }
 
@@ -379,19 +380,46 @@ export function SecureExamProvider({ children }: SecureExamProviderProps) {
         }
       })
       
-      // Load saved answers if any
-      const saved = localStorage.getItem(`exam_${examId}_answers`)
-      if (saved) {
-        try {
-          const savedAnswers = JSON.parse(saved)
-          Object.entries(savedAnswers).forEach(([questionId, answer]) => {
-            dispatch({
-              type: 'UPDATE_ANSWER',
-              payload: { questionId, answer }
-            })
+      // Load saved answers from server if there's an active attempt
+      if (data.attemptInfo?.savedAnswers) {
+        Object.entries(data.attemptInfo.savedAnswers).forEach(([questionId, answer]) => {
+          dispatch({
+            type: 'UPDATE_ANSWER',
+            payload: { questionId, answer }
           })
-        } catch (e) {
-          console.warn('Failed to parse saved answers:', e)
+        })
+        
+        // If exam was already started, restore the started state with proper timing
+        if (data.attemptInfo.isStarted) {
+          const startedAt = new Date(data.attemptInfo.startedAt)
+          const now = new Date()
+          const elapsedSeconds = Math.floor((now.getTime() - startedAt.getTime()) / 1000)
+          const totalTimeLimit = data.rules.timeLimit ? data.rules.timeLimit * 60 : null
+          const remainingSeconds = totalTimeLimit ? Math.max(0, totalTimeLimit - elapsedSeconds) : null
+          
+          dispatch({
+            type: 'START_EXAM',
+            payload: {
+              startedAt: data.attemptInfo.startedAt,
+              remainingSeconds: remainingSeconds,
+            }
+          })
+        }
+      } else {
+        // Load saved answers from localStorage as backup (legacy support)
+        const saved = localStorage.getItem(`exam_${examId}_answers`)
+        if (saved) {
+          try {
+            const savedAnswers = JSON.parse(saved)
+            Object.entries(savedAnswers).forEach(([questionId, answer]) => {
+              dispatch({
+                type: 'UPDATE_ANSWER',
+                payload: { questionId, answer }
+              })
+            })
+          } catch (e) {
+            console.warn('Failed to parse saved answers:', e)
+          }
         }
       }
       
@@ -527,9 +555,15 @@ export function SecureExamProvider({ children }: SecureExamProviderProps) {
       // Clear saved data
       localStorage.removeItem(`exam_${state.exam.id}_answers`)
       
+      // Only show score if exam settings allow immediate results
+      const showScore = state.exam?.settings?.showResultsImmediately === true
+      const description = showScore 
+        ? `Your exam has been submitted successfully. Score: ${data.score || 'N/A'}`
+        : 'Your exam has been submitted successfully. Results will be available when released by your instructor.'
+      
       toast({
         title: 'Exam Submitted',
-        description: `Your exam has been submitted successfully. Score: ${data.score || 'N/A'}`,
+        description,
       })
       
       router.push('/student/exams')

@@ -43,6 +43,27 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     // load questions and include media/options for the client
     const questions = await prisma.question.findMany({ where: { examId: exam.id }, orderBy: { order: 'asc' }, include: { questionMedia: true } })
 
+    // Check for existing active attempt and load saved answers
+    const activeAttempt = await (prisma as any).examResult.findFirst({
+      where: { 
+        studentId: student.id, 
+        examId,
+        completedAt: null
+      },
+      include: {
+        answers: true
+      },
+      orderBy: { attemptNumber: 'desc' }
+    })
+
+    // Build saved answers object for the frontend
+    const savedAnswers: Record<string, any> = {}
+    if (activeAttempt?.answers) {
+      activeAttempt.answers.forEach((answer: any) => {
+        savedAnswers[answer.questionId] = answer.answer
+      })
+    }
+
     // derive rules from exam.settings and schedules (safe defaults)
     const examSettings = (exam.settings as any) ?? {}
     const scheduleOverride = exam.schedules && exam.schedules.length > 0 ? exam.schedules[0] : null
@@ -73,7 +94,14 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
           settings: q.settings ?? {}
         }))
       },
-      rules: { timeLimit, proctoring, maxAttempts, allowRetake }
+      rules: { timeLimit, proctoring, maxAttempts, allowRetake },
+      // Include exam attempt info and saved answers
+      attemptInfo: activeAttempt ? {
+        isStarted: true,
+        startedAt: activeAttempt.startedAt,
+        attemptNumber: activeAttempt.attemptNumber,
+        savedAnswers: savedAnswers
+      } : null
     }
 
     return NextResponse.json(payload)

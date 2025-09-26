@@ -12,6 +12,7 @@ import { User, Plus, BarChart3, Trophy, Book, Settings, Calendar, Clock, Bell, A
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import Link from "next/link"
 import { SubscriptionStatus } from "@/components/common/subscription-status"
+import StudentSettingsControl from "@/components/parent/student-settings-control"
 
 // Types
 interface Student {
@@ -251,10 +252,11 @@ export default function ParentDashboard() {
       {/* Dashboard Tabs */}
       <div>
         <Tabs defaultValue="overview" className="space-y-6" onValueChange={setSelectedTab}>
-          <TabsList className="grid w-full grid-cols-3 lg:w-[600px]">
+          <TabsList className="grid w-full grid-cols-4 lg:w-[800px]">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="performance">Performance</TabsTrigger>
             <TabsTrigger value="activity">Activity</TabsTrigger>
+            <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
           
           {/* Overview Tab */}
@@ -949,6 +951,11 @@ export default function ParentDashboard() {
                 </CardContent>
               </Card>
             </section>
+          </TabsContent>
+
+          {/* Settings Tab */}
+          <TabsContent value="settings" className="space-y-6">
+            <StudentSettingsControl />
           </TabsContent>
         </Tabs>
       </div>

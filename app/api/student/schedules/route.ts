@@ -42,11 +42,12 @@ export async function GET(request: NextRequest) {
       take: 50,
     })
 
-    // Get student's exam results to determine completion status
-    const existingResults = await prisma.examResult.findMany({
+    // Get student's latest attempt exam results to determine completion status
+    const existingResults = await (prisma as any).examResult.findMany({
       where: {
         studentId: student.id,
-        examId: { in: exams.map(e => e.id) }
+        examId: { in: exams.map(e => e.id) },
+        isLatestAttempt: true  // Only get latest attempt results
       },
       select: {
   examId: true,
@@ -71,7 +72,7 @@ export async function GET(request: NextRequest) {
     const examSchedules = exams.map((exam) => {
       const classInfo = classes.find(c => c.id === exam.classId)
       const creatorInfo = creators.find(c => c.id === exam.creatorId)
-      const result = existingResults.find(r => r.examId === exam.id)
+      const result = existingResults.find((r: any) => r.examId === exam.id)
 
       // Mock exam dates
       const examDate = new Date(exam.createdAt)
@@ -140,7 +141,7 @@ export async function GET(request: NextRequest) {
       completed: examSchedules.filter(s => s.status === 'completed').length,
       missed: examSchedules.filter(s => s.status === 'missed').length,
       averageScore: existingResults.length > 0 
-        ? Math.round(existingResults.reduce((sum, r) => sum + (r.score / r.totalMarks * 100), 0) / existingResults.length)
+        ? Math.round(existingResults.reduce((sum: any, r: any) => sum + (r.score / r.totalMarks * 100), 0) / existingResults.length)
         : 0
     }
 

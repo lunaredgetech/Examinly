@@ -13,13 +13,55 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const body = await request.json().catch(() => ({}))
     const answers: Record<string, any> = body.answers ?? {}
 
-    // Ensure an ExamResult exists for this student+exam (do not mark completed)
-    const now = new Date()
-    const examResult = await (prisma as any).examResult.upsert({
-      where: { studentId_examId: { studentId: session.user.id, examId } },
-      update: {},
-      create: { studentId: session.user.id, examId, startedAt: now, completedAt: null, score: 0, totalMarks: 0, percentage: 0 }
+    // Find or create the current active attempt for autosave
+    let examResult = await (prisma as any).examResult.findFirst({
+      where: { 
+        studentId: session.user.id, 
+        examId,
+        completedAt: null
+      },
+      orderBy: { attemptNumber: 'desc' }
     })
+
+    // If no active attempt exists, create one (this shouldn't happen in normal flow)
+    if (!examResult) {
+      const existingAttempts = await (prisma as any).examResult.findMany({
+        where: { studentId: session.user.id, examId },
+        orderBy: { attemptNumber: 'desc' }
+      })
+
+      const nextAttemptNumber = existingAttempts.length + 1
+      const now = new Date()
+
+      // Use transaction to manage isLatestAttempt flag
+      examResult = await prisma.$transaction(async (tx) => {
+        // Mark all previous attempts as not latest
+        await (tx as any).examResult.updateMany({
+          where: {
+            studentId: session.user.id,
+            examId,
+          },
+          data: {
+            isLatestAttempt: false
+          }
+        })
+        
+        // Create new attempt as the latest
+        return await (tx as any).examResult.create({
+          data: { 
+            studentId: session.user.id, 
+            examId, 
+            startedAt: now, 
+            completedAt: null, 
+            score: 0, 
+            totalMarks: 0, 
+            percentage: 0,
+            attemptNumber: nextAttemptNumber,
+            isLatestAttempt: true
+          }
+        })
+      })
+    }
 
     // Upsert answers
     const upsertPromises: Promise<any>[] = []

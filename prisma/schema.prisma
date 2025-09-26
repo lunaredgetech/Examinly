@@ -167,6 +167,8 @@ model User {
   subscriptions             Subscription[] @relation("ParentSubscriptions")
   invoices                  Invoice[] @relation("ParentInvoices")
   paymentMethods            PaymentMethod[] @relation("ParentPaymentMethods")
+  
+  // Parent-Student settings relations (consolidated)
 }
 
 model VerificationToken {
@@ -329,6 +331,14 @@ model ParentStudentSetting {
   autoAssign   Boolean @default(false)
   // Optional default due duration in days for auto-assigned exams
   defaultDueDays Int? 
+  
+  // Result viewing permissions
+  allowResultViewing      Boolean  @default(false)
+  allowAnswerSheetViewing Boolean  @default(false)
+  
+  // Exam-specific settings (JSON object with examId as keys)
+  examSpecificSettings    Json?
+  
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -439,14 +449,16 @@ model QuestionMedia {
 }
 
 model ExamResult {
-  id          String   @id @default(cuid())
-  score       Int
-  totalMarks  Int
-  percentage  Decimal  @db.Decimal(5, 2)
-  grade       String?  // A, B, C, D, E or competency levels for CBC
-  startedAt   DateTime
-  completedAt DateTime?
-  createdAt   DateTime @default(now())
+  id              String   @id @default(cuid())
+  score           Int
+  totalMarks      Int
+  percentage      Decimal  @db.Decimal(5, 2)
+  grade           String?  // A, B, C, D, E or competency levels for CBC
+  startedAt       DateTime
+  completedAt     DateTime?
+  attemptNumber   Int      @default(1) // Track which attempt this is (1, 2, 3, etc.)
+  isLatestAttempt Boolean  @default(true) // Only the latest attempt should be true
+  createdAt       DateTime @default(now())
 
   // Relations
   student     User     @relation(fields: [studentId], references: [id])
@@ -455,7 +467,8 @@ model ExamResult {
   examId      String
   answers     Answer[]
 
-  @@unique([studentId, examId])
+  @@unique([studentId, examId, attemptNumber])
+  @@index([studentId, examId, isLatestAttempt])
 }
 
 model Answer {

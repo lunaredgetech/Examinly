@@ -333,7 +333,7 @@ export default function StudentDashboard() {
                           </Badge>
                         </div>
                       </div>
-                      <Button className="w-full bg-orange-600 hover:bg-orange-700" onClick={() => router.push(`/student/exams/${exam.id}`)}>Continue Exam</Button>
+                      <Button className="w-full bg-orange-600 hover:bg-orange-700" onClick={() => router.push(`/student/exams/${exam.id}`)}>Resume Exam</Button>
                     </CardContent>
                   </Card>
                 ))}

@@ -51,33 +51,69 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const maxAttempts = examSettings.maxAttempts ?? exam.maxAttempts ?? -1
     const allowRetake = examSettings.allowRetake ?? (maxAttempts > 1 || maxAttempts === -1)
 
-    // Check existing result to enforce attempt limits
-    const existing = await (prisma as any).examResult.findUnique({ where: { studentId_examId: { studentId: student.id, examId } } })
+    // Check existing attempts to enforce attempt limits
+    const existingAttempts = await (prisma as any).examResult.findMany({ 
+      where: { studentId: student.id, examId },
+      orderBy: { attemptNumber: 'desc' }
+    })
     
-    // If maxAttempts is -1, allow unlimited attempts
-    if (maxAttempts !== -1 && existing && existing.completedAt && !allowRetake) {
-      return NextResponse.json({ error: 'No more attempts allowed for this exam' }, { status: 403 })
+    const totalAttempts = existingAttempts.length
+    const latestAttempt = existingAttempts.length > 0 ? existingAttempts[0] : null
+    
+    // If maxAttempts is not -1 (unlimited), check if limit exceeded
+    if (maxAttempts !== -1 && totalAttempts >= maxAttempts) {
+      return NextResponse.json({ 
+        error: `Maximum attempts (${maxAttempts}) reached for this exam` 
+      }, { status: 403 })
+    }
+    
+    // If there's an incomplete attempt, allow continuation
+    if (latestAttempt && !latestAttempt.completedAt) {
+      return NextResponse.json({
+        startedAt: latestAttempt.startedAt,
+        rules: { timeLimit, proctoring, maxAttempts, allowRetake },
+        exam: { id: exam.id, title: exam.title, totalMarks: exam.totalMarks, duration: exam.duration },
+        attemptNumber: latestAttempt.attemptNumber
+      })
     }
 
-    // upsert examResult with startedAt and required fields (score, totalMarks, percentage)
+    // Create new attempt
+    const nextAttemptNumber = totalAttempts + 1
     const now = new Date()
-    const result = await (prisma as any).examResult.upsert({
-      where: { studentId_examId: { studentId: student.id, examId } },
-      update: { startedAt: now },
-      create: {
-        studentId: student.id,
-        examId,
-        startedAt: now,
-        score: 0,
-        totalMarks: exam.totalMarks ?? 0,
-        percentage: 0
-      }
+    
+    // Use a transaction to ensure proper isLatestAttempt flag management
+    const result = await prisma.$transaction(async (tx) => {
+      // First, mark all previous attempts as not latest
+      await (tx as any).examResult.updateMany({
+        where: {
+          studentId: student.id,
+          examId,
+        },
+        data: {
+          isLatestAttempt: false
+        }
+      })
+      
+      // Create new attempt as the latest
+      return await (tx as any).examResult.create({
+        data: {
+          studentId: student.id,
+          examId,
+          startedAt: now,
+          score: 0,
+          totalMarks: exam.totalMarks ?? 0,
+          percentage: 0,
+          attemptNumber: nextAttemptNumber,
+          isLatestAttempt: true
+        }
+      })
     })
 
     return NextResponse.json({
       startedAt: result.startedAt,
       rules: { timeLimit, proctoring, maxAttempts, allowRetake },
-      exam: { id: exam.id, title: exam.title, totalMarks: exam.totalMarks, duration: exam.duration }
+      exam: { id: exam.id, title: exam.title, totalMarks: exam.totalMarks, duration: exam.duration },
+      attemptNumber: result.attemptNumber
     })
   } catch (error) {
     console.error('start exam error', error)
