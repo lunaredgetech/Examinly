@@ -59,12 +59,13 @@ export function SubscriptionStatus({
   const { data: session } = useSession()
   const [subscription, setSubscription] = useState<SubscriptionData | null>(null)
   const [loading, setLoading] = useState(true)
-  const [hasSubscription, setHasSubscription] = useState(false)
+  const [hasSubscription, setHasSubscription] = useState<boolean | null>(null) // null = unknown state
 
   useEffect(() => {
     const fetchSubscription = async () => {
       if (session?.user?.role !== "PARENT") {
         setLoading(false)
+        setHasSubscription(false)
         return
       }
 
@@ -74,18 +75,26 @@ export function SubscriptionStatus({
           const data = await response.json()
           setHasSubscription(data.hasSubscription)
           setSubscription(data.subscription)
+        } else {
+          setHasSubscription(false)
+          setSubscription(null)
         }
       } catch (error) {
         console.error("Error fetching subscription:", error)
+        setHasSubscription(false)
+        setSubscription(null)
       } finally {
         setLoading(false)
       }
     }
 
-    fetchSubscription()
+    if (session) {
+      fetchSubscription()
+    }
   }, [session])
 
-  if (loading) {
+  // Show loading state while fetching or session is loading
+  if (loading || hasSubscription === null) {
     return (
       <Card className="w-full">
         <CardContent className="pt-6">
@@ -172,13 +181,24 @@ export function SubscriptionStatus({
                 {subscription.status === "TRIAL" ? "Trial" : "Active"}
               </Badge>
             </div>
-            <div className="text-right">
-              <div className="text-sm font-medium">
-                {formatCurrency(subscription.plan.price, subscription.plan.currency)}
-              </div>
-              <div className="text-xs text-muted-foreground">
-                per {subscription.plan.interval.toLowerCase()}
-              </div>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={onUpgradeClick}
+              className="ml-2"
+            >
+              Manage
+            </Button>
+          </div>
+          
+          <div className="flex items-center justify-between mt-3">
+            <div className="text-sm text-muted-foreground">
+              {formatCurrency(subscription.plan.price, subscription.plan.currency)} per {subscription.plan.interval.toLowerCase()}
+            </div>
+            <div className="text-xs text-muted-foreground">
+              {subscription.daysLeft > 0 && (
+                `${subscription.daysLeft} days ${subscription.status === "TRIAL" ? "left in trial" : "until renewal"}`
+              )}
             </div>
           </div>
           

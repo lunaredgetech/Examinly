@@ -6,11 +6,11 @@ import { useSession } from "next-auth/react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
-import { PlayCircle, Trophy, Clock, Book, BarChart3, User, BookOpen, Calendar, CheckCircle, AlertCircle, ArrowUpRight } from "lucide-react"
+import { Calendar, Clock, Trophy, PlayCircle, BookOpen, CheckCircle, Eye, TrendingUp, Book, FileText } from "lucide-react"
 import Link from "next/link"
 
 interface Exam {
@@ -49,6 +49,8 @@ export default function StudentDashboard() {
   const { data: session } = useSession()
   const router = useRouter()
   const [exams, setExams] = useState<Exam[]>([])
+  const [recentResults, setRecentResults] = useState<any[]>([])
+  const [resultsLoading, setResultsLoading] = useState(true)
   const [stats, setStats] = useState({
     completedExams: 0,
     averageScore: 0,
@@ -59,7 +61,6 @@ export default function StudentDashboard() {
   })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [selectedTab, setSelectedTab] = useState("overview")
 
   useEffect(() => {
     // Fetch real schedules & stats for the student
@@ -137,6 +138,38 @@ export default function StudentDashboard() {
     return () => { mounted = false }
   }, [])
 
+  useEffect(() => {
+    // fetch recent results for the student
+    let mounted = true
+    setResultsLoading(true)
+    fetch('/api/student/results')
+      .then(r => r.json())
+      .then((data) => {
+        if (!mounted) return
+        if (data && data.results) {
+          // Get the 5 most recent results
+          const recent = data.results.slice(0, 5)
+          setRecentResults(recent)
+          
+          // Calculate total marks earned from all completed exams
+          const totalMarksEarned = data.results.reduce((sum: number, result: any) => {
+            return sum + (result.marksObtained || 0)
+          }, 0)
+          
+          // Update stats with total marks earned
+          setStats(prev => ({
+            ...prev,
+            totalMarks: totalMarksEarned
+          }))
+        }
+      })
+      .catch((err) => console.error('Failed to load recent results', err))
+      .finally(() => {
+        if (mounted) setResultsLoading(false)
+      })
+    return () => { mounted = false }
+  }, [])
+
   const availableExams = exams.filter((exam) => exam.status === "available" || exam.status === 'upcoming')
   const completedExams = exams.filter((exam) => exam.status === "completed" || exam.status === 'missed')
   const inProgressExams = exams.filter((exam) => exam.status === "in-progress")
@@ -173,30 +206,20 @@ export default function StudentDashboard() {
 
   return (
     <div className="p-6 space-y-6 md:p-8 bg-background">
-      {/* Dashboard Tabs */}
-      <div>
-        <Tabs defaultValue="overview" className="space-y-6" onValueChange={setSelectedTab}>
-          <TabsList className="grid w-full grid-cols-3 lg:w-[600px]">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="exams">Exams</TabsTrigger>
-            <TabsTrigger value="performance">Performance</TabsTrigger>
-          </TabsList>
-          
-          {/* Overview Tab */}
-          <TabsContent value="overview" className="space-y-6">
-            {loading && (
-              <Card>
-                <CardContent className="p-6">Loading dashboard...</CardContent>
-              </Card>
-            )}
+      {loading && (
+        <Card>
+          <CardContent className="p-6">Loading dashboard...</CardContent>
+        </Card>
+      )}
 
-            {error && (
-              <Card>
-                <CardContent className="p-6 text-destructive">{error}</CardContent>
-              </Card>
-            )}
-            {/* Welcome Banner */}
-            <section>
+      {error && (
+        <Card>
+          <CardContent className="p-6 text-destructive">{error}</CardContent>
+        </Card>
+      )}
+      
+      {/* Welcome Banner */}
+      <section>
               <Card className="border-none bg-gradient-to-r from-emerald-600 to-teal-600 text-white overflow-hidden">
                 <CardContent className="p-6 md:p-8">
                   <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -247,10 +270,10 @@ export default function StudentDashboard() {
               <Card className="hover:shadow-md transition-shadow touch-manipulation">
                 <CardContent className="p-4 sm:p-6 flex flex-row items-center gap-3 sm:gap-4">
                   <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900 shrink-0">
-                    <BarChart3 className="h-5 w-5 sm:h-6 sm:w-6 text-amber-600 dark:text-amber-200" />
+                    <TrendingUp className="h-5 w-5 sm:h-6 sm:w-6 text-amber-600 dark:text-amber-200" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs sm:text-sm text-muted-foreground">Total Marks</p>
+                    <p className="text-xs sm:text-sm text-muted-foreground">Total Marks Earned</p>
                     <h3 className="text-xl sm:text-2xl font-bold">{stats.totalMarks}</h3>
                   </div>
                 </CardContent>
@@ -350,77 +373,87 @@ export default function StudentDashboard() {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {completedExams.map((exam) => (
-                <div key={exam.id} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+              {resultsLoading ? (
+                // Loading skeletons
+                Array.from({ length: 3 }).map((_, index) => (
+                  <div key={index} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+                    <div className="flex justify-between items-start mb-3">
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-3 w-20" />
+                      </div>
+                      <Skeleton className="h-6 w-16" />
+                    </div>
+                    <div className="mb-3">
+                      <div className="flex justify-between mb-2">
+                        <Skeleton className="h-4 w-12" />
+                        <Skeleton className="h-4 w-20" />
+                      </div>
+                      <Skeleton className="h-2 w-full" />
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <Skeleton className="h-3 w-24" />
+                      <Skeleton className="h-8 w-24" />
+                    </div>
+                  </div>
+                ))
+              ) : recentResults.length > 0 ? recentResults.map((result) => (
+                <div key={result.id} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
                   <div className="flex justify-between items-start mb-3">
                     <div>
-                      <h5 className="text-base font-medium mb-1">{exam.title}</h5>
-                      <span className="text-sm text-muted-foreground">{exam.subject}</span>
+                      <h5 className="text-base font-medium mb-1">{result.title}</h5>
+                      <span className="text-sm text-muted-foreground">{result.subject}</span>
                     </div>
                     <Badge className={
-                      exam.status === "completed"
+                      result.status === "passed"
                         ? "bg-green-100 text-green-700"
-                        : exam.status === "in-progress"
-                        ? "bg-orange-100 text-orange-700"
-                        : "bg-emerald-100 text-emerald-700"
+                        : result.status === "failed"
+                        ? "bg-red-100 text-red-700"
+                        : "bg-blue-100 text-blue-700"
                     } variant="secondary">
-                      {getStatusText(exam.status)}
+                      {result.status === "passed" ? "Passed" : result.status === "failed" ? "Failed" : "Review"}
                     </Badge>
                   </div>
 
-                  {exam.score && (
-                    <div className="mb-3">
-                      <div className="flex justify-between mb-2">
-                        <span>Score</span>
-                        <span className="font-semibold text-green-600">
-                          {exam.score}/{exam.totalMarks} ({((exam.score / exam.totalMarks) * 100).toFixed(1)}%)
-                        </span>
-                      </div>
-                      <Progress value={(exam.score / exam.totalMarks) * 100} />
+                  <div className="mb-3">
+                    <div className="flex justify-between mb-2">
+                      <span>Score</span>
+                      <span className={`font-semibold ${result.status === "passed" ? "text-green-600" : "text-red-600"}`}>
+                        {result.marksObtained}/{result.totalMarks} ({result.percentage.toFixed(1)}%)
+                      </span>
                     </div>
-                  )}
+                    <Progress value={result.percentage} />
+                  </div>
 
                   <div className="flex justify-between items-center">
-                    <span className="text-sm text-muted-foreground">Completed: {exam.completedAt}</span>
-                    <Button size="sm" variant="outline">View Details</Button>
+                    <span className="text-sm text-muted-foreground">
+                      Completed: {new Date(result.date).toLocaleDateString()}
+                    </span>
+                    <Button size="sm" variant="outline" onClick={() => router.push('/student/results')}>
+                      View Details
+                    </Button>
                   </div>
                 </div>
-              ))}
+              )) : (
+                <div className="text-center py-8">
+                  <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-muted mb-4">
+                    <FileText className="h-6 w-6 text-muted-foreground" />
+                  </div>
+                  <h3 className="text-lg font-semibold mb-2">No Results Yet</h3>
+                  <p className="text-muted-foreground mb-4">
+                    Complete some exams to see your results here.
+                  </p>
+                  <Button onClick={() => router.push('/student/exams')}>
+                    Take an Exam
+                  </Button>
+                </div>
+              )}
             </div>
           </CardContent>
           <CardFooter className="flex justify-center border-t pt-6">
-            <Button variant="outline">View All Results</Button>
+            <Button variant="outline" onClick={() => router.push('/student/results')}>View All Results</Button>
           </CardFooter>
         </Card>
-          </TabsContent>
-          
-          {/* Exams Tab */}
-          <TabsContent value="exams" className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>All Exams</CardTitle>
-                <CardDescription>View all your exams in one place</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground">This tab will contain a comprehensive list of all your exams.</p>
-              </CardContent>
-            </Card>
-          </TabsContent>
-          
-          {/* Performance Tab */}
-          <TabsContent value="performance" className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Performance Analytics</CardTitle>
-                <CardDescription>Track your academic progress over time</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground">This tab will contain charts and analytics about your performance.</p>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-      </div>
     </div>
   )
 }
