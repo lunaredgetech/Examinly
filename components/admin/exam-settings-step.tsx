@@ -159,8 +159,8 @@ export function ExamSettingsStep({ settings, onSettingsChange }: ExamSettingsSte
         </CardContent>
       </Card>
 
-      {/* Security & Proctoring */}
-      <Card>
+      {/* Security & Proctoring - Hidden as per owner requirement, defaults to enabled */}
+      {/* <Card>
         <CardHeader>
           <CardTitle className="flex items-center space-x-2">
             <Shield className="h-5 w-5" />
@@ -268,7 +268,7 @@ export function ExamSettingsStep({ settings, onSettingsChange }: ExamSettingsSte
             </div>
           )}
         </CardContent>
-      </Card>
+      </Card> */}
 
       {/* Accessibility & Accommodations */}
       <Card>

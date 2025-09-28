@@ -283,14 +283,14 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
     allowReview: true,
     shuffleQuestions: false,
     timeWarnings: [10, 5],
-    proctoringEnabled: false,
-    lockdownMode: false,
+    proctoringEnabled: true,
+    lockdownMode: true,
     antiCheating: {
-      preventTabSwitching: false,
-      preventCopyPaste: false,
-      preventRightClick: false,
-      fullScreenMode: false,
-      screenRecording: false
+      preventTabSwitching: true,
+      preventCopyPaste: true,
+      preventRightClick: true,
+      fullScreenMode: true,
+      screenRecording: true
     }
   ,
   // Accessibility defaults
