@@ -106,6 +106,7 @@ interface Question {
   order: number
   difficulty: 'EASY' | 'MEDIUM' | 'HARD'
   tags: string[]
+  settings?: any // Question-specific settings (JSON)
 }
 
 interface Exam {
@@ -190,6 +191,7 @@ export default function ExamsPage() {
   
   // Question creation state
   const [questions, setQuestions] = useState<Question[]>([])
+  const [editingQuestion, setEditingQuestion] = useState<Question | null>(null)
   const [questionFormData, setQuestionFormData] = useState<QuestionFormData>({
     type: 'MULTIPLE_CHOICE',
     question: '',
@@ -218,6 +220,16 @@ export default function ExamsPage() {
   useEffect(() => {
     fetchExams()
   }, [selectedGrade, selectedCourse, statusFilter])
+
+  // Load questions when currentExam changes and we're in builder tab
+  useEffect(() => {
+    if (currentExam && activeTab === "builder") {
+      fetchExamQuestions(currentExam.id)
+    } else {
+      // Clear questions when not in builder mode or no exam selected
+      setQuestions([])
+    }
+  }, [currentExam, activeTab])
 
   const fetchInitialData = async () => {
     setLoading(true)
@@ -303,6 +315,94 @@ export default function ExamsPage() {
     }
   }
 
+  const fetchExamQuestions = async (examId: string) => {
+    try {
+      const response = await fetch(`/api/admin/exams/${examId}`)
+      if (response.ok) {
+        const data = await response.json()
+        // Transform the questions from the API response to match our Question interface
+        const loadedQuestions = data.exam.questions.map((q: any) => ({
+          id: q.id,
+          type: q.type,
+          question: q.question,
+          options: q.options,
+          correctAnswer: q.correctAnswer,
+          explanation: q.explanation,
+          marks: q.marks,
+          order: q.order,
+          difficulty: q.difficulty || 'MEDIUM',
+          tags: q.tags || [],
+        }))
+        setQuestions(loadedQuestions)
+      }
+    } catch (error) {
+      console.error('Error fetching exam questions:', error)
+      toast({
+        title: 'Error',
+        description: 'Failed to load exam questions',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const saveQuestionsToExam = async () => {
+    if (!currentExam) return
+
+    try {
+      // Transform questions to match the API expected format
+      const questionsToSave = questions.map((q, index) => ({
+        id: q.id,
+        type: q.type,
+        question: q.question,
+        marks: q.marks,
+        order: index + 1, // Ensure proper ordering
+        difficulty: q.difficulty,
+        tags: q.tags,
+        explanation: q.explanation,
+        content: {
+          options: q.options,
+          correctAnswer: q.correctAnswer,
+        },
+        settings: q.settings || {
+          required: true,
+          partialCredit: false,
+          showFeedback: true,
+        }
+      }))
+
+      const response = await fetch(`/api/admin/exams/${currentExam.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          questions: questionsToSave
+        }),
+      })
+
+      if (response.ok) {
+        toast({
+          title: 'Success',
+          description: 'Questions saved successfully',
+        })
+        // Refresh the current exam data
+        fetchExamQuestions(currentExam.id)
+      } else {
+        const error = await response.json()
+        toast({
+          title: 'Error',
+          description: error.error || 'Failed to save questions',
+          variant: 'destructive',
+        })
+      }
+    } catch (error) {
+      console.error('Error saving questions:', error)
+      toast({
+        title: 'Error',
+        description: 'Failed to save questions',
+        variant: 'destructive',
+      })
+    }
+  }
+
   const createExam = async () => {
     try {
       const response = await fetch('/api/admin/exams', {
@@ -380,21 +480,44 @@ export default function ExamsPage() {
 
   const addQuestion = () => {
     const newQuestion: Question = {
-      id: Date.now().toString(),
+      id: editingQuestion ? editingQuestion.id : Date.now().toString(),
       type: questionFormData.type,
       question: questionFormData.question,
       options: questionFormData.type === 'MULTIPLE_CHOICE' ? questionFormData.options.filter(opt => opt.trim()) : null,
       correctAnswer: questionFormData.correctAnswer,
       explanation: questionFormData.explanation,
       marks: questionFormData.marks,
-      order: questions.length + 1,
+      order: editingQuestion ? editingQuestion.order : questions.length + 1,
       difficulty: questionFormData.difficulty,
       tags: questionFormData.tags,
     }
 
-    setQuestions([...questions, newQuestion])
+    if (editingQuestion) {
+      // Update existing question
+      setQuestions(questions.map(q => q.id === editingQuestion.id ? newQuestion : q))
+    } else {
+      // Add new question
+      setQuestions([...questions, newQuestion])
+    }
+    
     setIsQuestionModalOpen(false)
+    setEditingQuestion(null)
     resetQuestionForm()
+  }
+
+  const editQuestion = (question: Question) => {
+    setQuestionFormData({
+      type: question.type,
+      question: question.question,
+      options: question.options as string[] || ['', '', '', ''],
+      correctAnswer: question.correctAnswer as string || '',
+      explanation: question.explanation || '',
+      marks: question.marks,
+      difficulty: question.difficulty,
+      tags: question.tags || [],
+    })
+    setEditingQuestion(question)
+    setIsQuestionModalOpen(true)
   }
 
   const resetQuestionForm = () => {
@@ -408,6 +531,7 @@ export default function ExamsPage() {
       difficulty: 'MEDIUM',
       tags: [],
     })
+    setEditingQuestion(null)
   }
 
   const deleteQuestion = (questionId: string) => {
@@ -736,10 +860,19 @@ export default function ExamsPage() {
                           </Badge>
                         </div>
                       </div>
-                      <Button onClick={() => setIsQuestionModalOpen(true)}>
-                        <PlusCircle className="h-4 w-4 mr-2" />
-                        Add Question
-                      </Button>
+                      <div className="flex space-x-2">
+                        <Button variant="outline" onClick={saveQuestionsToExam} disabled={!currentExam}>
+                          <Save className="h-4 w-4 mr-2" />
+                          Save Questions
+                        </Button>
+                        <Button onClick={() => {
+                          resetQuestionForm()
+                          setIsQuestionModalOpen(true)
+                        }}>
+                          <PlusCircle className="h-4 w-4 mr-2" />
+                          Add Question
+                        </Button>
+                      </div>
                     </div>
                   </CardHeader>
                 </Card>
@@ -796,7 +929,7 @@ export default function ExamsPage() {
                                 )}
                               </div>
                               <div className="flex space-x-2">
-                                <Button variant="ghost" size="sm">
+                                <Button variant="ghost" size="sm" onClick={() => editQuestion(question)}>
                                   <Edit3 className="h-4 w-4" />
                                 </Button>
                                 <Button 
@@ -818,7 +951,10 @@ export default function ExamsPage() {
                         <p className="text-muted-foreground mb-4">
                           Add questions to build your exam
                         </p>
-                        <Button onClick={() => setIsQuestionModalOpen(true)}>
+                        <Button onClick={() => {
+                          resetQuestionForm()
+                          setIsQuestionModalOpen(true)
+                        }}>
                           <PlusCircle className="h-4 w-4 mr-2" />
                           Add First Question
                         </Button>
@@ -1087,13 +1223,21 @@ export default function ExamsPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Add Question Modal */}
-        <Dialog open={isQuestionModalOpen} onOpenChange={setIsQuestionModalOpen}>
+        {/* Add/Edit Question Modal */}
+        <Dialog open={isQuestionModalOpen} onOpenChange={(open) => {
+          setIsQuestionModalOpen(open)
+          if (!open) {
+            resetQuestionForm()
+          }
+        }}>
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto min-h-0">
             <DialogHeader>
-              <DialogTitle>Add New Question</DialogTitle>
+              <DialogTitle>{editingQuestion ? 'Edit Question' : 'Add New Question'}</DialogTitle>
               <DialogDescription>
-                Create a question for your exam. Choose the appropriate question type and fill in the details.
+                {editingQuestion 
+                  ? 'Update the question details below.' 
+                  : 'Create a question for your exam. Choose the appropriate question type and fill in the details.'
+                }
               </DialogDescription>
             </DialogHeader>
             
@@ -1323,11 +1467,14 @@ export default function ExamsPage() {
             </div>
 
             <DialogFooter>
-              <Button variant="outline" onClick={() => setIsQuestionModalOpen(false)}>
+              <Button variant="outline" onClick={() => {
+                setIsQuestionModalOpen(false)
+                resetQuestionForm()
+              }}>
                 Cancel
               </Button>
               <Button onClick={addQuestion} disabled={!questionFormData.question.trim()}>
-                Add Question
+                {editingQuestion ? 'Update Question' : 'Add Question'}
               </Button>
             </DialogFooter>
           </DialogContent>

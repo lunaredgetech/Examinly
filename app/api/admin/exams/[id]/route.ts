@@ -57,8 +57,25 @@ export async function GET(
             id: true,
             question: true,
             type: true,
+            options: true,
+            correctAnswer: true,
+            explanation: true,
             marks: true,
             order: true,
+            difficulty: true,
+            tags: true,
+            settings: true,
+            questionMedia: {
+              select: {
+                id: true,
+                type: true,
+                url: true,
+                filename: true,
+                caption: true,
+                order: true,
+              },
+              orderBy: { order: 'asc' }
+            }
           },
           orderBy: { order: 'asc' }
         },
@@ -165,6 +182,9 @@ export async function PUT(
 
     // Handle questions replacement if provided: for simplicity, delete existing questions and recreate
     const questionsPayload = updateData.questions ?? null
+    
+    // Remove questions from updateData since we handle them separately
+    delete finalUpdateData.questions
 
     // If caller sets isPublished true and did not specify isVisible, make it visible by default
     // But for EXAMINER role, keep it hidden even when published
