@@ -50,10 +50,17 @@ function SecureExamInterface() {
   
   const examId = useParams()?.id as string
   
-  // Initialize security measures based on exam settings
-  const securitySettings = state.exam?.settings?.antiCheating || {}
+  // Initialize security measures based on exam settings (with enhanced defaults)
+  const examSettings = state.exam?.settings || {}
+  const securitySettings = {
+    fullScreenMode: examSettings.antiCheating?.fullScreenMode ?? true,
+    preventTabSwitching: examSettings.antiCheating?.preventTabSwitching ?? true,
+    preventCopyPaste: examSettings.antiCheating?.preventCopyPaste ?? true,
+    preventRightClick: examSettings.antiCheating?.preventRightClick ?? true,
+    screenRecording: examSettings.antiCheating?.screenRecording ?? true,
+  }
   const securityStatus = useExamSecurity(securitySettings)
-  const proctoring = useProctoring(state.rules?.proctoring)
+  const proctoring = useProctoring(examSettings.proctoringEnabled ?? true)
   
   // Load exam on mount
   useEffect(() => {

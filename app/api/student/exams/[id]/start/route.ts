@@ -1,7 +1,8 @@
-import { type NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { prisma } from '@/lib/prisma'
-import { authOptions } from '@/lib/auth'
+import { type NextRequest, NextResponse } from "next/server"
+import { getServerSession } from "next-auth"
+import { prisma } from "@/lib/prisma"
+import { authOptions } from "@/lib/auth"
+import { ensureSecurityDefaults } from "@/lib/utils"
 
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -44,8 +45,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       return NextResponse.json({ error: 'Not permitted to start this exam' }, { status: 403 })
     }
 
-    // derive rules from exam.settings with safe defaults
-    const examSettings = (exam.settings as any) ?? {}
+    // derive rules from exam.settings with security defaults applied
+    const examSettings = ensureSecurityDefaults((exam.settings as any) ?? {})
     const timeLimit = examSettings.timeLimit ?? exam.duration ?? null // minutes
     const proctoring = examSettings.proctoring ?? false
     const maxAttempts = examSettings.maxAttempts ?? exam.maxAttempts ?? -1

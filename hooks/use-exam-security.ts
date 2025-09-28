@@ -195,17 +195,58 @@ export function useCopyPastePrevention(enabled: boolean = false) {
     window.addEventListener('paste', handlePaste, { capture: true, passive: false })
     window.addEventListener('cut', handleCut, { capture: true, passive: false })
 
-    // Disable text selection and context menu
-    document.body.style.userSelect = 'none'
-    document.body.style.webkitUserSelect = 'none'
-    ;(document.body.style as any).mozUserSelect = 'none'
-    ;(document.body.style as any).msUserSelect = 'none'
+    // Disable text selection and context menu more aggressively
+    const disableSelection = () => {
+      document.body.style.userSelect = 'none'
+      document.body.style.webkitUserSelect = 'none'
+      ;(document.body.style as any).mozUserSelect = 'none'
+      ;(document.body.style as any).msUserSelect = 'none'
+      document.body.style.webkitTouchCallout = 'none'
+      document.body.style.webkitUserDrag = 'none'
+      
+      // Apply to all elements for extra security
+      const styleSheet = document.createElement('style')
+      styleSheet.innerText = `
+        * {
+          user-select: none !important;
+          -webkit-user-select: none !important;
+          -moz-user-select: none !important;
+          -ms-user-select: none !important;
+          -webkit-touch-callout: none !important;
+          -webkit-user-drag: none !important;
+        }
+        input, textarea {
+          user-select: text !important;
+          -webkit-user-select: text !important;
+          -moz-user-select: text !important;
+          -ms-user-select: text !important;
+        }
+      `
+      document.head.appendChild(styleSheet)
+      return styleSheet
+    }
+
+    const handleSelectStart = (e: Event) => {
+      e.preventDefault()
+      return false
+    }
+
+    const handleDragStart = (e: Event) => {
+      e.preventDefault()
+      return false
+    }
+
+    const styleSheet = disableSelection()
+    document.addEventListener('selectstart', handleSelectStart, { capture: true, passive: false })
+    document.addEventListener('dragstart', handleDragStart, { capture: true, passive: false })
 
     return () => {
       document.removeEventListener('copy', handleCopy, { capture: true } as any)
       document.removeEventListener('paste', handlePaste, { capture: true } as any)
       document.removeEventListener('cut', handleCut, { capture: true } as any)
       document.removeEventListener('keydown', handleKeyDown, { capture: true } as any)
+      document.removeEventListener('selectstart', handleSelectStart, { capture: true } as any)
+      document.removeEventListener('dragstart', handleDragStart, { capture: true } as any)
       
       window.removeEventListener('copy', handleCopy, { capture: true } as any)
       window.removeEventListener('paste', handlePaste, { capture: true } as any)
@@ -216,6 +257,13 @@ export function useCopyPastePrevention(enabled: boolean = false) {
       document.body.style.webkitUserSelect = ''
       ;(document.body.style as any).mozUserSelect = ''
       ;(document.body.style as any).msUserSelect = ''
+      ;(document.body.style as any).webkitTouchCallout = ''
+      ;(document.body.style as any).webkitUserDrag = ''
+      
+      // Remove the style sheet
+      if (styleSheet && styleSheet.parentNode) {
+        styleSheet.parentNode.removeChild(styleSheet)
+      }
     }
   }, [enabled, reportSecurityViolation])
 }
@@ -229,36 +277,81 @@ export function useRightClickPrevention(enabled: boolean = false) {
 
     const handleContextMenu = (e: MouseEvent) => {
       e.preventDefault()
-      // Security violation removed - silent blocking
+      e.stopPropagation()
       return false
     }
 
     const handleSelectStart = (e: Event) => {
       e.preventDefault()
+      e.stopPropagation()
       return false
     }
 
     const handleDragStart = (e: DragEvent) => {
       e.preventDefault()
+      e.stopPropagation()
       return false
     }
 
-    document.addEventListener('contextmenu', handleContextMenu)
-    document.addEventListener('selectstart', handleSelectStart)
-    document.addEventListener('dragstart', handleDragStart)
+    // Prevent double-click text selection
+    const handleDoubleClick = (e: MouseEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      return false
+    }
 
-    // Disable text selection via CSS
-    document.body.style.userSelect = 'none'
-    document.body.style.webkitUserSelect = 'none'
+    // Prevent mouse down selection (especially for mobile)
+    const handleMouseDown = (e: MouseEvent) => {
+      if (e.detail > 1) { // Multiple clicks
+        e.preventDefault()
+        e.stopPropagation()
+        return false
+      }
+    }
+
+    document.addEventListener('contextmenu', handleContextMenu, { capture: true, passive: false })
+    document.addEventListener('selectstart', handleSelectStart, { capture: true, passive: false })
+    document.addEventListener('dragstart', handleDragStart, { capture: true, passive: false })
+    document.addEventListener('dblclick', handleDoubleClick, { capture: true, passive: false })
+    document.addEventListener('mousedown', handleMouseDown, { capture: true, passive: false })
+
+    // Disable text selection via CSS more aggressively
+    const styleSheet = document.createElement('style')
+    styleSheet.innerText = `
+      * {
+        -webkit-touch-callout: none !important;
+        -webkit-user-select: none !important;
+        -khtml-user-select: none !important;
+        -moz-user-select: none !important;
+        -ms-user-select: none !important;
+        user-select: none !important;
+        -webkit-user-drag: none !important;
+        -khtml-user-drag: none !important;
+        -moz-user-drag: none !important;
+        -o-user-drag: none !important;
+        user-drag: none !important;
+      }
+      input, textarea {
+        -webkit-user-select: text !important;
+        -khtml-user-select: text !important;
+        -moz-user-select: text !important;
+        -ms-user-select: text !important;
+        user-select: text !important;
+      }
+    `
+    document.head.appendChild(styleSheet)
 
     return () => {
-      document.removeEventListener('contextmenu', handleContextMenu)
-      document.removeEventListener('selectstart', handleSelectStart)
-      document.removeEventListener('dragstart', handleDragStart)
+      document.removeEventListener('contextmenu', handleContextMenu, { capture: true } as any)
+      document.removeEventListener('selectstart', handleSelectStart, { capture: true } as any)
+      document.removeEventListener('dragstart', handleDragStart, { capture: true } as any)
+      document.removeEventListener('dblclick', handleDoubleClick, { capture: true } as any)
+      document.removeEventListener('mousedown', handleMouseDown, { capture: true } as any)
       
-      // Re-enable text selection
-      document.body.style.userSelect = ''
-      document.body.style.webkitUserSelect = ''
+      // Remove the style sheet
+      if (styleSheet && styleSheet.parentNode) {
+        styleSheet.parentNode.removeChild(styleSheet)
+      }
     }
   }, [enabled, reportSecurityViolation])
 }

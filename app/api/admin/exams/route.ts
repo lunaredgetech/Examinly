@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { authOptions } from "@/lib/auth"
+import { ensureSecurityDefaults } from "@/lib/utils"
 
 // Define validation schema for creating/updating exams
 const questionMediaSchema = z.object({
@@ -107,7 +108,13 @@ export async function GET(request: NextRequest) {
       }
     })
 
-    return NextResponse.json({ exams })
+    // Ensure security defaults are applied to all exams
+    const examsWithDefaults = exams.map(exam => ({
+      ...exam,
+      settings: ensureSecurityDefaults(exam.settings)
+    }))
+
+    return NextResponse.json({ exams: examsWithDefaults })
   } catch (error) {
     console.error("Error fetching exams:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
@@ -214,9 +221,9 @@ export async function POST(request: NextRequest) {
         creatorId: session.user.id,
   classId: classIdToUse,
         courseId: examData.courseId,
-  // persist questions and settings (json)
+  // persist questions and settings (json) with security defaults
   questions: questionsData.length > 0 ? { create: questionsData } : undefined,
-  settings: examData.settings ?? undefined,
+  settings: ensureSecurityDefaults(examData.settings),
       } as any,
       include: {
         creator: { select: { id: true, name: true, email: true } },

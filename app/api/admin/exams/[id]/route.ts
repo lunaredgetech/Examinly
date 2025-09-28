@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { authOptions } from "@/lib/auth"
+import { ensureSecurityDefaults } from "@/lib/utils"
 
 const updateExamSchema = z.object({
   title: z.string().min(1, "Exam title is required").optional(),
@@ -107,7 +108,13 @@ export async function GET(
       return NextResponse.json({ error: "Exam not found" }, { status: 404 })
     }
 
-    return NextResponse.json({ exam })
+    // Ensure security defaults are applied
+    const examWithDefaults = {
+      ...exam,
+      settings: ensureSecurityDefaults(exam.settings)
+    }
+
+    return NextResponse.json({ exam: examWithDefaults })
   } catch (error) {
     console.error("Error fetching exam:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

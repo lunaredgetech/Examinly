@@ -50,6 +50,16 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
   const isAnswered = status === 'answered'
   const isFlagged = status === 'flagged'
 
+  // Security styles to prevent text selection on all question content
+  const securityStyles: React.CSSProperties = {
+    userSelect: 'none',
+    WebkitUserSelect: 'none',
+    MozUserSelect: 'none',
+    msUserSelect: 'none',
+    WebkitTouchCallout: 'none',
+    ...({ WebkitUserDrag: 'none' } as any)
+  }
+
   // Sync localAnswer when answer prop changes (question navigation)
   useEffect(() => {
     setLocalAnswer(answer)
@@ -81,6 +91,12 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
   const validateAnswer = () => {
     setShowValidation(true)
     setTimeout(() => setShowValidation(false), 3000)
+  }
+
+  // Prevent text selection attempts
+  const preventSelection = (e: React.SyntheticEvent) => {
+    e.preventDefault()
+    return false
   }
 
   const getQuestionTypeIcon = () => {
@@ -199,9 +215,19 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
     const selectedAnswers = Array.isArray(localAnswer) ? localAnswer : []
     const isMultipleSelect = question.settings?.multipleSelect || false
 
+    // Security styles to prevent text selection
+    const securityStyles: React.CSSProperties = {
+      userSelect: 'none',
+      WebkitUserSelect: 'none',
+      MozUserSelect: 'none',
+      msUserSelect: 'none',
+      WebkitTouchCallout: 'none',
+      ...({ WebkitUserDrag: 'none' } as any)
+    }
+
     if (isMultipleSelect) {
       return (
-        <div className="space-y-3">
+        <div className="space-y-3" style={securityStyles}>
           <Label className="text-sm font-medium text-gray-700">
             Select all that apply:
           </Label>
@@ -211,7 +237,7 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
               const isChecked = selectedAnswers.includes(index)
               
               return (
-                <div key={index} className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50">
+                <div key={index} className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50" style={securityStyles}>
                   <Checkbox
                     id={`option-${index}`}
                     checked={isChecked}
@@ -222,9 +248,9 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
                       setLocalAnswer(newAnswers.sort())
                     }}
                   />
-                  <Label htmlFor={`option-${index}`} className="flex-1 cursor-pointer">
-                    <span className="font-medium text-blue-600 mr-2">{optionLabel}.</span>
-                    {option}
+                  <Label htmlFor={`option-${index}`} className="flex-1 cursor-pointer" style={securityStyles}>
+                    <span className="font-medium text-blue-600 mr-2" style={securityStyles}>{optionLabel}.</span>
+                    <span style={securityStyles}>{option}</span>
                   </Label>
                 </div>
               )
@@ -238,16 +264,17 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
           value={localAnswer?.toString() || ''}
           onValueChange={(value) => setLocalAnswer(parseInt(value))}
           className="space-y-2"
+          style={securityStyles}
         >
           {question.options?.map((option, index) => {
             const optionLabel = String.fromCharCode(65 + index) // A, B, C...
             
             return (
-              <div key={index} className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50">
+              <div key={index} className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50" style={securityStyles}>
                 <RadioGroupItem value={index.toString()} id={`option-${index}`} />
-                <Label htmlFor={`option-${index}`} className="flex-1 cursor-pointer">
-                  <span className="font-medium text-blue-600 mr-2">{optionLabel}.</span>
-                  {option}
+                <Label htmlFor={`option-${index}`} className="flex-1 cursor-pointer" style={securityStyles}>
+                  <span className="font-medium text-blue-600 mr-2" style={securityStyles}>{optionLabel}.</span>
+                  <span style={securityStyles}>{option}</span>
                 </Label>
               </div>
             )
@@ -258,21 +285,32 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
   }
 
   const renderTrueFalse = () => {
+    // Security styles to prevent text selection
+    const securityStyles: React.CSSProperties = {
+      userSelect: 'none',
+      WebkitUserSelect: 'none',
+      MozUserSelect: 'none',
+      msUserSelect: 'none',
+      WebkitTouchCallout: 'none',
+      ...({ WebkitUserDrag: 'none' } as any)
+    }
+
     return (
       <RadioGroup
         value={localAnswer?.toString() || ''}
         onValueChange={(value) => setLocalAnswer(value === 'true')}
         className="space-y-2"
+        style={securityStyles}
       >
-        <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50">
+        <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50" style={securityStyles}>
           <RadioGroupItem value="true" id="true" />
-          <Label htmlFor="true" className="flex-1 cursor-pointer font-medium text-green-700">
+          <Label htmlFor="true" className="flex-1 cursor-pointer font-medium text-green-700" style={securityStyles}>
             True
           </Label>
         </div>
-        <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50">
+        <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50" style={securityStyles}>
           <RadioGroupItem value="false" id="false" />
-          <Label htmlFor="false" className="flex-1 cursor-pointer font-medium text-red-700">
+          <Label htmlFor="false" className="flex-1 cursor-pointer font-medium text-red-700" style={securityStyles}>
             False
           </Label>
         </div>
@@ -360,7 +398,14 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
   }
 
   return (
-    <Card className={`${className}`}>
+    <Card 
+      className={`${className}`}
+      style={securityStyles}
+      onMouseDown={preventSelection}
+      onDragStart={preventSelection}
+      onContextMenu={preventSelection}
+      onDoubleClick={preventSelection}
+    >
       <CardHeader className="pb-4">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
@@ -393,9 +438,10 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
       
       <CardContent className="space-y-6">
         {/* Question Text */}
-        <div className="prose max-w-none">
+        <div className="prose max-w-none" style={securityStyles}>
           <div 
             className="text-gray-900 leading-relaxed"
+            style={securityStyles}
             dangerouslySetInnerHTML={{ __html: question.question }}
           />
         </div>

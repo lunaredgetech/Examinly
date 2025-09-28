@@ -1,7 +1,8 @@
-import { type NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { prisma } from '@/lib/prisma'
-import { authOptions } from '@/lib/auth'
+import { type NextRequest, NextResponse } from "next/server"
+import { getServerSession } from "next-auth"
+import { prisma } from "@/lib/prisma"
+import { authOptions } from "@/lib/auth"
+import { ensureSecurityDefaults } from "@/lib/utils"
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -64,8 +65,8 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       })
     }
 
-    // derive rules from exam.settings and schedules (safe defaults)
-    const examSettings = (exam.settings as any) ?? {}
+    // derive rules from exam.settings and schedules (applying security defaults)
+    const examSettings = ensureSecurityDefaults((exam.settings as any) ?? {})
     const scheduleOverride = exam.schedules && exam.schedules.length > 0 ? exam.schedules[0] : null
     const timeLimit = examSettings.timeLimit ?? scheduleOverride?.timeLimit ?? exam.duration ?? null
     const proctoring = examSettings.proctoring ?? false
