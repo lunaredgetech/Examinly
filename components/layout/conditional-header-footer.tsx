@@ -8,10 +8,14 @@ import { useEffect } from "react"
 export function ConditionalHeaderFooter({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   
-  // Check if the current route is a dashboard route
-  const isDashboardRoute = ['/admin/', '/student/', '/parent/', '/institution/'].some(
-    path => pathname.startsWith(path)
-  )
+  // Check if the current route should not have header/footer
+  const shouldHideHeaderFooter = [
+    '/admin/', 
+    '/student/', 
+    '/parent/', 
+    '/institution/',
+    '/auth/'
+  ].some(path => pathname.startsWith(path))
   
   // Force re-render when navigating to root page to fix blank page issue
   useEffect(() => {
@@ -28,9 +32,9 @@ export function ConditionalHeaderFooter({ children }: { children: React.ReactNod
 
   return (
     <>
-      {!isDashboardRoute && <SiteHeader />}
+      {!shouldHideHeaderFooter && <SiteHeader />}
       {children}
-      {!isDashboardRoute && <SiteFooter />}
+      {!shouldHideHeaderFooter && <SiteFooter />}
     </>
   )
 }

@@ -17,8 +17,10 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    // Only SUPER_ADMIN and INSTITUTION_ADMIN can access dashboard stats
-    if (session.user.role !== Role.SUPER_ADMIN && session.user.role !== Role.INSTITUTION_ADMIN) {
+    // Only SUPER_ADMIN, INSTITUTION_ADMIN, and EXAMINER can access dashboard stats
+    if (session.user.role !== Role.SUPER_ADMIN && 
+        session.user.role !== Role.INSTITUTION_ADMIN && 
+        session.user.role !== Role.EXAMINER) {
       return NextResponse.json(
         { error: "Insufficient permissions" },
         { status: 403 }
@@ -28,6 +30,7 @@ export async function GET(req: NextRequest) {
     // Build where clause for filtering based on user role
     const where: any = {}
     let institutionId: string | null = null
+    let examinerUserId: string | null = null
 
     // For INSTITUTION_ADMIN, only show data from their institution
     if (session.user.role === Role.INSTITUTION_ADMIN) {
@@ -53,8 +56,50 @@ export async function GET(req: NextRequest) {
           examsTaken: 0,
           pendingInvitations: 0,
           roleStats: {},
-          recentActivity: []
+          recentActivity: [],
+          recentlyPublishedExams: 0,
+          draftsAwaitingReview: 0,
+          recentUsers: 0,
+          recentInstitutions: 0,
+          newStudentsThisMonth: 0,
+          newUsersThisWeek: 0,
+          examSubmissionsThisWeek: 0,
+          revenueGrowth: 0,
+          subjectDistribution: []
         })
+      }
+    }
+
+    // For EXAMINER, only show data for their own created exams
+    if (session.user.role === Role.EXAMINER) {
+      examinerUserId = session.user.id
+      
+      // Get examiner's institution if any
+      const examiner = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { institutionId: true }
+      })
+      
+      if (examiner?.institutionId) {
+        institutionId = examiner.institutionId
+        where.institutionId = institutionId
+      }
+    }
+
+    // Helper function to build exam where clause based on user role
+    const buildExamWhereClause = (additionalFilter: any = {}) => {
+      if (examinerUserId) {
+        return {
+          creatorId: examinerUserId,
+          ...additionalFilter
+        }
+      } else if (institutionId) {
+        return {
+          creator: { institutionId },
+          ...additionalFilter
+        }
+      } else {
+        return additionalFilter
       }
     }
 
@@ -70,11 +115,7 @@ export async function GET(req: NextRequest) {
 
     // Get total exams count
     const totalExams = await prisma.exam.count({
-      where: institutionId ? {
-        creator: {
-          institutionId: institutionId
-        }
-      } : {}
+      where: buildExamWhereClause()
     })
 
     // Get active students (emailVerified students)
@@ -96,22 +137,16 @@ export async function GET(req: NextRequest) {
 
     // Get draft exams (assuming we need to add a status field to Exam model later)
     const draftExams = await prisma.exam.count({
-      where: {
-        isPublished: false,
-        ...(institutionId && {
-          creator: { institutionId }
-        })
-      }
+      where: buildExamWhereClause({
+        isPublished: false
+      })
     })
 
     // Get published exams
     const publishedExams = await prisma.exam.count({
-      where: {
-        isPublished: true,
-        ...(institutionId && {
-          creator: { institutionId }
-        })
-      }
+      where: buildExamWhereClause({
+        isPublished: true
+      })
     })
 
     // Get recently published exams (this week)
@@ -119,13 +154,10 @@ export async function GET(req: NextRequest) {
     oneWeekAgo.setDate(oneWeekAgo.getDate() - 7)
 
     const recentlyPublishedExams = await prisma.exam.count({
-      where: {
+      where: buildExamWhereClause({
         isPublished: true,
-        createdAt: { gte: oneWeekAgo },
-        ...(institutionId && {
-          creator: { institutionId }
-        })
-      }
+        createdAt: { gte: oneWeekAgo }
+      })
     })
 
     // Get draft exams that need review (older than 2 days)
@@ -133,13 +165,10 @@ export async function GET(req: NextRequest) {
     twoDaysAgo.setDate(twoDaysAgo.getDate() - 2)
 
     const draftsAwaitingReview = await prisma.exam.count({
-      where: {
+      where: buildExamWhereClause({
         isPublished: false,
-        createdAt: { lte: twoDaysAgo },
-        ...(institutionId && {
-          creator: { institutionId }
-        })
-      }
+        createdAt: { lte: twoDaysAgo }
+      })
     })
 
     // Get exams taken (exam results count)
@@ -178,9 +207,7 @@ export async function GET(req: NextRequest) {
 
     // Get recent activity (recent exams, users, etc.)
     const recentExams = await prisma.exam.findMany({
-      where: institutionId ? {
-        creator: { institutionId }
-      } : {},
+      where: buildExamWhereClause(),
       include: {
         creator: {
           select: { name: true }
@@ -262,9 +289,7 @@ export async function GET(req: NextRequest) {
     // Get exam subject distribution
     const examSubjectDistribution = await prisma.exam.groupBy({
       by: ['subject'],
-      where: institutionId ? {
-        creator: { institutionId }
-      } : {},
+      where: buildExamWhereClause(),
       _count: {
         subject: true
       },
@@ -283,13 +308,18 @@ export async function GET(req: NextRequest) {
       percentage: totalExamsForDistribution > 0 ? ((item._count.subject / totalExamsForDistribution) * 100).toFixed(1) : '0.0'
     }))
 
-    return NextResponse.json({
+    // Prepare response data, excluding revenue for EXAMINER role
+    const responseData = {
       totalUsers,
       totalInstitutions,
       totalExams,
       activeStudents,
       pendingApprovals,
-      totalRevenue,
+      // Only include revenue data for SUPER_ADMIN and INSTITUTION_ADMIN
+      ...(session.user.role !== Role.EXAMINER && {
+        totalRevenue,
+        revenueGrowth
+      }),
       draftExams,
       publishedExams,
       examsTaken,
@@ -304,9 +334,10 @@ export async function GET(req: NextRequest) {
       newStudentsThisMonth,
       newUsersThisWeek,
       examSubmissionsThisWeek,
-      revenueGrowth,
       subjectDistribution
-    })
+    }
+
+    return NextResponse.json(responseData)
 
   } catch (error) {
     console.error("Error fetching dashboard stats:", error)

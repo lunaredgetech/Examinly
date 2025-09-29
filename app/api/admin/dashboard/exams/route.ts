@@ -17,8 +17,10 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    // Only SUPER_ADMIN and INSTITUTION_ADMIN can access recent exams
-    if (session.user.role !== Role.SUPER_ADMIN && session.user.role !== Role.INSTITUTION_ADMIN) {
+    // Only SUPER_ADMIN, INSTITUTION_ADMIN, and EXAMINER can access recent exams
+    if (session.user.role !== Role.SUPER_ADMIN && 
+        session.user.role !== Role.INSTITUTION_ADMIN && 
+        session.user.role !== Role.EXAMINER) {
       return NextResponse.json(
         { error: "Insufficient permissions" },
         { status: 403 }
@@ -45,6 +47,11 @@ export async function GET(req: NextRequest) {
       } else {
         where.creatorId = session.user.id // Only show their own exams
       }
+    }
+
+    // For EXAMINER, only show their own created exams
+    if (session.user.role === Role.EXAMINER) {
+      where.creatorId = session.user.id
     }
 
     // Get recent exams

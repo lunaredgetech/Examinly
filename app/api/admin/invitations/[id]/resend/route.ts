@@ -56,9 +56,53 @@ export async function POST(
       },
     })
     
-    // TODO: In production, send an email with the new invitation link
-    
-    const invitationLink = `${process.env.NEXT_PUBLIC_APP_URL}/auth/admin-register?token=${token}`
+    // Send the resend invitation email with professional template
+    const invitationLink = `${process.env.NEXT_PUBLIC_APP_URL}/auth/admin-register?token=${token}`;
+
+    // Import the professional email template
+    const { generateInvitationEmailTemplate } = await import("@/lib/email-templates/invitation-template");
+
+    // Setup Nodemailer transporter
+    const nodemailer = require("nodemailer");
+    const transporter = nodemailer.createTransporter({
+      service: "gmail",
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
+      },
+    });
+
+    // Generate professional HTML email
+    const emailHtml = generateInvitationEmailTemplate({
+      recipientName: invitation.email.split('@')[0],
+      role: invitation.role,
+      invitationLink,
+      expiryHours: 24
+    });
+
+    // Generate plain text version
+    const { generatePlainTextInvitationEmail } = await import("@/lib/email-templates/plain-text-templates");
+    const emailText = generatePlainTextInvitationEmail({
+      recipientName: invitation.email.split('@')[0],
+      role: invitation.role,
+      invitationLink,
+      expiryHours: 24
+    });
+
+    const mailOptions = {
+      from: `"Excellenta Team" <${process.env.SMTP_USER}>`,
+      to: invitation.email,
+      subject: `Resent: Welcome to Excellenta - ${invitation.role === 'SUPER_ADMIN' ? 'Super Administrator' : 'Examiner'} Invitation`,
+      html: emailHtml,
+      text: emailText,
+    };
+
+    try {
+      await transporter.sendMail(mailOptions);
+    } catch (mailError) {
+      console.error("Error sending resend invitation email:", mailError);
+      // Don't fail the API call if email sending fails, just log the error
+    }
     
     return NextResponse.json({
       success: true,

@@ -17,8 +17,10 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    // Only SUPER_ADMIN and INSTITUTION_ADMIN can access recent users
-    if (session.user.role !== Role.SUPER_ADMIN && session.user.role !== Role.INSTITUTION_ADMIN) {
+    // Only SUPER_ADMIN, INSTITUTION_ADMIN, and EXAMINER can access recent users
+    if (session.user.role !== Role.SUPER_ADMIN && 
+        session.user.role !== Role.INSTITUTION_ADMIN && 
+        session.user.role !== Role.EXAMINER) {
       return NextResponse.json(
         { error: "Insufficient permissions" },
         { status: 403 }

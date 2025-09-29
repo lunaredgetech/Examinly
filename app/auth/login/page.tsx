@@ -196,10 +196,6 @@ export default function LoginPage() {
             <Link 
               href="/" 
               className="inline-flex items-center"
-              onClick={(e) => {
-                e.preventDefault();
-                window.location.href = "/";
-              }}
             >
               <ArrowLeft className="mr-2 h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
               <Home className="mr-2 h-4 w-4" />

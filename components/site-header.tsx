@@ -45,10 +45,6 @@ export function SiteHeader() {
         <Link 
           href="/" 
           className="flex items-center space-x-2 z-10"
-          onClick={(e) => {
-            e.preventDefault();
-            window.location.href = "/";
-          }}
         >
           <BookOpen className="h-6 w-6 text-primary" />
           <span className="font-heading text-xl font-bold text-foreground">Excellenta</span>
@@ -129,12 +125,8 @@ export function SiteHeader() {
               <div className="flex items-center justify-between p-4 border-b border-gray-200/50 dark:border-gray-700/50 bg-white/90 dark:bg-gray-900/90">
                 <Link 
                   href="/" 
-                  className="flex items-center space-x-2" 
-                  onClick={(e) => {
-                    e.preventDefault();
-                    window.location.href = "/";
-                    closeMobileMenu();
-                  }}
+                  className="flex items-center space-x-2"
+                  onClick={closeMobileMenu}
                 >
                   <BookOpen className="h-6 w-6 text-blue-900 dark:text-blue-400" />
                   <span className="font-heading text-lg font-bold text-blue-900 dark:text-white">Excellenta</span>

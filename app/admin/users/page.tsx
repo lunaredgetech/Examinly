@@ -102,6 +102,30 @@ interface UserData {
 export default function UsersPage() {
   const { data: session } = useSession()
   const isSuper = session?.user?.role === Role.SUPER_ADMIN
+  const isExaminer = session?.user?.role === Role.EXAMINER
+
+  // Redirect examiners away from user management
+  useEffect(() => {
+    if (session && isExaminer) {
+      window.location.href = "/admin/dashboard"
+      return
+    }
+  }, [session, isExaminer])
+
+  // Don't render content for examiners
+  if (isExaminer) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-2xl font-semibold text-gray-900 mb-2">Access Restricted</h1>
+          <p className="text-gray-600 mb-4">User management is only available to administrators.</p>
+          <Button onClick={() => window.location.href = "/admin/dashboard"}>
+            Go to Dashboard
+          </Button>
+        </div>
+      </div>
+    )
+  }
   const [users, setUsers] = useState<UserData[]>([])
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState<string | null>(null)

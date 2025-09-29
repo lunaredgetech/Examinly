@@ -82,12 +82,27 @@ export async function POST(request: NextRequest) {
     });
 
     const mailOptions = {
-      from: process.env.SMTP_USER,
+      from: `"Excellenta Team" <${process.env.SMTP_USER}>`,
       to: email,
-      subject: "Examinly Invitation",
-      html: `<p>You have been invited to join Examinly as a <b>${role}</b>.<br>
-        Click <a href='${invitationLink}'>here</a> to register.<br>
-        This link expires in 24 hours.</p>`,
+      subject: `Welcome to Excellenta - ${role === 'SUPER_ADMIN' ? 'Super Administrator' : 'Examiner'} Invitation`,
+      html: await (async () => {
+        const { generateInvitationEmailTemplate } = await import("@/lib/email-templates/invitation-template");
+        return generateInvitationEmailTemplate({
+          recipientName: email.split('@')[0],
+          role,
+          invitationLink,
+          expiryHours: 24
+        });
+      })(),
+      text: await (async () => {
+        const { generatePlainTextInvitationEmail } = await import("@/lib/email-templates/plain-text-templates");
+        return generatePlainTextInvitationEmail({
+          recipientName: email.split('@')[0],
+          role,
+          invitationLink,
+          expiryHours: 24
+        });
+      })(),
     };
 
     try {

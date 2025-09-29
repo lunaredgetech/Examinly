@@ -45,18 +45,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const isSuper = session?.user?.role === Role.SUPER_ADMIN
   const isExaminer = session?.user?.role === Role.EXAMINER
 
-  // Base navigation items for all admin types (except schedules for examiners)
+  // Base navigation items for all admin types
   const baseNavItems = [
     {
       href: "/admin/dashboard",
       icon: Home,
       label: "Dashboard",
     },
-    {
+    // User Management only for SUPER_ADMIN and INSTITUTION_ADMIN
+    ...(isExaminer ? [] : [{
       href: "/admin/users",
       icon: Users,
       label: "User Management",
-    },
+    }]),
     {
       href: "/admin/grades",
       icon: GraduationCap,

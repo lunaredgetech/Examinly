@@ -199,7 +199,8 @@ export default function AdminDashboard() {
         newStudentsThisMonth: 0,
         newUsersThisWeek: 0,
         examSubmissionsThisWeek: 0,
-        revenueGrowth: 0
+        revenueGrowth: 0,
+        subjectDistribution: []
       })
     } finally {
       setLoading(false)
