@@ -824,70 +824,82 @@ function QuestionBuilderStep({
 }: QuestionBuilderStepProps) {
   return (
     <div className="space-y-6">
-      {/* Question Types Palette */}
+      {/* Questions List */}
       <Card>
         <CardHeader>
           <CardTitle>Question Builder</CardTitle>
           <CardDescription>Build your exam with diverse question types</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="mb-6">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">Click "Add Question" to open the question modal — choose the question type there.</p>
-              <div>
-                <Button onClick={onAddQuestion}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Question
-                </Button>
+          {questions.length === 0 ? (
+            // Show add question card only when no questions exist
+            <div className="space-y-6">
+              <div className="mb-6">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-muted-foreground">Click "Add Question" to open the question modal — choose the question type there.</p>
+                  <div>
+                    <Button onClick={onAddQuestion}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Question
+                    </Button>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="text-center py-12 text-muted-foreground">
+                <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>No questions added yet. Start building your exam by adding your first question.</p>
               </div>
             </div>
-          </div>
-          <Separator className="my-4" />
-          
-          <div className="flex justify-between items-center">
-            <div className="text-sm text-muted-foreground">
-              {questions.length} question{questions.length !== 1 ? 's' : ''} • 
-              Total: {questions.reduce((sum, q) => sum + q.marks, 0)} marks
-            </div>
-            <div className="flex space-x-2">
-              <Button size="sm" variant="outline">
-                <Import className="h-4 w-4 mr-2" />
-                Import Questions
-              </Button>
-              <Button size="sm" variant="outline">
-                <Download className="h-4 w-4 mr-2" />
-                Export Questions
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Questions List */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Questions ({questions.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {questions.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <p>No questions added yet. Start building your exam by selecting a question type above.</p>
-            </div>
           ) : (
-            <div className="space-y-4">
-              {questions.map((question, index) => (
-                <QuestionCard
-                  key={question.id}
-                  question={question}
-                  index={index}
-                  totalQuestions={questions.length}
-                  onEdit={() => onEditQuestion(question)}
-                  onDuplicate={() => onDuplicateQuestion(question.id)}
-                  onDelete={() => onDeleteQuestion(question.id)}
-                  onMove={(direction) => onMoveQuestion(question.id, direction)}
-                />
-              ))}
+            <div className="space-y-6">
+              {/* Questions stats and actions */}
+              <div className="flex justify-between items-center">
+                <div className="text-sm text-muted-foreground">
+                  {questions.length} question{questions.length !== 1 ? 's' : ''} • 
+                  Total: {questions.reduce((sum, q) => sum + q.marks, 0)} marks
+                </div>
+                <div className="flex space-x-2">
+                  <Button size="sm" variant="outline">
+                    <Import className="h-4 w-4 mr-2" />
+                    Import Questions
+                  </Button>
+                  <Button size="sm" variant="outline">
+                    <Download className="h-4 w-4 mr-2" />
+                    Export Questions
+                  </Button>
+                </div>
+              </div>
+
+              <Separator className="my-4" />
+
+              {/* Questions list */}
+              <div className="space-y-4">
+                {questions.map((question, index) => (
+                  <QuestionCard
+                    key={question.id}
+                    question={question}
+                    index={index}
+                    totalQuestions={questions.length}
+                    onEdit={() => onEditQuestion(question)}
+                    onDuplicate={() => onDuplicateQuestion(question.id)}
+                    onDelete={() => onDeleteQuestion(question.id)}
+                    onMove={(direction) => onMoveQuestion(question.id, direction)}
+                  />
+                ))}
+              </div>
+
+              {/* Add Question button below existing questions */}
+              <div className="pt-4 border-t">
+                <Button 
+                  onClick={onAddQuestion}
+                  variant="outline" 
+                  className="w-full h-12 border-dashed border-2 hover:border-solid hover:bg-accent/50 transition-all duration-200"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Another Question
+                </Button>
+              </div>
             </div>
           )}
         </CardContent>
@@ -1047,29 +1059,7 @@ function BasicInfoStep({ settings, onSettingsChange, grades, courses, classes, c
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <Label htmlFor="title">Title</Label>
-            <Input
-              id="title"
-              value={settings.title}
-              onChange={(e) => onSettingsChange({ ...settings, title: e.target.value })}
-              placeholder="Enter exam title"
-            />
-          </div>
-
-          {/* Subject removed - now derived from selected course */}
-
-          <div className="md:col-span-2">
-            <Label htmlFor="description">Description</Label>
-            <Textarea
-              id="description"
-              value={settings.description}
-              onChange={(e) => onSettingsChange({ ...settings, description: e.target.value })}
-              placeholder="A brief description of the exam"
-              className="min-h-[80px]"
-            />
-          </div>
-
+          {/* Grade and Course dropdowns moved to the top */}
           <div>
             <Label htmlFor="grade">Grade / Class</Label>
             <Select value={settings.gradeId} onValueChange={(val) => { console.log('Grade select changed:', val); onSettingsChange({ ...settings, gradeId: val }) }}>
@@ -1095,6 +1085,30 @@ function BasicInfoStep({ settings, onSettingsChange, grades, courses, classes, c
               }}
               disabled={!settings.gradeId}
               placeholder="Select course/subject"
+            />
+          </div>
+
+          {/* Title and description moved below */}
+          <div>
+            <Label htmlFor="title">Title</Label>
+            <Input
+              id="title"
+              value={settings.title}
+              onChange={(e) => onSettingsChange({ ...settings, title: e.target.value })}
+              placeholder="Enter exam title"
+            />
+          </div>
+
+          {/* Subject removed - now derived from selected course */}
+
+          <div className="md:col-span-2">
+            <Label htmlFor="description">Description</Label>
+            <Textarea
+              id="description"
+              value={settings.description}
+              onChange={(e) => onSettingsChange({ ...settings, description: e.target.value })}
+              placeholder="A brief description of the exam"
+              className="min-h-[80px]"
             />
           </div>
         </div>
