@@ -5,7 +5,7 @@ import { signIn, getSession } from "next-auth/react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { motion } from "framer-motion"
-import { BookOpen, Mail, Phone, User, Lock, Eye, EyeOff, Crown, Users, GraduationCap, ArrowLeft, Home } from "lucide-react"
+import { BookOpen, Mail, Phone, User, Lock, Eye, EyeOff, Crown, GraduationCap, ArrowLeft, Home } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,15 +18,21 @@ import { formatPhoneForApi } from "@/lib/phone-utils"
 
 type LoginType = "email" | "phone" | "username"
 type UserType = "admin" | "parent" | "student"
+type LoginPayload = {
+  identifier: string
+  password: string
+  loginType: LoginType
+  userType: UserType
+}
 
 export default function LoginPage() {
-  const [loading, setLoading] = useState(false)
+  const [userLoading, setUserLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
-  const [loginData, setLoginData] = useState({
+  const [loginData, setLoginData] = useState<LoginPayload>({
     identifier: "",
     password: "",
-    loginType: "email" as LoginType,
-    userType: "parent" as UserType
+    loginType: "email",
+    userType: "parent"
   })
   
   const router = useRouter()
@@ -43,24 +49,21 @@ export default function LoginPage() {
     })
   }, [router])
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setLoading(true)
+  const executeLogin = async (payload: LoginPayload, setLoadingState: (value: boolean) => void) => {
+    setLoadingState(true)
 
     try {
-      // Map userType to role for API validation - don't try to guess based on email content
       const roleMap = {
-        admin: "SUPER_ADMIN", // Always use SUPER_ADMIN for admin tab, let the server validate
+        admin: "SUPER_ADMIN",
         parent: "PARENT",
         student: "STUDENT"
       }
-      
-      // Format phone number if that's the login type
-      let formattedIdentifier = loginData.identifier
-      if (loginData.loginType === "phone") {
-        formattedIdentifier = formatPhoneForApi(loginData.identifier)
+
+      let formattedIdentifier = payload.identifier
+      if (payload.loginType === "phone") {
+        formattedIdentifier = formatPhoneForApi(payload.identifier)
       }
-      
+
   toast.loading("Logging in...", {
         description: "Verifying your credentials",
         id: "login-toast",
@@ -68,16 +71,15 @@ export default function LoginPage() {
 
       const result = await signIn("credentials", {
         identifier: formattedIdentifier,
-        password: loginData.password,
-        loginType: loginData.loginType,
-        role: roleMap[loginData.userType],
+        password: payload.password,
+        loginType: payload.loginType,
+        role: roleMap[payload.userType],
         redirect: false,
       })
 
       if (result?.error) {
-        // Provide user-friendly error messages
         let errorMessage = "Wrong email or password"
-        
+
         if (result.error.includes("User not found")) {
           errorMessage = "Wrong email or password"
         } else if (result.error.includes("Invalid password")) {
@@ -89,24 +91,20 @@ export default function LoginPage() {
         } else {
           errorMessage = "Wrong email or password"
         }
-        
+
   toast.error("Login failed", {
           description: errorMessage,
           id: "login-toast",
         })
       } else if (result?.ok) {
-        // Show success toast
   toast.success("Login successful", {
           description: "Redirecting to dashboard...",
           id: "login-toast",
         })
-        
-        // Get the updated session to determine redirect
+
         const session = await getSession()
         if (session?.user) {
           const dashboardPath = getRoleDashboardPath(session.user.role)
-          // Use window.location for a full page reload instead of router.replace
-          // This ensures client components are properly initialized after login
           window.location.href = dashboardPath
         } else {
           window.location.href = callbackUrl
@@ -119,9 +117,15 @@ export default function LoginPage() {
         id: "login-toast",
       })
     } finally {
-      setLoading(false)
+      setLoadingState(false)
     }
   }
+
+  const handleUserLogin = async (e: React.FormEvent) => {
+    e.preventDefault()
+    await executeLogin(loginData, setUserLoading)
+  }
+
 
   const getInputIcon = () => {
     switch (loginData.loginType) {
@@ -240,18 +244,14 @@ export default function LoginPage() {
                 {/* User Type Selection */}
                 <Tabs
                   value={loginData.userType}
-                  onValueChange={(value: string) => setLoginData((prev: any) => ({ 
-                    ...prev, 
+                  onValueChange={(value: string) => setLoginData((prev) => ({
+                    ...prev,
                     userType: value as UserType,
                     loginType: getUserTypeInfo(value as UserType).loginTypes[0]
                   }))}
                   className="w-full"
                 >
-                  <TabsList className="grid w-full grid-cols-3 bg-emerald-50 dark:bg-gray-700/50 border border-emerald-200 dark:border-gray-600">
-                    <TabsTrigger value="admin" className="flex items-center gap-1 text-xs data-[state=active]:bg-emerald-500 data-[state=active]:text-white dark:data-[state=active]:bg-emerald-600 dark:data-[state=active]:text-white text-emerald-700 dark:text-gray-300">
-                      <Crown className="h-3 w-3" />
-                      Admin
-                    </TabsTrigger>
+                  <TabsList className="grid w-full grid-cols-2 bg-emerald-50 dark:bg-gray-700/50 border border-emerald-200 dark:border-gray-600">
                     <TabsTrigger value="parent" className="flex items-center gap-1 text-xs data-[state=active]:bg-emerald-500 data-[state=active]:text-white dark:data-[state=active]:bg-emerald-600 dark:data-[state=active]:text-white text-emerald-700 dark:text-gray-300">
                       <User className="h-3 w-3" />
                       Parent/Guardian
@@ -271,14 +271,14 @@ export default function LoginPage() {
                       </p>
                     </div>
 
-                    <form onSubmit={handleLogin} className="space-y-4">
+                    <form onSubmit={handleUserLogin} className="space-y-4">
                       {/* Login Type Selection */}
                       {currentUserInfo.loginTypes.length > 1 && (
                         <div className="space-y-2">
                           <Label htmlFor="loginType">Login Method</Label>
                           <Select
                             value={loginData.loginType}
-                            onValueChange={(value: string) => setLoginData((prev: any) => ({ ...prev, loginType: value as LoginType }))}
+                            onValueChange={(value: string) => setLoginData((prev) => ({ ...prev, loginType: value as LoginType }))}
                           >
                             <SelectTrigger>
                               <SelectValue />
@@ -313,7 +313,7 @@ export default function LoginPage() {
                             type={loginData.loginType === "email" ? "email" : "text"}
                             placeholder={getPlaceholder()}
                             value={loginData.identifier}
-                            onChange={(e: ChangeEvent<HTMLInputElement>) => setLoginData((prev: any) => ({ ...prev, identifier: e.target.value }))}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => setLoginData((prev) => ({ ...prev, identifier: e.target.value }))}
                             className="pl-10"
                             required
                           />
@@ -332,7 +332,7 @@ export default function LoginPage() {
                             type={showPassword ? "text" : "password"}
                             placeholder="Enter your password"
                             value={loginData.password}
-                            onChange={(e: ChangeEvent<HTMLInputElement>) => setLoginData((prev: any) => ({ ...prev, password: e.target.value }))}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => setLoginData((prev) => ({ ...prev, password: e.target.value }))}
                             className="pl-10 pr-10"
                             required
                           />
@@ -350,9 +350,9 @@ export default function LoginPage() {
                       <Button
                         type="submit"
                         className="w-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-xl transition-all duration-200 ring-1 ring-emerald-600/20"
-                        disabled={loading}
+                        disabled={userLoading}
                       >
-                        {loading ? "Logging in..." : "Login"}
+                        {userLoading ? "Logging in..." : "Login"}
                       </Button>
                     </form>
 
@@ -383,7 +383,7 @@ export default function LoginPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.5, delay: 0.4 }}
-            className="mt-6"
+            className="mt-6 space-y-4"
           >
             <div className="text-center">
               <p className="text-sm text-emerald-100 dark:text-emerald-200">
@@ -398,6 +398,16 @@ export default function LoginPage() {
                   Get help
                 </Link>
               </p>
+            </div>
+
+            <div className="text-center">
+              <Link
+                href="/auth/admin-login"
+                className="inline-flex items-center justify-center gap-2 text-xs font-medium text-emerald-50 hover:text-white transition-colors duration-200"
+              >
+                <Crown className="h-3 w-3" />
+                Admin &amp; examiner login
+              </Link>
             </div>
           </motion.div>
           </div>
