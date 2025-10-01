@@ -37,7 +37,7 @@ export function CtaSection() {
                 asChild
               >
                 <Link href="/auth/register" className="flex items-center">
-                  Get Started
+                  Register
                   <motion.span
                     className="ml-2 inline-block"
                     animate={{ x: [0, 4, 0] }}

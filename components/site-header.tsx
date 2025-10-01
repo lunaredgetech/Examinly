@@ -78,10 +78,10 @@ export function SiteHeader() {
               className="text-muted-foreground hover:text-foreground"
               asChild
             >
-              <Link href="/auth/login">Sign in</Link>
+              <Link href="/auth/login">Login</Link>
             </Button>
             <Button className="bg-emerald-500 hover:bg-emerald-600 text-white" asChild>
-              <Link href="/auth/register">Get Started</Link>
+              <Link href="/auth/register">Register</Link>
             </Button>
           </div>
 
@@ -168,12 +168,12 @@ export function SiteHeader() {
                     asChild
                   >
                     <Link href="/auth/login" onClick={closeMobileMenu}>
-                      Sign in
+                      Login
                     </Link>
                   </Button>
                   <Button className="w-full bg-emerald-500 hover:bg-emerald-600 text-white shadow-lg" asChild>
                     <Link href="/auth/register" onClick={closeMobileMenu}>
-                      Get Started
+                      Register
                     </Link>
                   </Button>
                 </div>

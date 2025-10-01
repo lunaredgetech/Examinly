@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     })
 
     if (existingUser) {
-      return NextResponse.json({ error: "This email is already registered. Please use a different email or try signing in." }, { status: 400 })
+      return NextResponse.json({ error: "This email is already registered. Please use a different email or try logging in." }, { status: 400 })
     }
 
     // Generate unique institution code and invite code

@@ -126,7 +126,7 @@ export function LoginForm({ userType, loginTypes, onSubmit, loading, placeholder
         </div>
 
         <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700" disabled={loading}>
-          {loading ? "Signing in..." : "Sign In"}
+          {loading ? "Logging in..." : "Login"}
         </Button>
       </form>
 

@@ -21,6 +21,65 @@ import {
   Move, MousePointer, Calculator, Pen, Circle, Square,
   Triangle, Type, Layers, PaintBucket
 } from 'lucide-react'
+import 'katex/dist/katex.min.css';
+import { InlineMath } from 'react-katex';
+import SignatureCanvas from 'react-signature-canvas';
+// Mathematical Expression Builder
+function MathematicalExpressionBuilder({ value, onChange }: { value: string; onChange: (val: string) => void }) {
+  const [input, setInput] = useState(value || '');
+  return (
+    <div className="space-y-4">
+      <Label>Enter LaTeX Expression</Label>
+      <Input
+        value={input}
+        onChange={e => {
+          setInput(e.target.value);
+          onChange(e.target.value);
+        }}
+        placeholder="e.g. x^2 + y^2 = z^2"
+      />
+      <div className="mt-2 p-4 border rounded bg-muted">
+        <span>Preview:</span>
+        <div className="mt-2 text-lg">
+          <InlineMath math={input || ''} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Drawing Builder
+function DrawingBuilder({ value, onChange }: { value?: string; onChange: (val: string) => void }) {
+  const sigCanvasRef = useRef<SignatureCanvas>(null);
+  const [isCleared, setIsCleared] = useState(false);
+  useEffect(() => {
+    if (value && sigCanvasRef.current && !isCleared) {
+      sigCanvasRef.current.fromDataURL(value);
+    }
+  }, [value, isCleared]);
+  return (
+    <div className="space-y-4">
+      <Label>Draw your answer below</Label>
+      <div className="border rounded bg-muted p-2">
+        <SignatureCanvas
+          ref={sigCanvasRef}
+          penColor="black"
+          backgroundColor="white"
+          canvasProps={{ width: 400, height: 200, className: 'rounded border' }}
+          onEnd={() => {
+            if (sigCanvasRef.current) {
+              onChange(sigCanvasRef.current.toDataURL());
+              setIsCleared(false);
+            }
+          }}
+        />
+      </div>
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" onClick={() => { sigCanvasRef.current?.clear(); onChange(''); setIsCleared(true); }}>Clear</Button>
+      </div>
+    </div>
+  );
+}
 import { toast } from '@/hooks/use-toast'
 
 interface Question {
@@ -40,6 +99,8 @@ interface Question {
     randomizeOptions?: boolean
   }
   content: any
+  answers?: any
+  metadata?: any
   media: {
     type: 'IMAGE' | 'VIDEO' | 'AUDIO' | 'DOCUMENT'
     url: string
@@ -71,6 +132,12 @@ interface QuestionBuilderModalProps {
   questionTypes: QuestionType[]
 }
 
+const SIMPLE_CONTENTLESS_TYPES = new Set<Question['type']>([
+  'MULTIPLE_CHOICE',
+  'TRUE_FALSE',
+  'SHORT_ANSWER',
+])
+
 export function QuestionBuilderModal({ 
   isOpen, 
   onClose, 
@@ -90,6 +157,7 @@ export function QuestionBuilderModal({
       randomizeOptions: false
     },
     content: {},
+    answers: {},
     media: [],
     feedback: {
       correct: '',
@@ -106,12 +174,22 @@ export function QuestionBuilderModal({
   // Local UI model for multiple choice options with stable ids to avoid input remounts
   const [contentOptions, setContentOptions] = useState<{ id: string; text: string }[]>([])
   const [contentCorrectId, setContentCorrectId] = useState<string | null>(null)
+  const showContentTab = !SIMPLE_CONTENTLESS_TYPES.has((formData.type ?? 'MULTIPLE_CHOICE') as Question['type'])
 
   const uid = (prefix = '') => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}`
 
   useEffect(() => {
     if (question) {
-      setFormData(question)
+      // If the stored question predates the `answers` field, migrate common answer fields from content -> answers
+      const migratedAnswers = question.answers ?? {
+        options: question.content?.options,
+        correctAnswer: question.content?.correctAnswer,
+        alternativeAnswers: question.content?.alternativeAnswers,
+        caseSensitive: question.content?.caseSensitive,
+        expression: question.content?.expression,
+        drawing: question.content?.drawing
+      }
+      setFormData({ ...question, answers: migratedAnswers })
     } else {
       // Reset form for new question
       setFormData({
@@ -138,16 +216,16 @@ export function QuestionBuilderModal({
     }
 
     // Initialize local content options once when the modal opens or the question changes.
-    if (question && question.content?.options) {
-      const rawOptions = question.content.options
+    const rawOptionsSource = question?.answers?.options ?? question?.content?.options
+    if (question && rawOptionsSource) {
+      const rawOptions = rawOptionsSource
       const normalized = (Array.isArray(rawOptions) ? rawOptions : []).map((opt: any) => {
         if (opt && typeof opt === 'object' && opt.id && typeof opt.text === 'string') return opt
         return { id: uid('opt_'), text: String(opt ?? '') }
       })
       while (normalized.length < 2) normalized.push({ id: uid('opt_'), text: '' })
       setContentOptions(normalized)
-
-      const correctText = question.content?.correctAnswer ?? ''
+      const correctText = question.answers?.correctAnswer ?? question.content?.correctAnswer ?? ''
       const matched = normalized.find(o => o.text === correctText)
       setContentCorrectId(matched ? matched.id : null)
     } else {
@@ -172,58 +250,163 @@ export function QuestionBuilderModal({
       return
     }
 
-    if (formData.type === 'MULTIPLE_CHOICE' && (!formData.content?.options || formData.content.options.length < 2)) {
-      toast({
-        title: 'Error',
-        description: 'Multiple choice questions need at least 2 options',
-        variant: 'destructive'
-      })
-      return
+    let nextFormData: Partial<Question> = { ...formData, metadata: undefined }
+
+    const setMetadata = (meta: any) => {
+      if (meta && typeof meta === 'object' && Object.keys(meta).length > 0) {
+        nextFormData = {
+          ...nextFormData,
+          metadata: meta,
+        }
+      }
     }
 
-    // Final sync for multiple choice options: convert local contentOptions to plain strings
     if (formData.type === 'MULTIPLE_CHOICE') {
       const plain = contentOptions.map(o => o.text)
+      if (!plain || plain.length < 2) {
+        toast({
+          title: 'Error',
+          description: 'Multiple choice questions need at least 2 options',
+          variant: 'destructive'
+        })
+        return
+      }
+
       const correctText = (contentOptions.find(o => o.id === contentCorrectId)?.text) ?? ''
-      updateContent({ options: plain, correctAnswer: correctText })
+      nextFormData = {
+        ...nextFormData,
+        answers: {
+          ...(formData.answers ?? {}),
+          options: plain,
+          correctAnswer: correctText,
+        },
+      }
+
+      setMetadata(undefined)
     }
 
-    onSave(formData as Question)
+    if (formData.type === 'MATHEMATICAL_EXPRESSION') {
+      const promptExpression = typeof formData.content?.expression === 'string' ? formData.content.expression : ''
+      const format = (formData.answers?.format as string) ?? 'expression'
+      const expressionAnswer = typeof formData.answers?.expression === 'string' ? formData.answers.expression : ''
+      const textAnswer = typeof formData.answers?.text === 'string' ? formData.answers.text : ''
+
+      const correctAnswer = format === 'expression' ? expressionAnswer : textAnswer
+
+      nextFormData = {
+        ...nextFormData,
+        content: {
+          ...(formData.content ?? {}),
+          expression: promptExpression,
+        },
+        answers: {
+          ...(formData.answers ?? {}),
+          format,
+          expression: expressionAnswer,
+          text: textAnswer,
+          correctAnswer,
+        },
+      }
+
+      const promptMeta = promptExpression ? { expression: promptExpression } : undefined
+      const answerMeta: Record<string, any> = { format }
+      if (format === 'expression' && expressionAnswer) {
+        answerMeta.expression = expressionAnswer
+      }
+      if (format === 'text' && textAnswer) {
+        answerMeta.text = textAnswer
+      }
+
+      const meta = {
+        ...(promptMeta ? { prompt: promptMeta } : {}),
+        answer: answerMeta,
+      }
+
+      setMetadata(meta)
+    }
+
+    if (formData.type === 'DRAWING') {
+      const promptDrawing = typeof formData.content?.drawing === 'string' ? formData.content.drawing : ''
+      const format = (formData.answers?.format as string) ?? 'drawing'
+      const drawingAnswer = typeof formData.answers?.drawing === 'string' ? formData.answers.drawing : ''
+      const textAnswer = typeof formData.answers?.text === 'string' ? formData.answers.text : ''
+
+      const correctAnswer = format === 'drawing' ? drawingAnswer : textAnswer
+
+      nextFormData = {
+        ...nextFormData,
+        content: {
+          ...(formData.content ?? {}),
+          drawing: promptDrawing,
+        },
+        answers: {
+          ...(formData.answers ?? {}),
+          format,
+          drawing: drawingAnswer,
+          text: textAnswer,
+          correctAnswer,
+        },
+      }
+
+      const promptMeta = promptDrawing ? { drawing: promptDrawing } : undefined
+      const answerMeta: Record<string, any> = { format }
+      if (format === 'drawing' && drawingAnswer) {
+        answerMeta.drawing = drawingAnswer
+      }
+      if (format === 'text' && textAnswer) {
+        answerMeta.text = textAnswer
+      }
+
+      const meta = {
+        ...(promptMeta ? { prompt: promptMeta } : {}),
+        answer: answerMeta,
+      }
+
+      setMetadata(meta)
+    }
+
+    onSave(nextFormData as Question)
+    setFormData(nextFormData)
     onClose()
   }
 
-  const TrueFalseBuilder = () => (
-    <div className="space-y-4">
-      <div>
-        <Label>Correct Answer</Label>
-        <Select 
-          value={String(formData.content?.correctAnswer ?? '')} 
-          onValueChange={(value) => updateContent({ correctAnswer: value === 'true' })}
-        >
-          <SelectTrigger>
-            <SelectValue placeholder="Select correct answer" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="true">True</SelectItem>
-            <SelectItem value="false">False</SelectItem>
-          </SelectContent>
-        </Select>
+  const TrueFalseBuilder = () => {
+    const current = (formData.answers?.correctAnswer ?? formData.content?.correctAnswer) ?? ''
+    return (
+      <div className="space-y-4">
+        <div>
+          <Label>Correct Answer</Label>
+          <Select 
+            value={String(current)} 
+            onValueChange={(value) => updateAnswers({ correctAnswer: value === 'true' })}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select correct answer" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="true">True</SelectItem>
+              <SelectItem value="false">False</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
 
   const ShortAnswerBuilder = () => {
-    const [localAnswer, setLocalAnswer] = useState<string>(formData.content?.correctAnswer || '')
-    const [localAlt, setLocalAlt] = useState<string>((formData.content?.alternativeAnswers || []).join('\n'))
+    const initialCorrect = formData.answers?.correctAnswer ?? formData.content?.correctAnswer ?? ''
+    const initialAlt = (formData.answers?.alternativeAnswers ?? formData.content?.alternativeAnswers ?? []).join('\n')
+    const [localAnswer, setLocalAnswer] = useState<string>(initialCorrect)
+    const [localAlt, setLocalAlt] = useState<string>(initialAlt)
 
     useEffect(() => {
-      setLocalAnswer(formData.content?.correctAnswer || '')
-      setLocalAlt((formData.content?.alternativeAnswers || []).join('\n'))
+      setLocalAnswer(formData.answers?.correctAnswer ?? formData.content?.correctAnswer ?? '')
+      setLocalAlt((formData.answers?.alternativeAnswers ?? formData.content?.alternativeAnswers ?? []).join('\n'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [formData.content?.correctAnswer, formData.content?.alternativeAnswers])
+    }, [formData.answers, formData.content])
 
     const flush = () => {
-      updateContent({
+      updateAnswers({
         correctAnswer: localAnswer,
         alternativeAnswers: localAlt.split('\n').map(a => a.trim()).filter(Boolean)
       })
@@ -243,8 +426,8 @@ export function QuestionBuilderModal({
 
         <div className="flex items-center space-x-2">
           <Switch
-            checked={formData.content?.caseSensitive || false}
-            onCheckedChange={(checked) => updateContent({ caseSensitive: checked })}
+            checked={(formData.answers?.caseSensitive ?? formData.content?.caseSensitive) || false}
+            onCheckedChange={(checked) => updateAnswers({ caseSensitive: checked })}
           />
           <Label>Case sensitive</Label>
         </div>
@@ -280,12 +463,25 @@ export function QuestionBuilderModal({
     }))
   }
 
+  const updateAnswers = (updates: any) => {
+    setFormData(prev => ({
+      ...prev,
+      answers: { ...prev.answers, ...updates }
+    }))
+  }
+
   const updateFeedback = (updates: Partial<Question['feedback']>) => {
     setFormData(prev => ({
       ...prev,
       feedback: { ...prev.feedback!, ...updates }
     }))
   }
+
+  useEffect(() => {
+    if (!showContentTab && currentTab === 'content') {
+      setCurrentTab('answers')
+    }
+  }, [showContentTab, currentTab])
 
   // Question type specific content builders
   const MultipleChoiceBuilder = () => {
@@ -306,9 +502,9 @@ export function QuestionBuilderModal({
 
     useEffect(() => {
       const plain = options.map(o => o.text)
-      updateContent({ options: plain })
+      updateAnswers({ options: plain })
       const correctText = options.find(o => o.id === contentCorrectId)?.text ?? ''
-      updateContent({ correctAnswer: correctText })
+      updateAnswers({ correctAnswer: correctText })
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [options, contentCorrectId])
 
@@ -486,33 +682,41 @@ export function QuestionBuilderModal({
   const renderQuestionBuilder = () => {
     switch (formData.type) {
       case 'MULTIPLE_CHOICE':
-        return (
-          <MultipleChoiceBuilderComponent
-            options={contentOptions}
-            setOptions={setContentOptions}
-            correctId={contentCorrectId}
-            setCorrectId={setContentCorrectId}
-            formData={formData}
-            updateSettings={updateSettings}
-            updateContent={updateContent}
-            setSelectOpen={setSelectOpen}
-          />
-        )
       case 'TRUE_FALSE':
-        return <TrueFalseBuilder />
       case 'SHORT_ANSWER':
-        return <ShortAnswerBuilder />
+        return (
+          <div className="py-8 text-center text-muted-foreground">
+            <Settings className="h-12 w-12 mx-auto mb-4 opacity-50" />
+            <p>This question type stores answers in the <strong>Answers</strong> tab. Use the Answers tab to edit options or correct answers.</p>
+          </div>
+        );
       case 'ESSAY':
-        return <EssayBuilder />
+        return <EssayBuilder />;
       case 'FILE_UPLOAD':
-        return <FileUploadBuilder />
+        return <FileUploadBuilder />;
+      case 'MATHEMATICAL_EXPRESSION':
+        // Content-side expression (prompt or example)
+        return (
+          <MathematicalExpressionBuilder
+            value={formData.content?.expression ?? ''}
+            onChange={val => updateContent({ expression: val })}
+          />
+        );
+      case 'DRAWING':
+        // Content-side drawing (prompt image or example)
+        return (
+          <DrawingBuilder
+            value={formData.content?.drawing ?? ''}
+            onChange={val => updateContent({ drawing: val })}
+          />
+        );
       default:
         return (
           <div className="text-center py-8 text-muted-foreground">
             <Settings className="h-12 w-12 mx-auto mb-4 opacity-50" />
             <p>Question builder for {formData.type} is coming soon!</p>
           </div>
-        )
+        );
     }
   }
 
@@ -531,9 +735,10 @@ export function QuestionBuilderModal({
           </DialogHeader>
 
           <Tabs value={currentTab} onValueChange={setCurrentTab} className="overflow-hidden">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className={`grid w-full ${showContentTab ? 'grid-cols-6' : 'grid-cols-5'}`}>
             <TabsTrigger value="basic">Basic</TabsTrigger>
-            <TabsTrigger value="content">Content</TabsTrigger>
+            {showContentTab && <TabsTrigger value="content">Content</TabsTrigger>}
+            <TabsTrigger value="answers">Answers</TabsTrigger>
             <TabsTrigger value="media">Media</TabsTrigger>
             <TabsTrigger value="feedback">Feedback</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
@@ -618,21 +823,197 @@ export function QuestionBuilderModal({
               </div>
             </TabsContent>
 
-            <TabsContent value="content" className="mt-0">
-              <Card className="min-h-0">
-                <CardHeader>
-                  <CardTitle className="flex items-center space-x-2">
-                    <div className="flex items-center space-x-2">
-                      {questionTypes.find(t => t.type === formData.type)?.icon}
-                      <span>{questionTypes.find(t => t.type === formData.type)?.name} Builder</span>
-                    </div>
-                  </CardTitle>
-                </CardHeader>
-                    <CardContent className="space-y-4">
-                      {renderQuestionBuilder()}
-  </CardContent>
-        </Card>
-      </TabsContent>
+            {showContentTab && (
+              <TabsContent value="content" className="mt-0">
+                <Card className="min-h-0">
+                  <CardHeader>
+                    <CardTitle className="flex items-center space-x-2">
+                      <div className="flex items-center space-x-2">
+                        {questionTypes.find(t => t.type === formData.type)?.icon}
+                        <span>{questionTypes.find(t => t.type === formData.type)?.name} Builder</span>
+                      </div>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {renderQuestionBuilder()}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            )}
+
+              <TabsContent value="answers" className="mt-0">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Answers</CardTitle>
+                    <DialogDescription>
+                      Enter the canonical answers for this question. This is a dedicated field so the question content can remain rich (examples, diagrams, etc.).
+                    </DialogDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {formData.type === 'MULTIPLE_CHOICE' && (
+                      <div className="space-y-4">
+                        <div>
+                          <Label>Answer Options</Label>
+                          <div className="space-y-2 mt-2">
+                            {contentOptions.map((opt, index) => (
+                              <div key={opt.id} className="flex items-center space-x-2">
+                                <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-medium">
+                                  {String.fromCharCode(65 + index)}
+                                </div>
+                                <Input
+                                  value={opt.text}
+                                  onChange={(e) => {
+                                    const next = contentOptions.map(o => o.id === opt.id ? { ...o, text: e.target.value } : o)
+                                    setContentOptions(next)
+                                    updateAnswers({ options: next.map(o => o.text) })
+                                  }}
+                                  placeholder={`Option ${String.fromCharCode(65 + index)}`}
+                                />
+                              </div>
+                            ))}
+                            {contentOptions.length < 8 && (
+                              <Button type="button" variant="outline" size="sm" onClick={() => {
+                                const next = [...contentOptions, { id: uid('opt_'), text: '' }]
+                                setContentOptions(next)
+                                updateAnswers({ options: next.map(o => o.text) })
+                              }} className="w-full">
+                                <Plus className="h-4 w-4 mr-2" />
+                                Add Option
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <Label>Correct Answer</Label>
+                          <Select value={contentCorrectId ?? ''} onValueChange={(value) => { setContentCorrectId(value || null); updateAnswers({ correctAnswer: (contentOptions.find(o => o.id === value)?.text) ?? '' }) }}>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select correct answer" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {contentOptions.map((opt, index) => opt.text.trim() && (
+                                <SelectItem key={opt.id} value={opt.id}>{String.fromCharCode(65 + index)}. {opt.text}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    )}
+
+                    {formData.type === 'SHORT_ANSWER' && (
+                      <div className="space-y-4">
+                        <div>
+                          <Label>Correct Answer</Label>
+                          <Input
+                            value={formData.answers?.correctAnswer ?? formData.content?.correctAnswer ?? ''}
+                            onChange={(e) => updateAnswers({ correctAnswer: e.target.value })}
+                            placeholder="Expected answer"
+                          />
+                        </div>
+                        <div>
+                          <Label>Alternative Acceptable Answers (one per line)</Label>
+                          <Textarea
+                            value={(formData.answers?.alternativeAnswers || []).join('\n')}
+                            onChange={(e) => updateAnswers({ alternativeAnswers: e.target.value.split('\n').map(a => a.trim()).filter(Boolean) })}
+                            rows={4}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {formData.type === 'TRUE_FALSE' && (
+                      <div>
+                        <Label>Correct Answer</Label>
+                        <Select value={String(formData.answers?.correctAnswer ?? formData.content?.correctAnswer ?? '')} onValueChange={(value) => updateAnswers({ correctAnswer: value === 'true' })}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select correct answer" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="true">True</SelectItem>
+                            <SelectItem value="false">False</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+
+                    {formData.type === 'MATHEMATICAL_EXPRESSION' && (
+                      <div className="space-y-4">
+                        <Label>Answer Format</Label>
+                        <Select value={(formData.answers?.format as string) ?? 'expression'} onValueChange={(v) => updateAnswers({ format: v })}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="expression">LaTeX Expression</SelectItem>
+                            <SelectItem value="text">Plain Text</SelectItem>
+                          </SelectContent>
+                        </Select>
+
+                        { (formData.answers?.format ?? 'expression') === 'expression' ? (
+                          <MathematicalExpressionBuilder value={formData.answers?.expression ?? ''} onChange={(val) => updateAnswers({ expression: val })} />
+                        ) : (
+                          <div>
+                            <Label>Text Answer</Label>
+                            <Input value={formData.answers?.text ?? ''} onChange={(e) => updateAnswers({ text: e.target.value })} placeholder="Expected text answer" />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {formData.type === 'DRAWING' && (
+                      <div className="space-y-4">
+                        <Label>Answer Format</Label>
+                        <Select value={(formData.answers?.format as string) ?? 'drawing'} onValueChange={(v) => updateAnswers({ format: v })}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="drawing">Drawing (canvas/image)</SelectItem>
+                            <SelectItem value="text">Plain Text</SelectItem>
+                          </SelectContent>
+                        </Select>
+
+                        { (formData.answers?.format ?? 'drawing') === 'drawing' ? (
+                          <div>
+                            <DrawingBuilder value={formData.answers?.drawing ?? ''} onChange={(val) => updateAnswers({ drawing: val })} />
+                            {formData.answers?.drawing && (
+                              <div className="mt-2">
+                                <Label>Preview</Label>
+                                <img src={formData.answers.drawing} alt="drawing-preview" className="border rounded max-w-full" />
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div>
+                            <Label>Text Answer</Label>
+                            <Input value={formData.answers?.text ?? ''} onChange={(e) => updateAnswers({ text: e.target.value })} placeholder="Expected text answer" />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Generic JSON editor fallback for other types */}
+                    {!['MULTIPLE_CHOICE','SHORT_ANSWER','TRUE_FALSE','MATHEMATICAL_EXPRESSION','DRAWING'].includes(formData.type as string) && (
+                      <div>
+                        <Label>Answers (JSON)</Label>
+                        <Textarea
+                          value={JSON.stringify(formData.answers ?? formData.content ?? {}, null, 2)}
+                          onChange={(e) => {
+                            try {
+                              const parsed = JSON.parse(e.target.value)
+                              updateAnswers(parsed)
+                            } catch (err) {
+                              // ignore parse errors until user fixes JSON
+                            }
+                          }}
+                          rows={8}
+                        />
+                        <div className="text-xs text-muted-foreground mt-1">Provide answers as JSON when your question type requires a custom structure.</div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
 
             <TabsContent value="media" className="mt-0">
               <Card>

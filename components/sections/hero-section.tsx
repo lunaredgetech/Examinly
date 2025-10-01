@@ -61,7 +61,7 @@ export function HeroSection() {
                 asChild
               >
                 <Link href="/auth/register" className="flex items-center">
-                  Get Started
+                  Register
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>

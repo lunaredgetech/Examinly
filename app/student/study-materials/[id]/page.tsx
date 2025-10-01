@@ -32,7 +32,7 @@ export default async function StudentStudyMaterialPage({ params }: { params: { i
     return (
       <div className="container mx-auto p-6">
         <h1 className="text-2xl font-bold">Unauthorized</h1>
-        <p>Please sign in to view this study material.</p>
+        <p>Please login to view this study material.</p>
       </div>
     )
   }

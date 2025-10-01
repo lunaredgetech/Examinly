@@ -1,13 +1,24 @@
+import readline from "readline"
 import { PrismaClient, Role } from "@prisma/client"
 import bcrypt from "bcryptjs"
 
 const prisma = new PrismaClient()
 
-async function checkAdmin() {
+function ask(question: string): Promise<string> {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
+  return new Promise((resolve) => {
+    rl.question(question, (answer) => {
+      rl.close()
+      resolve(answer)
+    })
+  })
+}
+
+async function checkAdmin(email: string, password: string) {
   try {
     // Look for the admin user
     const admin = await prisma.user.findUnique({
-    where: { email: "admin@excellenta.co.ke" },
+      where: { email },
     })
 
     if (!admin) {
@@ -31,27 +42,27 @@ async function checkAdmin() {
     console.log(`Role.SUPER_ADMIN enum value: ${Role.SUPER_ADMIN}`)
     console.log(`Are they equal? ${admin.role === Role.SUPER_ADMIN}`)
 
-    // Test password verification with the expected password
-    const testPassword = "admin123"
+    // Test password verification with the provided password
+    const testPassword = password
     const isPasswordValid = await bcrypt.compare(testPassword, admin.password)
-    
-    console.log(`\nPassword verification with "${testPassword}": ${isPasswordValid ? "SUCCESS" : "FAILED"}`)
-    
+
+    console.log(`\nPassword verification: ${isPasswordValid ? "SUCCESS" : "FAILED"}`)
+
     if (!isPasswordValid) {
-      console.log("The password doesn't match what's expected. Let's recreate it to be sure.")
-      
-      // Hash the password again
-      const hashedPassword = await bcrypt.hash("admin123", 12)
-      
+      console.log("The password doesn't match what's stored. Updating to the provided password...")
+
+      // Hash the provided password
+      const hashedPassword = await bcrypt.hash(password, 12)
+
       // Update the admin with the new password
       await prisma.user.update({
         where: { id: admin.id },
-        data: { 
+        data: {
           password: hashedPassword,
         },
       })
-      
-      console.log("Admin password has been reset to 'admin123'")
+
+      console.log("Admin password has been reset to the provided password.")
     }
 
     // If role is not SUPER_ADMIN, update it
@@ -70,6 +81,11 @@ async function checkAdmin() {
   }
 }
 
-checkAdmin()
+async function main() {
+  const email = await ask("Admin email: ")
+  const password = await ask("Admin password: ")
 
-checkAdmin()
+  await checkAdmin(email, password)
+}
+
+main()

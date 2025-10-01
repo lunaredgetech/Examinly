@@ -84,7 +84,7 @@ export function SignOutButton({
         <AlertDialogHeader>
           <AlertDialogTitle>Sign out</AlertDialogTitle>
           <AlertDialogDescription>
-            Are you sure you want to sign out? You will need to sign in again to access your account.
+            Are you sure you want to sign out? You will need to login again to access your account.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

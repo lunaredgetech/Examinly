@@ -1,7 +1,9 @@
 "use client"
 
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useCallback } from 'react'
 import dynamic from 'next/dynamic'
+import katex from 'katex'
+import 'katex/dist/katex.min.css'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -32,6 +34,12 @@ const ReactQuill = dynamic(() => import('react-quill'), {
     </div>
   ) 
 })
+
+type LatexRenderResult = {
+  html: string | null
+  error: string | null
+  raw?: string
+}
 
 interface QuestionDisplayProps {
   question: ExamQuestion
@@ -95,8 +103,27 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
 
   // Prevent text selection attempts
   const preventSelection = (e: React.SyntheticEvent) => {
+    const target = e.target as HTMLElement | null
+    if (target) {
+      const interactiveSelector = 'input, textarea, button, select, [role="textbox"], [contenteditable="true"], canvas, [data-allow-selection="true"]'
+      const isInteractive = target.matches(interactiveSelector) || target.closest(interactiveSelector)
+
+      if (isInteractive) {
+        return
+      }
+    }
+
     e.preventDefault()
     return false
+  }
+
+  const pickString = (...values: unknown[]): string => {
+    for (const value of values) {
+      if (typeof value === 'string' && value.trim() !== '') {
+        return value
+      }
+    }
+    return ''
   }
 
   const getQuestionTypeIcon = () => {
@@ -194,6 +221,137 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
     )
   }
 
+  // Prefer canonical answers stored in `question.answers` (admin 'answers' tab)
+  // fall back to legacy `question.content` or nested answers for backwards compatibility.
+  const questionContent: Record<string, unknown> = (question.content ?? {}) as Record<string, unknown>
+  const rawMetadata = (question.metadata ?? {}) as Record<string, any>
+  const metadataPrompt = (rawMetadata?.prompt ?? {}) as Record<string, any>
+  const metadataAnswer = (rawMetadata?.answer ?? {}) as Record<string, any>
+  const nestedContentAnswers = (questionContent['answers'] ?? null) as unknown
+  const canonicalAnswersRaw: any = question.answers ?? nestedContentAnswers ?? questionContent ?? {}
+
+  const canonicalAnswers: any = {
+    ...canonicalAnswersRaw,
+    options: canonicalAnswersRaw?.options ?? question.options ?? metadataAnswer?.options ?? rawMetadata?.options ?? [],
+    correctAnswer: canonicalAnswersRaw?.correctAnswer ?? metadataAnswer?.correctAnswer ?? rawMetadata?.correctAnswer ?? null,
+    format: canonicalAnswersRaw?.format ?? metadataAnswer?.format ?? rawMetadata?.answerFormat ?? null,
+    text: canonicalAnswersRaw?.text ?? metadataAnswer?.text ?? rawMetadata?.answerText ?? null,
+    expression: canonicalAnswersRaw?.expression ?? metadataAnswer?.expression ?? rawMetadata?.answerExpression ?? null,
+    drawing: canonicalAnswersRaw?.drawing ?? metadataAnswer?.drawing ?? rawMetadata?.answerDrawing ?? null,
+  }
+
+  useEffect(() => {
+    console.debug('[QuestionDisplay] localAnswer changed', {
+      questionId: question.id,
+      type: question.type,
+      localAnswer,
+    })
+  }, [localAnswer, question.id, question.type])
+
+  const renderLatexToHtml = useCallback((input: unknown, displayMode = false): LatexRenderResult => {
+    if (typeof input !== 'string' || input.trim() === '') {
+      return { html: null, error: null }
+    }
+
+    try {
+      const html = katex.renderToString(input, {
+        throwOnError: false,
+        displayMode,
+      })
+
+      const hasError = html.includes('katex-error')
+      if (hasError) {
+        return {
+          html: null,
+          error: 'Expression contains formatting issues. Showing raw input instead.',
+          raw: input,
+        }
+      }
+
+      return { html, error: null }
+    } catch (err) {
+      return {
+        html: null,
+        error: 'Expression could not be rendered. Showing raw input instead.',
+        raw: input,
+      }
+    }
+  }, [])
+
+  const promptExpression = pickString(
+    (question.prompt as any)?.expression,
+    metadataPrompt?.expression,
+    rawMetadata?.promptExpression,
+    questionContent['expression']
+  )
+
+  const promptDrawing = pickString(
+    (question.prompt as any)?.drawing,
+    metadataPrompt?.drawing,
+    rawMetadata?.promptDrawing,
+    rawMetadata?.drawing,
+    questionContent['drawing']
+  )
+
+  const promptText = pickString(
+    (question.prompt as any)?.text,
+    metadataPrompt?.text,
+    rawMetadata?.promptText
+  ) || null
+
+  const promptHtml = pickString(
+    (question.prompt as any)?.html,
+    metadataPrompt?.html,
+    rawMetadata?.promptHtml
+  ) || null
+
+  const promptExpressionRender = React.useMemo(() => renderLatexToHtml(promptExpression, true), [promptExpression, renderLatexToHtml])
+
+  useEffect(() => {
+    console.debug('[QuestionDisplay] prompt/answer snapshot', {
+      questionId: question.id,
+      type: question.type,
+      promptExpression,
+      promptDrawing,
+      promptText,
+      promptHtml,
+      canonicalFormat: canonicalAnswers?.format ?? null,
+      canonicalExpression: canonicalAnswers?.expression ?? null,
+      metadata: rawMetadata,
+    })
+  }, [question.id, question.type, promptExpression, promptDrawing, promptText, promptHtml, canonicalAnswers?.format, canonicalAnswers?.expression, rawMetadata])
+
+  const normalizeOptions = useCallback((options: unknown): string[] => {
+    if (!options) return []
+    if (Array.isArray(options)) {
+      return options.map((opt): string => {
+        if (typeof opt === 'string') return opt
+        if (opt && typeof opt === 'object') {
+          if ('text' in opt && typeof (opt as any).text === 'string') return (opt as any).text
+          if ('label' in opt && typeof (opt as any).label === 'string') return (opt as any).label
+        }
+        return String(opt ?? '')
+      })
+    }
+    if (typeof options === 'object') {
+      return Object.values(options as Record<string, unknown>).map((val): string => {
+        if (typeof val === 'string') return val
+        if (val && typeof val === 'object' && 'text' in val && typeof (val as any).text === 'string') {
+          return (val as any).text
+        }
+        if (val && typeof val === 'object' && 'label' in val && typeof (val as any).label === 'string') {
+          return (val as any).label
+        }
+        return String(val ?? '')
+      })
+    }
+    return []
+  }, [])
+
+  const optionList = React.useMemo<string[]>(() => {
+    return normalizeOptions(canonicalAnswers.options ?? question.options ?? [])
+  }, [canonicalAnswers.options, question.options, normalizeOptions])
+
   const renderAnswerInput = () => {
     switch (question.type) {
       case 'MULTIPLE_CHOICE':
@@ -204,6 +362,10 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
         return renderShortAnswer()
       case 'ESSAY':
         return renderEssay()
+      case 'MATHEMATICAL_EXPRESSION':
+        return renderMathExpression()
+      case 'DRAWING':
+        return renderDrawing()
       case 'FILL_IN_THE_BLANK':
         return renderFillInTheBlank()
       default:
@@ -225,6 +387,17 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
       ...({ WebkitUserDrag: 'none' } as any)
     }
 
+    if (optionList.length === 0) {
+      return (
+        <Alert className="border-blue-200 bg-blue-50">
+          <AlertCircle className="h-4 w-4 text-blue-600" />
+          <AlertDescription className="text-blue-800">
+            Answer options are unavailable for this question. Please contact your instructor.
+          </AlertDescription>
+        </Alert>
+      )
+    }
+
     if (isMultipleSelect) {
       return (
         <div className="space-y-3" style={securityStyles}>
@@ -232,7 +405,7 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
             Select all that apply:
           </Label>
           <div className="space-y-2">
-            {question.options?.map((option, index) => {
+            {optionList.map((option, index) => {
               const optionLabel = String.fromCharCode(65 + index) // A, B, C...
               const isChecked = selectedAnswers.includes(index)
               
@@ -266,7 +439,7 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
           className="space-y-2"
           style={securityStyles}
         >
-          {question.options?.map((option, index) => {
+          {optionList.map((option, index) => {
             const optionLabel = String.fromCharCode(65 + index) // A, B, C...
             
             return (
@@ -397,6 +570,175 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
     )
   }
 
+  // Simple math expression input (LaTeX string)
+  const renderMathExpression = () => {
+    const answerFormat = (canonicalAnswers?.format as string) ?? 'expression'
+    const value = typeof localAnswer === 'string' ? localAnswer : ''
+
+    console.debug('[QuestionDisplay] renderMathExpression', {
+      questionId: question.id,
+      answerFormat,
+      currentValue: value,
+      promptExpression,
+    })
+
+    if (answerFormat === 'text') {
+      return (
+        <div className="space-y-2">
+          <Label className="text-sm font-medium text-gray-700">Enter your answer (text)</Label>
+          <Textarea
+            value={value}
+            onChange={(e) => setLocalAnswer(e.target.value)}
+            placeholder="Type your answer here..."
+            className="min-h-[120px] resize-y"
+          />
+          <div className="text-xs text-gray-500">This question expects a plain text response.</div>
+        </div>
+      )
+    }
+
+    const preview = renderLatexToHtml(value, true)
+
+    const handleExpressionChange = (newValue: string) => {
+      console.debug('[QuestionDisplay] math expression input change', {
+        questionId: question.id,
+        newValue,
+      })
+      setLocalAnswer(newValue)
+    }
+
+    return (
+      <div className="space-y-3">
+        <Label className="text-sm font-medium text-gray-700">Enter expression (LaTeX)</Label>
+        <Input
+          value={value}
+          onChange={(e) => handleExpressionChange(e.target.value)}
+          placeholder="e.g. x^2 + y^2 = z^2"
+        />
+        <div className="rounded border border-gray-200 bg-gray-50 p-3 min-h-[88px]">
+          {preview.html ? (
+            <div className="overflow-x-auto" dangerouslySetInnerHTML={{ __html: preview.html }} />
+          ) : value ? (
+            <div className="text-xs text-red-600 space-y-1">
+              <p>{preview.error ?? 'Unable to render expression. Please check your LaTeX syntax.'}</p>
+              <code className="block rounded bg-white p-2 text-xs text-red-700 break-words">{value}</code>
+            </div>
+          ) : (
+            <p className="text-xs text-gray-500">Your LaTeX preview will appear here.</p>
+          )}
+        </div>
+        <div className="text-xs text-gray-500">Use LaTeX syntax for mathematical notation.</div>
+      </div>
+    )
+  }
+
+  // Basic drawing input: canvas with save to data URL
+  const renderDrawing = () => {
+    const canvasRef = useRef<HTMLCanvasElement | null>(null)
+    const isDrawingRef = useRef(false)
+
+    useEffect(() => {
+      const canvas = canvasRef.current
+      if (!canvas) return
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      // Initialize white background
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      // If there's existing drawing data, load it
+      if (localAnswer && typeof localAnswer === 'string' && localAnswer.startsWith('data:')) {
+        const img = new Image()
+        img.onload = () => ctx.drawImage(img, 0, 0)
+        img.src = localAnswer
+      }
+    }, [])
+
+    const start = (e: React.PointerEvent) => {
+      const canvas = canvasRef.current
+      if (!canvas) return
+      const rect = canvas.getBoundingClientRect()
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      isDrawingRef.current = true
+      ctx.beginPath()
+      ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top)
+    }
+
+    const draw = (e: React.PointerEvent) => {
+      if (!isDrawingRef.current) return
+      const canvas = canvasRef.current
+      if (!canvas) return
+      const rect = canvas.getBoundingClientRect()
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top)
+      ctx.strokeStyle = '#000'
+      ctx.lineWidth = 2
+      ctx.lineCap = 'round'
+      ctx.stroke()
+    }
+
+    const end = () => {
+      if (!isDrawingRef.current) return
+      isDrawingRef.current = false
+      const canvas = canvasRef.current
+      if (!canvas) return
+      const data = canvas.toDataURL('image/png')
+      setLocalAnswer(data)
+    }
+
+    const clearCanvas = () => {
+      const canvas = canvasRef.current
+      if (!canvas) return
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      setLocalAnswer('')
+    }
+
+    const answerFormat = (canonicalAnswers?.format as string) ?? 'drawing'
+    const textValue = typeof localAnswer === 'string' ? localAnswer : ''
+
+    if (answerFormat === 'text') {
+      return (
+        <div className="space-y-2">
+          <Label className="text-sm font-medium text-gray-700">Enter your answer (text)</Label>
+          <Textarea
+            value={textValue}
+            onChange={(e) => setLocalAnswer(e.target.value)}
+            placeholder="Describe or explain your response..."
+            className="min-h-[140px] resize-y"
+          />
+          <div className="text-xs text-gray-500">This question expects a written response instead of a drawing.</div>
+        </div>
+      )
+    }
+
+    return (
+      <div className="space-y-2">
+        <Label className="text-sm font-medium text-gray-700">Draw your answer</Label>
+        <div className="border rounded overflow-hidden">
+          <canvas
+            ref={canvasRef}
+            width={800}
+            height={300}
+            className="w-full touch-none"
+            onPointerDown={start}
+            onPointerMove={draw}
+            onPointerUp={end}
+            onPointerLeave={end}
+          />
+        </div>
+        <div className="flex gap-2">
+          <Button size="sm" onClick={clearCanvas}>Clear</Button>
+          <Button size="sm" onClick={() => { const c = canvasRef.current; if (c) setLocalAnswer(c.toDataURL('image/png')) }}>Save</Button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <Card 
       className={`${className}`}
@@ -445,6 +787,52 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
             dangerouslySetInnerHTML={{ __html: question.question }}
           />
         </div>
+
+        {promptText && (
+          <div className="rounded-lg border border-blue-100 bg-blue-50/40 p-4" style={securityStyles}>
+            <p className="text-sm text-blue-900 whitespace-pre-wrap">{promptText}</p>
+          </div>
+        )}
+
+        {promptHtml && (
+          <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-4" style={securityStyles}>
+            <div
+              className="text-sm text-blue-900"
+              dangerouslySetInnerHTML={{ __html: promptHtml }}
+            />
+          </div>
+        )}
+
+        {(promptExpressionRender.html || promptExpressionRender.error) && (
+          <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-4" style={securityStyles}>
+            {promptExpressionRender.html ? (
+              <div
+                className="overflow-x-auto"
+                dangerouslySetInnerHTML={{ __html: promptExpressionRender.html }}
+              />
+            ) : (
+              <div className="text-sm text-blue-900 space-y-1">
+                <p>{promptExpressionRender.error}</p>
+                {promptExpressionRender.raw && (
+                  <code className="block rounded bg-white/70 p-2 text-sm text-blue-700 break-words">
+                    {promptExpressionRender.raw}
+                  </code>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {promptDrawing && (
+          <div className="rounded-lg border border-purple-100 bg-purple-50/60 p-4 flex justify-center" style={securityStyles}>
+            <img
+              src={promptDrawing}
+              alt="Question reference drawing"
+              className="max-h-96 w-full object-contain"
+              draggable={false}
+            />
+          </div>
+        )}
 
         {/* Media Content */}
         {renderMedia()}

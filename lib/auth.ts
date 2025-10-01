@@ -149,7 +149,6 @@ export const authOptions: NextAuthOptions = {
             class: true,
           },
         })
-
         if (dbUser) {
           session.user.id = dbUser.id
           session.user.role = dbUser.role
@@ -191,14 +190,41 @@ export const authOptions: NextAuthOptions = {
       return session
     },
     async jwt({ token, user }) {
+      // When first signing in, `user` will be available and we should populate the token
       if (user) {
+        token.sub = user.id
         token.role = user.role
         token.phone = user.phone
         token.username = user.username
         token.institutionId = user.institutionId
         token.parentId = user.parentId
         token.classId = user.classId
+        return token
       }
+
+      // On subsequent requests, validate that the user referenced by token.sub still exists.
+      if (token.sub) {
+        try {
+          const dbUser = await prisma.user.findUnique({ where: { id: token.sub } })
+          if (!dbUser) {
+            // User no longer exists in the current database (or DB switched).
+            // Return an empty token-like object to signal unauthenticated session.
+            return { } as any
+          }
+
+          // Keep token in sync with DB values
+          token.role = dbUser.role as any
+          token.phone = dbUser.phone as any
+          token.username = dbUser.username as any
+          token.institutionId = dbUser.institutionId as any
+          token.parentId = dbUser.parentId as any
+          token.classId = dbUser.classId as any
+        } catch (err) {
+          console.error("Error validating session token against DB:", err)
+          return {}
+        }
+      }
+
       return token
     },
   },

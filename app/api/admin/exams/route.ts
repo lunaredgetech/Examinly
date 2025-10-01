@@ -23,6 +23,8 @@ const questionSchema = z.object({
   order: z.number().int().optional(),
   settings: z.any().optional(),
   content: z.any().optional(),
+  answers: z.any().optional(),
+  metadata: z.any().optional(),
   media: z.array(questionMediaSchema).optional(),
   tags: z.array(z.string()).optional().default([]),
   explanation: z.string().optional(),
@@ -185,11 +187,13 @@ export async function POST(request: NextRequest) {
       marks: q.marks ?? 1,
       order: q.order ?? 0,
       difficulty: q.difficulty ?? 'MEDIUM',
-      options: q.content?.options ?? null,
-      correctAnswer: q.content?.correctAnswer ?? null,
+      // Prioritize answers field over content field for options and correctAnswer
+      options: q.answers?.options ?? q.content?.options ?? null,
+      correctAnswer: q.answers?.correctAnswer ?? q.content?.correctAnswer ?? null,
       explanation: q.explanation ?? null,
       settings: q.settings ?? null,
       tags: q.tags ?? [],
+      metadata: q.metadata ?? q.content?.metadata ?? null,
       questionMedia: q.media && q.media.length > 0 ? {
         create: q.media.map((m: any, idx: number) => ({
           type: m.type,

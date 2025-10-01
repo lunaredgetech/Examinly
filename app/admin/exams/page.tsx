@@ -101,6 +101,7 @@ interface Question {
   question: string
   options?: any
   correctAnswer?: any
+  answers?: any
   explanation?: string
   marks: number
   order: number
@@ -151,6 +152,7 @@ interface QuestionFormData {
   question: string
   options: string[]
   correctAnswer: string | string[]
+  answers: any
   explanation: string
   marks: number
   difficulty: Question['difficulty']
@@ -197,6 +199,7 @@ export default function ExamsPage() {
     question: '',
     options: ['', '', '', ''],
     correctAnswer: '',
+    answers: { options: ['', '', '', ''], correctAnswer: '' },
     explanation: '',
     marks: 1,
     difficulty: 'MEDIUM',
@@ -359,6 +362,11 @@ export default function ExamsPage() {
         difficulty: q.difficulty,
         tags: q.tags,
         explanation: q.explanation,
+        // Use answers field (prioritized by API) with content field as fallback
+        answers: {
+          options: q.options,
+          correctAnswer: q.correctAnswer,
+        },
         content: {
           options: q.options,
           correctAnswer: q.correctAnswer,
@@ -479,12 +487,23 @@ export default function ExamsPage() {
   }
 
   const addQuestion = () => {
+    const filteredOptions = questionFormData.type === 'MULTIPLE_CHOICE'
+      ? questionFormData.options.filter(opt => opt.trim())
+      : null
+
+    const normalizedAnswers = {
+      ...(questionFormData.answers || {}),
+      ...(filteredOptions ? { options: filteredOptions } : {}),
+      ...(questionFormData.correctAnswer !== undefined ? { correctAnswer: questionFormData.correctAnswer } : {}),
+    }
+
     const newQuestion: Question = {
       id: editingQuestion ? editingQuestion.id : Date.now().toString(),
       type: questionFormData.type,
       question: questionFormData.question,
-      options: questionFormData.type === 'MULTIPLE_CHOICE' ? questionFormData.options.filter(opt => opt.trim()) : null,
+      options: filteredOptions,
       correctAnswer: questionFormData.correctAnswer,
+      answers: normalizedAnswers,
       explanation: questionFormData.explanation,
       marks: questionFormData.marks,
       order: editingQuestion ? editingQuestion.order : questions.length + 1,
@@ -511,6 +530,7 @@ export default function ExamsPage() {
       question: question.question,
       options: question.options as string[] || ['', '', '', ''],
       correctAnswer: question.correctAnswer as string || '',
+      answers: question.answers || { options: question.options as string[] || ['', '', '', ''], correctAnswer: question.correctAnswer as string || '' },
       explanation: question.explanation || '',
       marks: question.marks,
       difficulty: question.difficulty,
@@ -526,6 +546,7 @@ export default function ExamsPage() {
       question: '',
       options: ['', '', '', ''],
       correctAnswer: '',
+      answers: { options: ['', '', '', ''], correctAnswer: '' },
       explanation: '',
       marks: 1,
       difficulty: 'MEDIUM',
@@ -1300,7 +1321,14 @@ export default function ExamsPage() {
                         onChange={(e) => {
                           const newOptions = [...questionFormData.options]
                           newOptions[index] = e.target.value
-                          setQuestionFormData({ ...questionFormData, options: newOptions })
+                          setQuestionFormData({
+                            ...questionFormData,
+                            options: newOptions,
+                            answers: {
+                              ...(questionFormData.answers || {}),
+                              options: newOptions,
+                            },
+                          })
                         }}
                         placeholder={`Option ${String.fromCharCode(65 + index)}`}
                       />
@@ -1311,7 +1339,14 @@ export default function ExamsPage() {
                         onClick={() => {
                           if (questionFormData.options.length > 2) {
                             const newOptions = questionFormData.options.filter((_, i) => i !== index)
-                            setQuestionFormData({ ...questionFormData, options: newOptions })
+                            setQuestionFormData({
+                              ...questionFormData,
+                              options: newOptions,
+                              answers: {
+                                ...(questionFormData.answers || {}),
+                                options: newOptions,
+                              },
+                            })
                           }
                         }}
                       >
@@ -1325,10 +1360,15 @@ export default function ExamsPage() {
                       variant="outline"
                       size="sm"
                       onClick={() => {
-                        setQuestionFormData({ 
-                          ...questionFormData, 
-                          options: [...questionFormData.options, '']
-                        })
+                          const newOptions = [...questionFormData.options, '']
+                          setQuestionFormData({ 
+                            ...questionFormData, 
+                            options: newOptions,
+                            answers: {
+                              ...(questionFormData.answers || {}),
+                              options: newOptions,
+                            },
+                          })
                       }}
                     >
                       <PlusCircle className="h-4 w-4 mr-2" />
@@ -1344,7 +1384,14 @@ export default function ExamsPage() {
                 {questionFormData.type === 'MULTIPLE_CHOICE' ? (
                   <Select 
                     value={questionFormData.correctAnswer as string} 
-                    onValueChange={(value) => setQuestionFormData({ ...questionFormData, correctAnswer: value })}
+                    onValueChange={(value) => setQuestionFormData({
+                      ...questionFormData,
+                      correctAnswer: value,
+                      answers: {
+                        ...(questionFormData.answers || {}),
+                        correctAnswer: value,
+                      },
+                    })}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Select correct answer" />
@@ -1362,7 +1409,14 @@ export default function ExamsPage() {
                 ) : questionFormData.type === 'TRUE_FALSE' ? (
                   <Select 
                     value={questionFormData.correctAnswer as string} 
-                    onValueChange={(value) => setQuestionFormData({ ...questionFormData, correctAnswer: value })}
+                    onValueChange={(value) => setQuestionFormData({
+                      ...questionFormData,
+                      correctAnswer: value,
+                      answers: {
+                        ...(questionFormData.answers || {}),
+                        correctAnswer: value === 'true',
+                      },
+                    })}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Select correct answer" />
@@ -1376,7 +1430,14 @@ export default function ExamsPage() {
                   <Input
                     id="correctAnswer"
                     value={questionFormData.correctAnswer as string}
-                    onChange={(e) => setQuestionFormData({ ...questionFormData, correctAnswer: e.target.value })}
+                    onChange={(e) => setQuestionFormData({
+                      ...questionFormData,
+                      correctAnswer: e.target.value,
+                      answers: {
+                        ...(questionFormData.answers || {}),
+                        correctAnswer: e.target.value,
+                      },
+                    })}
                     placeholder="Enter the correct answer"
                   />
                 )}

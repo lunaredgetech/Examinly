@@ -61,7 +61,7 @@ export default function LoginPage() {
         formattedIdentifier = formatPhoneForApi(loginData.identifier)
       }
       
-      toast.loading("Signing in...", {
+  toast.loading("Logging in...", {
         description: "Verifying your credentials",
         id: "login-toast",
       })
@@ -90,13 +90,13 @@ export default function LoginPage() {
           errorMessage = "Wrong email or password"
         }
         
-        toast.error("Sign in failed", {
+  toast.error("Login failed", {
           description: errorMessage,
           id: "login-toast",
         })
       } else if (result?.ok) {
         // Show success toast
-        toast.success("Login successful", {
+  toast.success("Login successful", {
           description: "Redirecting to dashboard...",
           id: "login-toast",
         })
@@ -218,7 +218,7 @@ export default function LoginPage() {
                 <BookOpen className="h-8 w-8 text-white" />
               </div>
               <h2 className="text-2xl font-bold text-white mb-2 drop-shadow-lg">Welcome Back</h2>
-              <p className="text-emerald-100 dark:text-emerald-200">Sign in to access your examination platform</p>
+              <p className="text-emerald-100 dark:text-emerald-200">Login to access your examination platform</p>
             </motion.div>
 
             {/* Main Form Card */}
@@ -230,7 +230,7 @@ export default function LoginPage() {
               <Card className="shadow-2xl border-0 bg-white dark:bg-gray-800 ring-1 ring-emerald-100 dark:ring-gray-700 backdrop-blur-sm">
                 <CardHeader className="text-center pb-6 border-b border-emerald-100 dark:border-gray-700">
                   <CardTitle className="text-xl font-semibold text-gray-900 dark:text-white">
-                    Sign In
+                    Login
                   </CardTitle>
                   <CardDescription className="text-gray-600 dark:text-gray-400">
                     Choose your account type to continue
@@ -352,7 +352,7 @@ export default function LoginPage() {
                         className="w-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-xl transition-all duration-200 ring-1 ring-emerald-600/20"
                         disabled={loading}
                       >
-                        {loading ? "Signing in..." : "Sign in"}
+                        {loading ? "Logging in..." : "Login"}
                       </Button>
                     </form>
 
@@ -393,7 +393,7 @@ export default function LoginPage() {
                 </Link>
               </p>
               <p className="mt-2 text-sm text-emerald-200 dark:text-emerald-300">
-                Having trouble signing in?{" "}
+                Having trouble logging in?{' '}
                 <Link href="/auth/help" className="font-medium text-white hover:text-emerald-200 dark:text-emerald-300 dark:hover:text-emerald-100 underline underline-offset-2 transition-colors duration-200">
                   Get help
                 </Link>

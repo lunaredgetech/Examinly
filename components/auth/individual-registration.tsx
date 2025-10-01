@@ -264,9 +264,9 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
       
       if (error instanceof Error) {
         if (error.message.includes("Email already registered")) {
-          errorMessage = "This email is already registered. Please use a different email or try signing in.";
+          errorMessage = "This email is already registered. Please use a different email or try logging in.";
         } else if (error.message.includes("Phone number already registered")) {
-          errorMessage = "This phone number is already registered. Please use a different number or try signing in.";
+          errorMessage = "This phone number is already registered. Please use a different number or try logging in.";
         } else if (error.message.includes("Username") && error.message.includes("already exists")) {
           errorMessage = "One of the usernames is already taken. Please choose different usernames for your students.";
         } else if (error.message.includes("Class") && error.message.includes("not found")) {

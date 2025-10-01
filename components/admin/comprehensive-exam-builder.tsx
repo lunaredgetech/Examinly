@@ -115,6 +115,7 @@ interface Question {
     randomizeOptions?: boolean
   }
   content: any // Different for each question type
+  answers?: any
   media: {
     type: 'IMAGE' | 'VIDEO' | 'AUDIO' | 'DOCUMENT'
     url: string
@@ -616,10 +617,17 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
   }
 
   const addQuestion = (question: Question) => {
+    const normalizedQuestion = {
+      ...question,
+      answers: question.answers ?? (question.type === 'MULTIPLE_CHOICE'
+        ? { options: question.content?.options ?? [], correctAnswer: question.content?.correctAnswer ?? '' }
+        : question.answers),
+    }
+
     if (editingQuestion) {
-      setQuestions(questions.map(q => q.id === editingQuestion.id ? question : q))
+      setQuestions(questions.map(q => q.id === editingQuestion.id ? { ...normalizedQuestion, id: editingQuestion.id } : q))
     } else {
-      setQuestions([...questions, { ...question, id: Date.now().toString(), order: questions.length + 1 }])
+      setQuestions([...questions, { ...normalizedQuestion, id: Date.now().toString(), order: questions.length + 1 }])
     }
     setIsQuestionBuilderOpen(false)
     setEditingQuestion(null)
@@ -778,13 +786,17 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
           Previous
         </Button>
         
-        <Button
-          onClick={() => setCurrentStep(Math.min(totalSteps, currentStep + 1))}
-          disabled={currentStep === totalSteps}
-        >
-          Next
-          <ArrowRight className="h-4 w-4 ml-2" />
-        </Button>
+        {currentStep === totalSteps ? (
+          <Button onClick={handlePublish} disabled={loading}>
+            <Check className="h-4 w-4 mr-2" />
+            Publish
+          </Button>
+        ) : (
+          <Button onClick={() => setCurrentStep(Math.min(totalSteps, currentStep + 1))}>
+            Next
+            <ArrowRight className="h-4 w-4 ml-2" />
+          </Button>
+        )}
       </div>
 
       {/* Question Builder Modal */}

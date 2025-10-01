@@ -421,6 +421,7 @@ model Question {
   
   // Question-specific settings
   settings    Json?       // Time limits, attempts, etc.
+  metadata    Json?       // Additional structured data (prompts, answer formats)
   
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt

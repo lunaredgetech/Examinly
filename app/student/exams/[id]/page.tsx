@@ -53,14 +53,14 @@ function SecureExamInterface() {
   // Initialize security measures based on exam settings (with enhanced defaults)
   const examSettings = state.exam?.settings || {}
   const securitySettings = {
-    fullScreenMode: examSettings.antiCheating?.fullScreenMode ?? true,
-    preventTabSwitching: examSettings.antiCheating?.preventTabSwitching ?? true,
+    // Only keep copy/paste and right-click protections active for student exams.
+    // All other invasive measures (tab switching prevention, fullscreen, proctoring)
+    // are disabled to reduce false positives and user friction.
     preventCopyPaste: examSettings.antiCheating?.preventCopyPaste ?? true,
     preventRightClick: examSettings.antiCheating?.preventRightClick ?? true,
-    screenRecording: examSettings.antiCheating?.screenRecording ?? true,
   }
   const securityStatus = useExamSecurity(securitySettings)
-  const proctoring = useProctoring(examSettings.proctoringEnabled ?? true)
+  // Do not start additional proctoring processes for the student-facing exam runner.
   
   // Load exam on mount
   useEffect(() => {
@@ -168,20 +168,12 @@ function SecureExamInterface() {
             </div>
             
             {/* Security Information */}
-            {(securitySettings.fullScreenMode || 
-              securitySettings.preventTabSwitching || 
-              securitySettings.preventCopyPaste) && (
+            {(securitySettings.preventCopyPaste || securitySettings.preventRightClick) && (
               <Alert className="border-amber-200 bg-amber-50">
                 <Shield className="h-4 w-4 text-amber-600" />
                 <AlertDescription className="text-amber-800">
                   <div className="font-medium mb-2">Security Measures Active</div>
                   <ul className="text-sm space-y-1">
-                    {securitySettings.fullScreenMode && (
-                      <li>• Fullscreen mode will be enforced</li>
-                    )}
-                    {securitySettings.preventTabSwitching && (
-                      <li>• Tab switching is monitored and restricted</li>
-                    )}
                     {securitySettings.preventCopyPaste && (
                       <li>• Copy/paste operations are disabled</li>
                     )}

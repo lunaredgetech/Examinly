@@ -24,14 +24,12 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-  console.debug(`[api/admin/exams/[id]] GET received for id=${params.id}`, { url: request.url })
     const session = await getServerSession(authOptions)
-    
+
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Only admins and examiners can view exam details
     if (!["SUPER_ADMIN", "EXAMINER", "INSTITUTION_ADMIN"].includes(session.user.role)) {
       return NextResponse.json({ error: "Permission denied" }, { status: 403 })
     }
@@ -46,6 +44,13 @@ export async function GET(
             email: true,
           }
         },
+        course: {
+          select: {
+            id: true,
+            name: true,
+            code: true,
+          }
+        },
         class: {
           select: {
             id: true,
@@ -54,19 +59,10 @@ export async function GET(
           }
         },
         questions: {
-          select: {
-            id: true,
-            question: true,
-            type: true,
-            options: true,
-            correctAnswer: true,
-            explanation: true,
-            marks: true,
-            order: true,
-            difficulty: true,
-            tags: true,
-            settings: true,
+          orderBy: { order: "asc" },
+          include: {
             questionMedia: {
+              orderBy: { order: "asc" },
               select: {
                 id: true,
                 type: true,
@@ -74,11 +70,9 @@ export async function GET(
                 filename: true,
                 caption: true,
                 order: true,
-              },
-              orderBy: { order: 'asc' }
+              }
             }
-          },
-          orderBy: { order: 'asc' }
+          }
         },
         results: {
           select: {
@@ -108,10 +102,9 @@ export async function GET(
       return NextResponse.json({ error: "Exam not found" }, { status: 404 })
     }
 
-    // Ensure security defaults are applied
     const examWithDefaults = {
       ...exam,
-      settings: ensureSecurityDefaults(exam.settings)
+      settings: ensureSecurityDefaults(exam.settings),
     }
 
     return NextResponse.json({ exam: examWithDefaults })
@@ -141,6 +134,13 @@ export async function PUT(
   const body = await request.json()
   console.debug(`[api/admin/exams/[id]] PUT body for id=${params.id}:`, body)
     const updateData = updateExamSchema.parse(body)
+
+    console.debug('[api/admin/exams/[id]] parsed update payload', {
+      examId: params.id,
+      keys: Object.keys(updateData ?? {}),
+      questionsCount: updateData.questions?.length ?? 0,
+      sampleQuestion: updateData.questions?.[0] ?? null,
+    })
 
     // Check if exam exists
     const existingExam = await prisma.exam.findUnique({
@@ -207,21 +207,34 @@ export async function PUT(
       })
 
       if (questionsPayload) {
+        console.debug('[api/admin/exams/[id]] replacing questions', {
+          examId: params.id,
+          questionCount: questionsPayload.length,
+        })
         // remove existing questions and related media
         await tx.question.deleteMany({ where: { examId: params.id } })
 
-        const createOps = questionsPayload.map((q: any, idx: number) => tx.question.create({
-          data: {
+        const createOps = questionsPayload.map((q: any, idx: number) => {
+          console.debug('[api/admin/exams/[id]] creating question', {
+            examId: params.id,
+            idx,
+            questionId: q.id ?? null,
+            type: q.type,
+            metadata: q.metadata ?? q.content?.metadata ?? null,
+            answersFormat: q.answers?.format ?? q.content?.answers?.format ?? null,
+          })
+          const questionData = {
             question: q.question,
             type: q.type,
             marks: q.marks ?? 1,
             order: q.order ?? idx + 1,
             difficulty: q.difficulty ?? 'MEDIUM',
-            options: q.content?.options ?? null,
-            correctAnswer: q.content?.correctAnswer ?? null,
+            options: q.answers?.options ?? q.content?.options ?? null,
+            correctAnswer: q.answers?.correctAnswer ?? q.content?.correctAnswer ?? null,
             explanation: q.explanation ?? null,
             settings: q.settings ?? null,
             tags: q.tags ?? [],
+            metadata: q.metadata ?? q.content?.metadata ?? null,
             examId: params.id,
             questionMedia: q.media && q.media.length > 0 ? {
               create: q.media.map((m: any, mIdx: number) => ({
@@ -236,10 +249,18 @@ export async function PUT(
               }))
             } : undefined,
           }
-        }))
+
+          return tx.question.create({
+            data: questionData as any,
+          })
+        })
 
         // execute creates
-        await Promise.all(createOps)
+        const created = await Promise.all(createOps)
+        console.debug('[api/admin/exams/[id]] created questions summary', {
+          examId: params.id,
+          createdCount: created.length,
+        })
       }
 
       // return updated exam with includes

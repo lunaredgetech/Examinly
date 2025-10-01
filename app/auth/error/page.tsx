@@ -13,7 +13,7 @@ const errorMessages: Record<string, { title: string; description: string }> = {
   },
   AccessDenied: {
     title: "Access Denied",
-    description: "You do not have permission to sign in with this account.",
+    description: "You do not have permission to login with this account.",
   },
   Verification: {
     title: "Verification Error",
@@ -29,7 +29,7 @@ const errorMessages: Record<string, { title: string; description: string }> = {
   },
   SessionRequired: {
     title: "Session Required",
-    description: "You must be signed in to access this page.",
+    description: "You must be logged in to access this page.",
   },
 }
 

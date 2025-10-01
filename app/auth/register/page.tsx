@@ -58,7 +58,7 @@ export default function RegisterPage() {
             </div>
             <h2 className="text-3xl font-bold text-white drop-shadow-lg">Join Examinly</h2>
             <p className="mt-2 text-lg text-emerald-100 dark:text-emerald-200">
-              Choose how you'd like to get started with our examination platform
+              Choose how you'd like to register with our examination platform
             </p>
           </motion.div>
         </div>
@@ -109,7 +109,7 @@ export default function RegisterPage() {
                     className="w-full mt-6 bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-xl transition-all duration-200 ring-1 ring-emerald-600/20"
                     size="lg"
                   >
-                    Get Started as Individual
+                    Register as Individual
                   </Button>
                 </CardContent>
               </Card>
@@ -158,7 +158,7 @@ export default function RegisterPage() {
                     className="w-full mt-6 bg-emerald-600 hover:bg-emerald-700 text-white"
                     size="lg"
                   >
-                    Get Started as Institution
+                    Register as Institution
                   </Button>
                 </CardContent>
               </Card>
@@ -172,10 +172,10 @@ export default function RegisterPage() {
             transition={{ duration: 0.5, delay: 0.6 }}
             className="mt-8 text-center"
           >
-            <p className="text-sm text-gray-200">
-              Already have an account?{" "}
+              <p className="text-sm text-gray-200">
+              Already have an account?{' '}
               <Link href="/auth/login" className="font-medium text-white underline underline-offset-4">
-                Sign in here
+                Login here
               </Link>
             </p>
           </motion.div>

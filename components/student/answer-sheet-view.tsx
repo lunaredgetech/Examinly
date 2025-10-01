@@ -347,7 +347,10 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
       <div className="space-y-6">
         <h2 className="text-xl font-semibold">Questions and Answers</h2>
         
-        {questions.map((question, index) => (
+        {questions.map((question, index) => {
+          // Prefer canonical answers if available
+          const canonical: any = (question as any).answers ?? { options: question.options, correctAnswer: question.correctAnswer, studentAnswer: question.studentAnswer }
+          return (
           <Card key={question.id} className="overflow-hidden">
             <CardHeader className="pb-3">
               <div className="flex items-start justify-between">
@@ -371,11 +374,11 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
             
             <CardContent className="space-y-4">
               {/* Multiple Choice Options */}
-              {question.type === 'MULTIPLE_CHOICE' && question.options && (
+              {question.type === 'MULTIPLE_CHOICE' && (canonical.options ?? question.options) && (
                 <div>
                   <div className="text-sm font-medium mb-2">Options:</div>
                   <div className="grid gap-2">
-                    {(Array.isArray(question.options) ? question.options : Object.values(question.options)).map((option: string, index: number) => {
+                    {(Array.isArray(canonical.options) ? canonical.options : Object.values(canonical.options ?? {})).map((option: string, index: number) => {
                       const letter = String.fromCharCode(65 + index); // A, B, C, D
                       
                       // Handle different formats of student answers and correct answers
@@ -384,7 +387,7 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
                       
                       // Parse student answer
                       let studentAnswerIndex = -1;
-                      let studentAnswerValue = question.studentAnswer;
+                      let studentAnswerValue = (canonical.studentAnswer ?? question.studentAnswer)
                       
                       // Handle different answer formats
                       if (typeof question.studentAnswer === 'object' && question.studentAnswer !== null) {
@@ -436,11 +439,11 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
                       isStudentAnswer = studentAnswerIndex === index;
                       
                       // Parse correct answer
-                      if (typeof question.correctAnswer === 'string') {
-                        // Check if it's the option text
-                        isCorrectAnswer = question.correctAnswer === option;
-                      } else if (typeof question.correctAnswer === 'number') {
-                        isCorrectAnswer = question.correctAnswer === index;
+                      const correctVal = canonical.correctAnswer ?? question.correctAnswer
+                      if (typeof correctVal === 'string') {
+                        isCorrectAnswer = correctVal === option
+                      } else if (typeof correctVal === 'number') {
+                        isCorrectAnswer = correctVal === index
                       }
                       
                       return (
@@ -504,9 +507,27 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
                   <div className={`p-3 border rounded ${question.isCorrect === true ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 
                     question.isCorrect === false ? 'bg-red-50 border-red-200 text-red-800' : 'bg-gray-50 border-gray-200'}`}>
                     <div className="font-medium">
-                      {question.studentAnswer === null || question.studentAnswer === undefined || question.studentAnswer === '' 
-                        ? "No answer selected" 
-                        : formatAnswer(question.studentAnswer, question.type, question.options)}
+                      {/* Prefer answers field if the API returns a richer 'answers' object */}
+                      {((canonical.studentAnswer ?? question.studentAnswer) === null || (canonical.studentAnswer ?? question.studentAnswer) === undefined || (canonical.studentAnswer ?? question.studentAnswer) === '')
+                        ? 'No answer selected'
+                        : (() => {
+                            const studAns = canonical.studentAnswer ?? question.studentAnswer
+                            if (question.type === 'MATHEMATICAL_EXPRESSION') {
+                              if (typeof studAns === 'string' && studAns.startsWith('data:')) {
+                                return <img src={studAns} alt="Student expression" className="max-w-full" />
+                              }
+                              return <div dangerouslySetInnerHTML={{ __html: String(studAns) }} />
+                            }
+                            if (question.type === 'DRAWING') {
+                              const val = typeof studAns === 'string' ? studAns : ''
+                              if (val.startsWith('data:')) {
+                                return <img src={val} alt="Student drawing" className="max-w-full" />
+                              }
+                              return <div className="text-sm">Drawing submitted</div>
+                            }
+                            return formatAnswer(studAns, question.type, canonical.options ?? question.options)
+                          })()
+                      }
                     </div>
                   </div>
                 </div>
@@ -519,7 +540,7 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
                   </div>
                   <div className="p-3 bg-emerald-50 border border-emerald-200 rounded">
                     <div className="font-medium text-emerald-800">
-                      {formatAnswer(question.correctAnswer, question.type, question.options)}
+                      {formatAnswer(canonical.correctAnswer ?? question.correctAnswer, question.type, canonical.options ?? question.options)}
                     </div>
                   </div>
                 </div>
@@ -578,7 +599,8 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
               </div>
             </CardContent>
           </Card>
-        ))}
+          )
+        })}
       </div>
 
       {/* Back to Result Button */}

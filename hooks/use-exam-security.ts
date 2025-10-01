@@ -80,12 +80,8 @@ export function useTabSwitchingPrevention(enabled: boolean = false) {
     const handleVisibilityChange = () => {
       if (document.hidden) {
         reportSecurityViolation('TAB_SWITCH', 'Student switched to another tab or application')
-        
-        // Show warning only once per session
-        if (!warningShownRef.current) {
-          alert('⚠️ Security Warning: You have switched away from the exam. This action has been logged.')
-          warningShownRef.current = true
-        }
+        // Warning UI is handled by the app (non-blocking). We no longer show an alert popup here.
+        // The violation is still recorded for proctoring/audit purposes.
       }
     }
 
@@ -104,22 +100,17 @@ export function useTabSwitchingPrevention(enabled: boolean = false) {
       reportSecurityViolation('FOCUS_LOST', 'Student lost focus from exam window')
     }
 
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-      e.returnValue = 'Are you sure you want to leave the exam? Your progress may be lost.'
-      return 'Are you sure you want to leave the exam? Your progress may be lost.'
-    }
-
     document.addEventListener('visibilitychange', handleVisibilityChange)
     window.addEventListener('focus', handleWindowFocus)
     window.addEventListener('blur', handleWindowBlur)
-    window.addEventListener('beforeunload', handleBeforeUnload)
+    // Intentionally do NOT attach a beforeunload handler to avoid browser confirm dialogs.
+    // We still record violations via visibilitychange/blur handlers.
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('focus', handleWindowFocus)
       window.removeEventListener('blur', handleWindowBlur)
-      window.removeEventListener('beforeunload', handleBeforeUnload)
+      // no beforeunload listener to remove
     }
   }, [enabled, dispatch, reportSecurityViolation])
 }
@@ -201,8 +192,8 @@ export function useCopyPastePrevention(enabled: boolean = false) {
       document.body.style.webkitUserSelect = 'none'
       ;(document.body.style as any).mozUserSelect = 'none'
       ;(document.body.style as any).msUserSelect = 'none'
-      document.body.style.webkitTouchCallout = 'none'
-      document.body.style.webkitUserDrag = 'none'
+  ;(document.body.style as any).webkitTouchCallout = 'none'
+  ;(document.body.style as any).webkitUserDrag = 'none'
       
       // Apply to all elements for extra security
       const styleSheet = document.createElement('style')
@@ -428,11 +419,13 @@ export function useExamSecurity(settings: SecuritySettings = {}) {
   const { state } = useSecureExam()
   
   // Apply all security measures based on settings
-  useFullscreenMode(settings.fullScreenMode && state.isStarted)
-  useTabSwitchingPrevention(settings.preventTabSwitching && state.isStarted)
+  // Only enable the minimal, requested security measures: copy/paste and right-click.
+  // Historically this hook enabled many intrusive measures (tab switching alerts,
+  // fullscreen enforcement, beforeunload prompts, screen recording heuristics)
+  // which created a noisy experience. We now only enable copy/paste and right-click
+  // prevention when the exam is started.
   useCopyPastePrevention(settings.preventCopyPaste && state.isStarted)
   useRightClickPrevention(settings.preventRightClick && state.isStarted)
-  useScreenRecordingMonitor(settings.screenRecording && state.isStarted)
 
   useEffect(() => {
     if (state.isStarted) {

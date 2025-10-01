@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
     })
 
     if (existingUser) {
-      return NextResponse.json({ error: "This email is already registered. Please use a different email or try signing in." }, { status: 400 })
+      return NextResponse.json({ error: "This email is already registered. Please use a different email or try logging in." }, { status: 400 })
     }
 
     // Check if phone already exists
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     })
 
     if (existingPhone) {
-      return NextResponse.json({ error: "This phone number is already registered. Please use a different number or try signing in." }, { status: 400 })
+      return NextResponse.json({ error: "This phone number is already registered. Please use a different number or try logging in." }, { status: 400 })
     }
 
     // Hash parent password

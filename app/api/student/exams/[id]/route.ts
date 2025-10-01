@@ -44,6 +44,12 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     // load questions and include media/options for the client
     const questions = await prisma.question.findMany({ where: { examId: exam.id }, orderBy: { order: 'asc' }, include: { questionMedia: true } })
 
+    console.debug('[api/student/exams/[id]] loaded questions', {
+      examId,
+      questionCount: questions.length,
+      questionTypes: questions.map((q) => ({ id: q.id, type: q.type })),
+    })
+
     // Check for existing active attempt and load saved answers
     const activeAttempt = await (prisma as any).examResult.findFirst({
       where: { 
@@ -73,6 +79,56 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     const maxAttempts = examSettings.maxAttempts ?? exam.maxAttempts ?? -1
     const allowRetake = examSettings.allowRetake ?? (maxAttempts > 1 || maxAttempts === -1)
 
+    const derivedQuestions = questions.map(q => {
+      const questionWithMeta = q as typeof q & { metadata?: Record<string, any> | null }
+      const rawMeta = (questionWithMeta.metadata ?? {}) as Record<string, any>
+      const promptMeta = (rawMeta?.prompt ?? {}) as Record<string, any>
+      const answerMeta = (rawMeta?.answer ?? {}) as Record<string, any>
+
+      const derivedAnswers = {
+        options: q.options ?? [],
+        correctAnswer: q.correctAnswer ?? null,
+        format: answerMeta?.format ?? rawMeta?.answerFormat ?? null,
+        text: answerMeta?.text ?? rawMeta?.answerText ?? null,
+        expression: answerMeta?.expression ?? rawMeta?.answerExpression ?? null,
+        drawing: answerMeta?.drawing ?? rawMeta?.answerDrawing ?? null,
+      }
+
+      const derivedPrompt = {
+        expression: promptMeta?.expression ?? rawMeta?.promptExpression ?? rawMeta?.expression ?? null,
+        drawing: promptMeta?.drawing ?? rawMeta?.promptDrawing ?? rawMeta?.drawing ?? null,
+        text: promptMeta?.text ?? rawMeta?.promptText ?? null,
+        html: promptMeta?.html ?? rawMeta?.promptHtml ?? null,
+      }
+
+      const hasPromptContent = Object.values(derivedPrompt).some(value => {
+        if (Array.isArray(value)) return value.length > 0
+        return value !== null && value !== undefined && value !== ''
+      })
+
+      console.debug('[api/student/exams/[id]] derived question payload', {
+        questionId: q.id,
+        type: q.type,
+        derivedAnswers,
+        derivedPrompt,
+        hasPromptContent,
+      })
+
+      return {
+        id: q.id,
+        question: q.question,
+        type: q.type,
+        options: q.options ?? [],
+        answers: derivedAnswers,
+        prompt: hasPromptContent ? derivedPrompt : null,
+        media: q.questionMedia.map(m => ({ id: m.id, type: m.type, url: m.url, caption: m.caption, alt: m.alt })),
+        marks: q.marks,
+        order: q.order,
+        settings: q.settings ?? {},
+        metadata: rawMeta
+      }
+    })
+
     const payload = {
       exam: {
         id: exam.id,
@@ -84,16 +140,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         assigned,
         canAttempt,
         settings: examSettings,
-        questions: questions.map(q => ({
-          id: q.id,
-          question: q.question,
-          type: q.type,
-          options: q.options ?? [],
-          media: q.questionMedia.map(m => ({ id: m.id, type: m.type, url: m.url, caption: m.caption, alt: m.alt })),
-          marks: q.marks,
-          order: q.order,
-          settings: q.settings ?? {}
-        }))
+        questions: derivedQuestions
       },
       rules: { timeLimit, proctoring, maxAttempts, allowRetake },
       // Include exam attempt info and saved answers

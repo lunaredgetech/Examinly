@@ -9,7 +9,28 @@ export interface ExamQuestion {
   id: string
   question: string
   type: 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'ESSAY' | 'FILL_IN_THE_BLANK'
-  options?: string[]
+  | 'DRAWING' | 'MATHEMATICAL_EXPRESSION'
+  options?: string[] | Record<string, string>
+  // Admin-facing 'answers' tab: canonical answers, correctAnswer, etc.
+  answers?: {
+    options?: string[] | Record<string, string>
+    correctAnswer?: any
+    studentAnswer?: any
+    alternativeAnswers?: any
+    expression?: any
+    drawing?: any
+    format?: string | null
+    text?: any
+  }
+  // Legacy rich content field
+  content?: any
+  prompt?: {
+    expression?: string | null
+    drawing?: string | null
+    text?: string | null
+    html?: string | null
+  } | null
+  metadata?: Record<string, any> | null
   media?: Array<{
     id: string
     type: string
