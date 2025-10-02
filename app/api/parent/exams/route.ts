@@ -18,40 +18,56 @@ export async function GET(request: NextRequest) {
     }
 
     // Find the parent's children to determine relevant classes/grades
-    const children = await prisma.user.findMany({
+    const rawChildren = await prisma.user.findMany({
       where: { parentId: session.user.id },
-      select: { id: true, class: { select: { id: true, gradeId: true, name: true } } }
+      select: { id: true, classId: true, class: { select: { id: true, gradeId: true, name: true } } }
     })
-
-    const classIds = children.map(c => c.class?.id).filter(Boolean) as string[]
-    const gradeIds = children.map(c => c.class?.gradeId).filter(Boolean) as string[]
-  const classNames = children.map(c => c.class?.name).filter(Boolean) as string[]
-
-    // Debug: surface what we're filtering by when troubleshooting missing exams
-  console.debug('[api/parent/exams] parent children raw=', JSON.stringify(children))
-  console.debug('[api/parent/exams] parent children classIds=', classIds, 'gradeIds=', gradeIds, 'classNames=', classNames)
-
-    // Fallback: if no gradeIds were present, try to resolve grade by class.name (admin may have created class with grade name)
-    const resolvedGradeIds = [...gradeIds]
-    if (resolvedGradeIds.length === 0 && classIds.length > 0) {
-      for (const c of children) {
-        const cls = c.class
-        if (cls && !cls.gradeId && cls.name) {
-          try {
-            const grade = await prisma.grade.findFirst({ where: { name: cls.name } })
-            if (grade) {
-              resolvedGradeIds.push(grade.id)
-              console.debug('[api/parent/exams] resolved gradeId', grade.id, 'for class.name=', cls.name)
-            }
-          } catch (err) {
-            console.warn('[api/parent/exams] grade lookup failed for class.name=', cls.name, err)
+    const children = await Promise.all(rawChildren.map(async (child) => {
+      let resolvedGradeId = child.class?.gradeId ?? null
+      if (!resolvedGradeId && child.class?.name) {
+        try {
+          const grade = await prisma.grade.findFirst({ where: { name: child.class.name } })
+          if (grade) {
+            resolvedGradeId = grade.id
           }
+        } catch (err) {
+          console.warn('[api/parent/exams] grade lookup failed for class.name=', child.class?.name, err)
         }
       }
-    }
+      return { ...child, resolvedGradeId }
+    }))
 
-    // use resolvedGradeIds for matching (may be same as original gradeIds)
-    const effectiveGradeIds = resolvedGradeIds
+    const classIds = children.map(c => c.class?.id).filter(Boolean) as string[]
+    const gradeIds = children.map(c => c.resolvedGradeId).filter(Boolean) as string[]
+    const classNames = children.map(c => c.class?.name).filter(Boolean) as string[]
+
+    // Debug: surface what we're filtering by when troubleshooting missing exams
+    console.debug('[api/parent/exams] parent children raw=', JSON.stringify(children))
+    console.debug('[api/parent/exams] parent children classIds=', classIds, 'gradeIds=', gradeIds, 'classNames=', classNames)
+
+    const effectiveGradeIds = gradeIds
+
+    const existingSettings = await prisma.parentStudentSetting.findMany({
+      where: { parentId: session.user.id }
+    })
+    const settingsMap = new Map(existingSettings.map((s) => [s.studentId, s]))
+
+    const missingSettings = children.filter((child) => !settingsMap.has(child.id))
+    if (missingSettings.length > 0) {
+      const created = await Promise.all(missingSettings.map((child) =>
+        prisma.parentStudentSetting.create({
+          data: {
+            parentId: session.user.id,
+            studentId: child.id,
+            autoAssign: true,
+            autoSchedule: false,
+          }
+        })
+      ))
+      for (const setting of created) {
+        settingsMap.set(setting.studentId, setting)
+      }
+    }
 
     // Fetch exams that are published and visible to parents/students.
     // Parents should only see exams that are explicitly visible.
@@ -74,7 +90,10 @@ export async function GET(request: NextRequest) {
           }
         ]
       },
-      orderBy: { scheduledDate: 'asc' },
+      orderBy: [
+        { createdAt: 'desc' },
+        { scheduledDate: 'asc' }
+      ],
   include: {
         course: { select: { id: true, name: true, code: true, gradeId: true } },
         class: { select: { id: true, name: true, level: true, gradeId: true } },
@@ -85,18 +104,79 @@ export async function GET(request: NextRequest) {
       }
     })
 
-  console.debug('[api/parent/exams] exams returned ids=', exams.map(x => x.id))
-  console.debug('[api/parent/exams] exams returned raw=', JSON.stringify(exams.map(x => ({ id: x.id, classId: x.classId, courseId: x.courseId, class: x.class, course: x.course }))))
-  // Fetch assignments made by this parent for these exams so we can show assigned state in the UI
-  const examIds = exams.map(x => x.id)
-  const assignments = examIds.length > 0 ? await (prisma as any).examAssignment.findMany({ where: { examId: { in: examIds }, parentId: session.user.id }, select: { examId: true, studentId: true, status: true } }) : []
-  const assignedMap = new Map<string, string[]>()
-  for (const a of assignments) {
-    if (!assignedMap.has(a.examId)) assignedMap.set(a.examId, [])
-    assignedMap.get(a.examId)!.push(a.studentId)
-  }
+    console.debug('[api/parent/exams] exams returned ids=', exams.map(x => x.id))
+    console.debug('[api/parent/exams] exams returned raw=', JSON.stringify(exams.map(x => ({ id: x.id, classId: x.classId, courseId: x.courseId, class: x.class, course: x.course }))))
 
-  const payload = exams.map(e => ({
+    // Fetch assignments made by this parent for these exams so we can show assigned state in the UI
+    const examIds = exams.map(x => x.id)
+    const assignments = examIds.length > 0
+      ? await (prisma as any).examAssignment.findMany({ where: { examId: { in: examIds }, parentId: session.user.id }, select: { examId: true, studentId: true, status: true } })
+      : []
+    const assignedMap = new Map<string, Set<string>>()
+    for (const a of assignments) {
+      if (!assignedMap.has(a.examId)) assignedMap.set(a.examId, new Set<string>())
+      assignedMap.get(a.examId)!.add(a.studentId)
+    }
+
+    const matchesStudentForExam = (exam: any, student: typeof children[number]) => {
+      const studentGradeId = student.resolvedGradeId ? String(student.resolvedGradeId) : null
+      const studentClassId = student.classId ? String(student.classId) : (student.class?.id ? String(student.class.id) : null)
+      const examGradeCandidates = [
+        exam.class?.gradeId,
+        exam.course?.gradeId,
+        (exam as any).classGradeId,
+        (exam as any).courseGradeId,
+      ].filter(Boolean).map((value: any) => String(value))
+      const examClassCandidates = [
+        exam.classId,
+        exam.class?.id,
+      ].filter(Boolean).map((value: any) => String(value))
+
+      if (studentGradeId && examGradeCandidates.includes(studentGradeId)) {
+        return true
+      }
+      if (studentClassId && examClassCandidates.includes(studentClassId)) {
+        return true
+      }
+      return false
+    }
+
+    for (const child of children) {
+      const setting = settingsMap.get(child.id)
+      const autoAssignEnabled = setting ? Boolean(setting.autoAssign) : true
+      if (!autoAssignEnabled) continue
+
+      const examSpecific = setting?.examSpecificSettings as any
+      const manualUnassigned = new Set<string>(Array.isArray(examSpecific?.unassignedExamIds)
+        ? examSpecific.unassignedExamIds.map((id: any) => String(id))
+        : [])
+
+      for (const exam of exams) {
+        if (manualUnassigned.has(exam.id)) continue
+        if (!matchesStudentForExam(exam, child)) continue
+        const alreadyAssigned = assignedMap.get(exam.id)
+        if (alreadyAssigned && alreadyAssigned.has(child.id)) continue
+
+        const assignment = await (prisma as any).examAssignment.upsert({
+          where: { examId_studentId_parentId: { examId: exam.id, studentId: child.id, parentId: session.user.id } },
+          update: { status: 'ASSIGNED', assignedAt: new Date() },
+          create: {
+            examId: exam.id,
+            studentId: child.id,
+            parentId: session.user.id,
+            dueAt: null,
+            status: 'ASSIGNED'
+          }
+        })
+
+        if (assignment) {
+          if (!assignedMap.has(exam.id)) assignedMap.set(exam.id, new Set<string>())
+          assignedMap.get(exam.id)!.add(child.id)
+        }
+      }
+    }
+
+    const payload = exams.map(e => ({
       id: e.id,
       title: e.title,
       subject: e.subject,
@@ -115,8 +195,9 @@ export async function GET(request: NextRequest) {
       creator: (e as any).creator ? { id: (e as any).creator.id, name: (e as any).creator.name } : null,
       counts: (e as any)._count ? { questions: (e as any)._count.questions, results: (e as any)._count.results } : { questions: 0, results: 0 },
       // assignment info for parent: whether this parent has assigned this exam to any student
-      assigned: assignedMap.has(e.id) && (assignedMap.get(e.id)?.length ?? 0) > 0,
-      assignedTo: assignedMap.get(e.id) ?? [],
+      assigned: assignedMap.has(e.id) && (assignedMap.get(e.id)?.size ?? 0) > 0,
+      assignedTo: assignedMap.has(e.id) ? Array.from(assignedMap.get(e.id)!) : [],
+      createdAt: (e as any).createdAt ? new Date((e as any).createdAt).toISOString() : null,
     }))
 
     return NextResponse.json({ exams: payload })

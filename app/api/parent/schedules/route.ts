@@ -228,7 +228,7 @@ export async function PATCH(request: NextRequest) {
     if (session.user.role !== 'PARENT') return NextResponse.json({ error: 'Permission denied' }, { status: 403 })
 
     const body = await request.json()
-    const { studentId, autoSchedule, autoAssign, defaultDueDays } = body
+  const { studentId, autoSchedule, autoAssign, defaultDueDays } = body
     if (!studentId) return NextResponse.json({ error: 'Missing studentId' }, { status: 400 })
 
     // Verify parent-student relationship
@@ -237,14 +237,28 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Student not found' }, { status: 404 })
     }
 
-    const upserted = await (prisma as any).parentStudentSetting.upsert({
+    const updateData: Record<string, any> = {}
+    if (autoSchedule !== undefined) updateData.autoSchedule = !!autoSchedule
+    if (autoAssign !== undefined) updateData.autoAssign = !!autoAssign
+    if (defaultDueDays !== undefined) updateData.defaultDueDays = defaultDueDays
+
+    const upserted = await prisma.parentStudentSetting.upsert({
       where: { parentId_studentId: { parentId: session.user.id, studentId } },
-      update: { autoSchedule: !!autoSchedule, autoAssign: !!autoAssign, defaultDueDays },
-      create: { parentId: session.user.id, studentId, autoSchedule: !!autoSchedule, autoAssign: !!autoAssign, defaultDueDays }
+      update: updateData,
+      create: {
+        parentId: session.user.id,
+        studentId,
+        autoSchedule: !!autoSchedule,
+        autoAssign: autoAssign !== undefined ? !!autoAssign : true,
+        defaultDueDays: defaultDueDays ?? null
+      }
     })
 
-    // If autoSchedule or autoAssign turned on, perform actions for existing published exams in student's grade
-    if (upserted.autoSchedule || upserted.autoAssign) {
+    const shouldTriggerAutoSchedule = autoSchedule === true
+    const shouldTriggerAutoAssign = autoAssign === true
+
+    // If autoSchedule or autoAssign turned on by this request, perform actions for existing published exams in student's grade
+    if (shouldTriggerAutoSchedule || shouldTriggerAutoAssign) {
       // Find the student's class/grade
       const student = await prisma.user.findUnique({ where: { id: studentId }, include: { class: { include: { grade: true } } } })
       const gradeId = student?.class?.gradeId
@@ -255,6 +269,10 @@ export async function PATCH(request: NextRequest) {
         // Create schedules and/or assignments as needed
         const createdSchedules = []
         const createdAssignments = []
+        const examSpecific = (upserted.examSpecificSettings ?? {}) as any
+        const manualUnassigned = new Set<string>(Array.isArray(examSpecific?.unassignedExamIds)
+          ? examSpecific.unassignedExamIds.map((id: any) => String(id))
+          : [])
         for (const exam of exams) {
           // Only process exams that actually target this student's class or grade
           const examRec = await prisma.exam.findUnique({ where: { id: exam.id }, select: { id: true, classId: true, course: { select: { gradeId: true } }, scheduledDate: true, releaseDate: true } })
@@ -268,7 +286,7 @@ export async function PATCH(request: NextRequest) {
             if (student.class?.id !== examClassId && student.classId !== examClassId) continue
           }
 
-          if (upserted.autoSchedule) {
+          if (shouldTriggerAutoSchedule) {
             const s = await prisma.examSchedule.create({ data: {
               examId: exam.id,
               examDate: examRec?.scheduledDate ?? new Date(),
@@ -280,7 +298,8 @@ export async function PATCH(request: NextRequest) {
             createdSchedules.push(s)
           }
 
-          if (upserted.autoAssign) {
+          if (shouldTriggerAutoAssign) {
+            if (manualUnassigned.has(exam.id)) continue
             const a = await prisma.examAssignment.upsert({
               where: { examId_studentId_parentId: { examId: exam.id, studentId, parentId: session.user.id } },
               update: { status: 'ASSIGNED', assignedAt: new Date() },

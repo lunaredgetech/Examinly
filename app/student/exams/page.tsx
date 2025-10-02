@@ -31,6 +31,10 @@ interface Exam {
   attemptNumber?: number
   maxAttempts?: number
   hasAttemptsRemaining?: boolean
+  scheduledAt?: string | null
+  createdAt?: string | null
+  assigned: boolean
+  canAttempt: boolean
 }
 
 export default function StudentExams() {
@@ -41,6 +45,8 @@ export default function StudentExams() {
   const [selectedTab, setSelectedTab] = useState("all")
   const [searchQuery, setSearchQuery] = useState("")
   const [subjectFilter, setSubjectFilter] = useState("all")
+  const [assignmentFilter, setAssignmentFilter] = useState<'all' | 'assigned' | 'unassigned'>('all')
+  const [sortOption, setSortOption] = useState<'newest' | 'oldest' | 'upcoming'>('newest')
   const [loading, setLoading] = useState(true)
   
   useEffect(() => {
@@ -56,33 +62,37 @@ export default function StudentExams() {
           return
         }
         const data = await res.json()
-        const mapped: Exam[] = (data.exams || []).map((e: any) => ({
-          id: e.id,
-          title: e.title,
-          subject: e.subject,
-          duration: e.duration,
-          totalMarks: e.totalMarks,
-          status: e.status,
-          scheduledDate: e.scheduledDate ? new Date(e.scheduledDate).toLocaleDateString() : undefined,
-          scheduledTime: e.scheduledDate ? new Date(e.scheduledDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : undefined,
-          dueDate: e.dueDate ?? undefined,
-          completedAt: e.result?.completedAt ? new Date(e.result.completedAt).toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-          }) : undefined,
-          resultId: e.result?.id,
-          attemptNumber: e.attemptNumber || 0,
-          maxAttempts: e.maxAttempts || -1,
-          hasAttemptsRemaining: e.hasAttemptsRemaining || false,
-          // keep assignment info on the client in the exam object
-          // @ts-ignore
-          assigned: e.assigned,
-          // @ts-ignore
-          canAttempt: e.canAttempt
-        }))
+        const mapped: Exam[] = (data.exams || []).map((e: any) => {
+          const scheduledAt = e.scheduledDate ?? null
+          const createdAt = e.createdAt ?? null
+
+          return {
+            id: e.id,
+            title: e.title,
+            subject: e.subject,
+            duration: e.duration,
+            totalMarks: e.totalMarks,
+            status: e.status,
+            scheduledAt,
+            scheduledDate: scheduledAt ? new Date(scheduledAt).toLocaleDateString() : undefined,
+            scheduledTime: scheduledAt ? new Date(scheduledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : undefined,
+            dueDate: e.dueDate ?? undefined,
+            completedAt: e.result?.completedAt ? new Date(e.result.completedAt).toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit'
+            }) : undefined,
+            resultId: e.result?.id,
+            attemptNumber: e.attemptNumber || 0,
+            maxAttempts: e.maxAttempts || -1,
+            hasAttemptsRemaining: e.hasAttemptsRemaining || false,
+            assigned: Boolean(e.assigned),
+            canAttempt: Boolean(e.canAttempt),
+            createdAt,
+          }
+        })
 
         if (!mounted) return
         setExams(mapped)
@@ -102,33 +112,52 @@ export default function StudentExams() {
   }, [])
 
   useEffect(() => {
-    let filtered = exams
-    
-    // Filter by tab
+    let filtered = [...exams]
+
     if (selectedTab !== "all") {
       if (selectedTab === 'available') {
-        // include exams marked available OR explicitly assigned to the student
-        filtered = filtered.filter(exam => exam.status === 'available' || (exam as any).assigned === true)
+        filtered = filtered.filter(exam => exam.status === 'available' || exam.assigned)
       } else {
         filtered = filtered.filter(exam => exam.status === selectedTab)
       }
     }
-    
-    // Filter by search query
+
+    if (assignmentFilter === 'assigned') {
+      filtered = filtered.filter(exam => exam.assigned)
+    } else if (assignmentFilter === 'unassigned') {
+      filtered = filtered.filter(exam => !exam.assigned)
+    }
+
     if (searchQuery) {
-      filtered = filtered.filter(exam => 
-        exam.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        exam.subject.toLowerCase().includes(searchQuery.toLowerCase())
+      const query = searchQuery.toLowerCase()
+      filtered = filtered.filter(exam =>
+        exam.title.toLowerCase().includes(query) ||
+        exam.subject.toLowerCase().includes(query)
       )
     }
-    
-    // Filter by subject
+
     if (subjectFilter !== "all") {
       filtered = filtered.filter(exam => exam.subject === subjectFilter)
     }
-    
-    setFilteredExams(filtered)
-  }, [selectedTab, exams, searchQuery, subjectFilter])
+
+    const getCreatedAtValue = (exam: Exam) => exam.createdAt ? new Date(exam.createdAt).getTime() : 0
+    const getScheduledAtValue = (exam: Exam) => exam.scheduledAt ? new Date(exam.scheduledAt).getTime() : Number.POSITIVE_INFINITY
+
+    const sorted = [...filtered].sort((a, b) => {
+      switch (sortOption) {
+        case 'newest':
+          return getCreatedAtValue(b) - getCreatedAtValue(a)
+        case 'oldest':
+          return getCreatedAtValue(a) - getCreatedAtValue(b)
+        case 'upcoming':
+          return getScheduledAtValue(a) - getScheduledAtValue(b)
+        default:
+          return 0
+      }
+    })
+
+    setFilteredExams(sorted)
+  }, [selectedTab, exams, searchQuery, subjectFilter, assignmentFilter, sortOption])
 
   const upcomingExams = filteredExams.filter(exam => exam.status === "upcoming")
   const availableExams = filteredExams.filter(exam => exam.status === "available")
@@ -156,9 +185,8 @@ export default function StudentExams() {
   }
   
   const getActionButton = (exam: Exam) => {
-    // respect canAttempt and assigned flags when rendering actions
-    const anyCanAttempt = (exam as any).canAttempt === true
-    const assigned = (exam as any).assigned === true
+    const anyCanAttempt = exam.canAttempt === true
+    const assigned = exam.assigned === true
 
     switch (exam.status) {
       case "upcoming":
@@ -329,7 +357,7 @@ export default function StudentExams() {
               <CardTitle>Exam Manager</CardTitle>
               <CardDescription>View and manage all your exams</CardDescription>
             </div>
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex flex-col sm:flex-row gap-2 flex-wrap">
               <div className="relative">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input 
@@ -349,6 +377,26 @@ export default function StudentExams() {
                   {allSubjects.map(subject => (
                     <SelectItem key={subject} value={subject}>{subject}</SelectItem>
                   ))}
+                </SelectContent>
+              </Select>
+              <Select value={assignmentFilter} onValueChange={(value: 'all' | 'assigned' | 'unassigned') => setAssignmentFilter(value)}>
+                <SelectTrigger className="w-full sm:w-[190px]">
+                  <SelectValue placeholder="Assignment status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All assignments</SelectItem>
+                  <SelectItem value="assigned">Assigned only</SelectItem>
+                  <SelectItem value="unassigned">Not assigned</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={sortOption} onValueChange={(value: 'newest' | 'oldest' | 'upcoming') => setSortOption(value)}>
+                <SelectTrigger className="w-full sm:w-[180px]">
+                  <SelectValue placeholder="Sort exams" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="newest">Newest first</SelectItem>
+                  <SelectItem value="oldest">Oldest first</SelectItem>
+                  <SelectItem value="upcoming">Upcoming soonest</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -379,7 +427,7 @@ export default function StudentExams() {
                               <div className="flex flex-wrap items-center gap-2">
                                 {getStatusBadge(exam.status)}
                                 {/* Assigned badge */}
-                                {(exam as any).assigned ? (
+                                {exam.assigned ? (
                                   <Badge className="bg-emerald-100 text-emerald-700 text-xs" variant="secondary">Assigned</Badge>
                                 ) : (
                                   <Badge className="bg-muted text-muted-foreground text-xs" variant="outline">Not assigned</Badge>

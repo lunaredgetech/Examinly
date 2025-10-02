@@ -100,9 +100,99 @@ export async function POST(request: NextRequest) {
       },
     })
 
+    const setting = await prisma.parentStudentSetting.findUnique({
+      where: { parentId_studentId: { parentId: session.user.id, studentId } }
+    })
+
+    if (setting) {
+      const examSpecific = (setting.examSpecificSettings ?? {}) as any
+      const unassignedIds = new Set<string>(Array.isArray(examSpecific.unassignedExamIds)
+        ? examSpecific.unassignedExamIds.map((id: any) => String(id))
+        : [])
+      if (unassignedIds.delete(String(examId))) {
+        const nextExamSpecific = { ...examSpecific }
+        const updatedList = Array.from(unassignedIds)
+        if (updatedList.length > 0) {
+          nextExamSpecific.unassignedExamIds = updatedList
+        } else {
+          delete nextExamSpecific.unassignedExamIds
+        }
+
+        await prisma.parentStudentSetting.update({
+          where: { parentId_studentId: { parentId: session.user.id, studentId } },
+          data: { examSpecificSettings: Object.keys(nextExamSpecific).length > 0 ? nextExamSpecific : null }
+        })
+      }
+    }
+
     return NextResponse.json({ assignment })
   } catch (error) {
     console.error('api/parent/assignments POST error', error)
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const session = await getServerSession(authOptions)
+
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    if (session.user.role !== 'PARENT') {
+      return NextResponse.json({ error: 'Permission denied' }, { status: 403 })
+    }
+
+    const body = await request.json()
+    let { examId, studentId } = body
+
+    examId = examId ? String(examId) : examId
+    studentId = studentId ? String(studentId) : studentId
+
+    if (!examId || !studentId) {
+      return NextResponse.json({ error: 'Missing examId or studentId' }, { status: 400 })
+    }
+
+    const student = await prisma.user.findUnique({
+      where: { id: studentId },
+      select: { id: true, parentId: true }
+    })
+
+    if (!student || student.parentId !== session.user.id) {
+      return NextResponse.json({ error: 'Student not found or not yours' }, { status: 403 })
+    }
+
+    try {
+      await (prisma as any).examAssignment.delete({
+        where: { examId_studentId_parentId: { examId, studentId, parentId: session.user.id } }
+      })
+    } catch (err) {
+      console.debug('[api/parent/assignments] delete skipped (not found)', { examId, studentId, parentId: session.user.id })
+    }
+
+    const setting = await prisma.parentStudentSetting.findUnique({
+      where: { parentId_studentId: { parentId: session.user.id, studentId } }
+    })
+
+    if (setting) {
+      const examSpecific = (setting.examSpecificSettings ?? {}) as any
+      const unassignedIds = new Set<string>(Array.isArray(examSpecific.unassignedExamIds)
+        ? examSpecific.unassignedExamIds.map((id: any) => String(id))
+        : [])
+      unassignedIds.add(String(examId))
+
+      const nextExamSpecific = { ...examSpecific, unassignedExamIds: Array.from(unassignedIds) }
+
+      await prisma.parentStudentSetting.update({
+        where: { parentId_studentId: { parentId: session.user.id, studentId } },
+        data: { examSpecificSettings: nextExamSpecific }
+      })
+    }
+
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error('api/parent/assignments DELETE error', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }

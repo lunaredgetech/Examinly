@@ -48,12 +48,13 @@ export async function GET(request: NextRequest) {
         totalMarks: true,
         passMarks: true,
         scheduledDate: true,
+        createdAt: true,
         isPublished: true,
         isVisible: true,
         classId: true,
         course: { select: { id: true, gradeId: true } }
       },
-      orderBy: { scheduledDate: 'asc' }
+      orderBy: { createdAt: 'desc' }
     })
 
     const visibleIds = visibleExams.map(e => e.id)
@@ -64,13 +65,35 @@ export async function GET(request: NextRequest) {
 
     // Fetch assigned exams that are not already in visibleExams
     const assignedOnlyIds = assignedExamIds.filter((id: string) => !visibleIds.includes(id))
-    const assignedExams = assignedOnlyIds.length > 0 ? await prisma.exam.findMany({ where: { id: { in: assignedOnlyIds } }, select: { id: true, title: true, subject: true, duration: true, totalMarks: true, passMarks: true, scheduledDate: true, isPublished: true, isVisible: true, classId: true, course: { select: { id: true, gradeId: true } } } }) : []
+    const assignedExams = assignedOnlyIds.length > 0
+      ? await prisma.exam.findMany({
+          where: { id: { in: assignedOnlyIds } },
+          select: {
+            id: true,
+            title: true,
+            subject: true,
+            duration: true,
+            totalMarks: true,
+            passMarks: true,
+            scheduledDate: true,
+            createdAt: true,
+            isPublished: true,
+            isVisible: true,
+            classId: true,
+            course: { select: { id: true, gradeId: true } }
+          },
+        })
+      : []
 
   // Combine visible exams and assigned-only exams, avoiding duplicates
   const examMap = new Map<string, any>()
   for (const e of visibleExams) examMap.set(e.id, e)
   for (const e of assignedExams) if (!examMap.has(e.id)) examMap.set(e.id, e)
-  const exams = Array.from(examMap.values())
+  const exams = Array.from(examMap.values()).sort((a, b) => {
+    const aCreated = (a as any).createdAt ? new Date((a as any).createdAt).getTime() : 0
+    const bCreated = (b as any).createdAt ? new Date((b as any).createdAt).getTime() : 0
+    return bCreated - aCreated
+  })
 
     const examIds = exams.map(e => e.id)
 
@@ -176,6 +199,7 @@ export async function GET(request: NextRequest) {
         totalMarks: exam.totalMarks,
         status,
         scheduledDate: exam.scheduledDate ? exam.scheduledDate.toISOString() : null,
+  createdAt: (exam as any).createdAt ? new Date((exam as any).createdAt).toISOString() : null,
   assigned,
   canAttempt,
   isVisible: isVisibleFlag,
