@@ -87,7 +87,9 @@ export function PlanSelection({
         })
         if (response.ok) {
           const data = await response.json()
-          setPlans(data)
+          console.log('[PlanSelection] Fetched plans:', data)
+          console.log('[PlanSelection] First plan structure:', data[0])
+          setPlans(Array.isArray(data) ? data : [])
         } else {
           throw new Error("Failed to fetch plans")
         }
@@ -159,14 +161,14 @@ export function PlanSelection({
   ]
 
   const getButtonText = (plan: SubscriptionPlan) => {
-    const isCurrentlySubscribed = plan.subscribedStudents.length > 0
+    const isCurrentlySubscribed = Array.isArray(plan.subscribedStudents) && plan.subscribedStudents.length > 0
     if (isCurrentlySubscribed) return "Manage Subscriptions"
     if (plan.trialDays > 0) return `Start ${plan.trialDays}-Day Trial`
     return "Select Plan"
   }
 
   const getButtonVariant = (plan: SubscriptionPlan) => {
-    if (plan.subscribedStudents.length > 0) return "outline"
+    if (Array.isArray(plan.subscribedStudents) && plan.subscribedStudents.length > 0) return "outline"
     if (plan.isPopular) return "default"
     return "outline"
   }
@@ -231,11 +233,14 @@ export function PlanSelection({
       )}
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {plans.map((plan) => {
+        {Array.isArray(plans) && plans.map((plan) => {
+          // Safety check for plan structure
+          if (!plan || !plan.id) return null
+          
           const features = getPlanFeatures(plan)
           const currentPrice = getPriceForPeriod(plan)
-          const hasPricingForPeriod = plan.pricingOptions?.some(opt => opt.period === selectedPeriod)
-          const hasSubscribedStudents = plan.subscribedStudents.length > 0
+          const hasPricingForPeriod = Array.isArray(plan.pricingOptions) && plan.pricingOptions.some(opt => opt.period === selectedPeriod)
+          const hasSubscribedStudents = Array.isArray(plan.subscribedStudents) && plan.subscribedStudents.length > 0
           
           // Skip plans that don't have pricing for the selected period
           if (!hasPricingForPeriod) return null
@@ -260,7 +265,7 @@ export function PlanSelection({
                 <div className="absolute -top-3 right-4">
                   <Badge variant="default" className="bg-green-500 dark:bg-green-500 text-white">
                     <Check className="h-3 w-3 mr-1" />
-                    {plan.subscribedStudents.length} Student{plan.subscribedStudents.length > 1 ? 's' : ''}
+                    {plan.subscribedStudents?.length || 0} Student{(plan.subscribedStudents?.length || 0) > 1 ? 's' : ''}
                   </Badge>
                 </div>
               )}
@@ -298,7 +303,7 @@ export function PlanSelection({
                     </p>
                   )}
 
-                  {hasSubscribedStudents && (
+                  {hasSubscribedStudents && plan.subscribedStudents && (
                     <div className="text-xs text-green-600 dark:text-green-400 space-y-1">
                       <p className="font-semibold">Subscribed students:</p>
                       <ul className="list-disc list-inside">
