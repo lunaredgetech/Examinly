@@ -127,43 +127,48 @@ export function PlanSelection({
     }).format(amount)
   }
 
-  const getPlanFeatures = (plan: SubscriptionPlan): PlanFeature[] => [
-    {
-      name: `Grades ${plan.gradeRange.min}-${plan.gradeRange.max}`,
-      included: true,
-      icon: Users
-    },
-    {
-      name: "Exam access",
-      included: plan.examAccess,
-      icon: FileText
-    },
-    {
-      name: "Study materials",
-      included: plan.studyMaterialAccess,
-      icon: BookOpen
-    },
-    {
-      name: "Practice tests",
-      included: plan.practiceTestAccess,
-      icon: Brain
-    },
-    {
-      name: "Priority support",
-      included: plan.prioritySupport,
-      icon: Headphones
-    },
-    {
-      name: "Advanced analytics",
-      included: plan.advancedAnalytics,
-      icon: BarChart3
-    }
-  ]
+  const getPlanFeatures = (plan: SubscriptionPlan): PlanFeature[] => {
+    const gradeMin = plan.gradeRange?.min ?? 0
+    const gradeMax = plan.gradeRange?.max ?? 0
+    
+    return [
+      {
+        name: `Grades ${gradeMin}-${gradeMax}`,
+        included: true,
+        icon: Users
+      },
+      {
+        name: "Exam access",
+        included: plan.examAccess ?? false,
+        icon: FileText
+      },
+      {
+        name: "Study materials",
+        included: plan.studyMaterialAccess ?? false,
+        icon: BookOpen
+      },
+      {
+        name: "Practice tests",
+        included: plan.practiceTestAccess ?? false,
+        icon: Brain
+      },
+      {
+        name: "Priority support",
+        included: plan.prioritySupport ?? false,
+        icon: Headphones
+      },
+      {
+        name: "Advanced analytics",
+        included: plan.advancedAnalytics ?? false,
+        icon: BarChart3
+      }
+    ]
+  }
 
   const getButtonText = (plan: SubscriptionPlan) => {
     const isCurrentlySubscribed = Array.isArray(plan.subscribedStudents) && plan.subscribedStudents.length > 0
     if (isCurrentlySubscribed) return "Manage Subscriptions"
-    if (plan.trialDays > 0) return `Start ${plan.trialDays}-Day Trial`
+    if (plan.trialDays && plan.trialDays > 0) return `Start ${plan.trialDays}-Day Trial`
     return "Select Plan"
   }
 
@@ -272,8 +277,8 @@ export function PlanSelection({
 
               <CardHeader className={plan.isPopular ? 'pt-8' : ''}>
                 <CardTitle className="flex items-center justify-between">
-                  {plan.name}
-                  {plan.trialDays > 0 && (
+                  {plan.name || 'Subscription Plan'}
+                  {plan.trialDays && plan.trialDays > 0 && (
                     <Badge variant="secondary" className="text-xs">
                       <Clock className="h-3 w-3 mr-1" />
                       Free Trial
@@ -281,23 +286,25 @@ export function PlanSelection({
                   )}
                 </CardTitle>
                 <CardDescription>
-                  {plan.description}
-                  <span className="block text-xs mt-1 text-blue-600 dark:text-blue-400 font-medium">
-                    Grades {plan.gradeRange.min}-{plan.gradeRange.max}
-                  </span>
+                  {plan.description || 'Subscription plan'}
+                  {plan.gradeRange && (
+                    <span className="block text-xs mt-1 text-blue-600 dark:text-blue-400 font-medium">
+                      Grades {plan.gradeRange.min}-{plan.gradeRange.max}
+                    </span>
+                  )}
                 </CardDescription>
                 
                 <div className="space-y-2">
                   <div className="flex items-baseline gap-1">
                     <span className="text-3xl font-bold">
-                      {formatCurrency(currentPrice, plan.currency)}
+                      {formatCurrency(currentPrice, plan.currency || 'KES')}
                     </span>
                     <span className="text-sm text-muted-foreground">
-                      per {selectedPeriod.toLowerCase().replace('_', ' ')}
+                      per {selectedPeriod ? selectedPeriod.toLowerCase().replace('_', ' ') : 'period'}
                     </span>
                   </div>
                   
-                  {plan.trialDays > 0 && (
+                  {plan.trialDays && plan.trialDays > 0 && (
                     <p className="text-sm text-green-600 dark:text-green-400">
                       {plan.trialDays} days free trial included
                     </p>
