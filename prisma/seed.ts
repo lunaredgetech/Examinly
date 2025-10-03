@@ -10,11 +10,12 @@ async function main() {
     {
       name: "Free Trial",
       description: "Perfect for trying out the platform.",
-      interval: "MONTHLY" as const,
-      intervalCount: 1,
-      price: 0,
+      minGrade: 1,
+      maxGrade: 12,
+      monthlyPrice: 0,
+      termPrice: 0,
+      yearlyPrice: 0,
       currency: "KES",
-      maxStudents: 5,
       examAccess: true,
       studyMaterialAccess: true,
       practiceTestAccess: false,
@@ -39,13 +40,14 @@ async function main() {
       ]
     },
     {
-      name: "Per Term",
-      description: "Ideal for short-term academic periods.",
-      interval: "QUARTERLY" as const,
-      intervalCount: 1,
-      price: 3800,
+      name: "Lower Primary Plan",
+      description: "Optimized for learners in grades 1 to 4.",
+      minGrade: 1,
+      maxGrade: 4,
+      monthlyPrice: 1500,
+      termPrice: 3800,
+      yearlyPrice: 10800,
       currency: "KES",
-      maxStudents: 999,
       examAccess: true,
       studyMaterialAccess: true,
       practiceTestAccess: true,
@@ -69,13 +71,14 @@ async function main() {
       limitations: []
     },
     {
-      name: "Yearly",
-      description: "Best value for full academic year.",
-      interval: "YEARLY" as const,
-      intervalCount: 1,
-      price: 12900,
+      name: "Upper Primary Plan",
+      description: "Supportive resources for grades 5 to 8.",
+      minGrade: 5,
+      maxGrade: 8,
+      monthlyPrice: 2200,
+      termPrice: 5200,
+      yearlyPrice: 15600,
       currency: "KES",
-      maxStudents: 999,
       examAccess: true,
       studyMaterialAccess: true,
       practiceTestAccess: true,
@@ -88,13 +91,42 @@ async function main() {
       trialDays: 14,
       ctaText: "Get Yearly",
       marketingFeatures: [
-        "Everything in Per Term",
+        "Everything in Lower Primary",
         "Advanced analytics",
-        "Custom integrations",
+        "Exam preparation resources",
         "Dedicated support",
-        "Training sessions",
-        "API access",
-        "White-label options"
+        "Performance tracking",
+        "Group management"
+      ],
+      limitations: []
+    },
+    {
+      name: "High School Plan",
+      description: "Comprehensive support for grades 9 to 12.",
+      minGrade: 9,
+      maxGrade: 12,
+      monthlyPrice: 2800,
+      termPrice: 6800,
+      yearlyPrice: 20400,
+      currency: "KES",
+      examAccess: true,
+      studyMaterialAccess: true,
+      practiceTestAccess: true,
+      prioritySupport: true,
+      advancedAnalytics: true,
+      isActive: true,
+      isVisible: true,
+      isPopular: false,
+      sortOrder: 4,
+      trialDays: 7,
+      ctaText: "Enroll Now",
+      marketingFeatures: [
+        "Advanced analytics",
+        "Mock exams",
+        "Career readiness resources",
+        "Dedicated support",
+        "Performance dashboards",
+        "University prep"
       ],
       limitations: []
     }
@@ -111,11 +143,17 @@ async function main() {
         data: {
           name: planData.name,
           description: planData.description,
-          interval: planData.interval as any,
-          intervalCount: planData.intervalCount,
-          price: planData.price,
+          // @ts-ignore Prisma schema includes grade-based pricing fields
+          minGrade: planData.minGrade,
+          // @ts-ignore Prisma schema includes grade-based pricing fields
+          maxGrade: planData.maxGrade,
+          // @ts-ignore Prisma schema includes grade-based pricing fields
+          monthlyPrice: planData.monthlyPrice,
+          // @ts-ignore Prisma schema includes grade-based pricing fields
+          termPrice: planData.termPrice,
+          // @ts-ignore Prisma schema includes grade-based pricing fields
+          yearlyPrice: planData.yearlyPrice,
           currency: planData.currency,
-          maxStudents: planData.maxStudents,
           examAccess: planData.examAccess,
           studyMaterialAccess: planData.studyMaterialAccess,
           practiceTestAccess: planData.practiceTestAccess,

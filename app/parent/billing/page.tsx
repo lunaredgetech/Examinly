@@ -57,14 +57,17 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs"
 
+// Updated interfaces for per-student subscription model
 interface SubscriptionPlan {
   id: string
   name: string
   description: string
-  interval: "MONTHLY" | "QUARTERLY" | "YEARLY"
-  price: number
+  minGrade: number
+  maxGrade: number
+  monthlyPrice: number | null
+  termPrice: number | null
+  yearlyPrice: number | null
   currency: string
-  maxStudents: number
   examAccess: boolean
   studyMaterialAccess: boolean
   practiceTestAccess: boolean
@@ -73,8 +76,36 @@ interface SubscriptionPlan {
   trialDays: number
   isActive: boolean
   isVisible: boolean
+  pricingOptions?: {
+    period: "MONTHLY" | "PER_TERM" | "YEARLY"
+    amount: number
+  }[]
 }
 
+interface Student {
+  id: string
+  name: string
+  email: string
+  gradeLevel: number
+}
+
+interface StudentSubscription {
+  id: string
+  status: "ACTIVE" | "INACTIVE" | "CANCELLED" | "EXPIRED" | "TRIAL"
+  billingPeriod: "MONTHLY" | "PER_TERM" | "YEARLY"
+  amount: number
+  currency: string
+  gradeLevel: number
+  currentPeriodStart?: Date
+  currentPeriodEnd?: Date
+  trialStart?: Date
+  trialEnd?: Date
+  cancelAtPeriodEnd: boolean
+  plan: SubscriptionPlan
+  student: Student
+}
+
+// Legacy interface for backward compatibility (to be removed)
 interface Subscription {
   id: string
   status: string
@@ -182,7 +213,12 @@ export default function ParentBillingPage() {
 
   // Auto-scroll to payment form when a paid plan is selected
   useEffect(() => {
-    if (selectedPlan && selectedPlan.price > 0 && paymentFormRef.current) {
+    const hasPrice = selectedPlan && (
+      selectedPlan.monthlyPrice !== null || 
+      selectedPlan.termPrice !== null || 
+      selectedPlan.yearlyPrice !== null
+    )
+    if (hasPrice && paymentFormRef.current) {
       // Small delay to ensure the form is rendered
       setTimeout(() => {
         paymentFormRef.current?.scrollIntoView({ 
@@ -199,7 +235,7 @@ export default function ParentBillingPage() {
     setIsUpgradeModalOpen(true)
   }
 
-  const handlePlanSelect = async (planId: string) => {
+  const handlePlanSelect = async (planId: string, billingPeriod?: "MONTHLY" | "PER_TERM" | "YEARLY") => {
     // Find the selected plan
     const plan = availablePlans.find(p => p.id === planId)
     if (!plan) {
@@ -209,8 +245,16 @@ export default function ParentBillingPage() {
 
     setSelectedPlan(plan)
     
+    // Use default billing period if not provided (for backward compatibility)
+    const period = billingPeriod || "MONTHLY"
+    
+    // Determine the price based on billing period
+    const price = period === "MONTHLY" ? plan.monthlyPrice :
+                  period === "PER_TERM" ? plan.termPrice :
+                  plan.yearlyPrice
+    
     // For free plans or downgrades, handle directly
-    if (plan.price <= 0) {
+    if (!price || price <= 0) {
       try {
         setIsProcessingPayment(true)
         
@@ -659,7 +703,7 @@ export default function ParentBillingPage() {
           )}
 
           {/* M-Pesa Payment Form */}
-          {(selectedPlan && selectedPlan.price > 0) || (isRenewalMode && selectedPlan) ? (
+          {selectedPlan && (selectedPlan.monthlyPrice !== null || selectedPlan.termPrice !== null || selectedPlan.yearlyPrice !== null) ? (
             <div ref={paymentFormRef} className="space-y-4 pt-4 border-t">
               <div className="text-center">
                 <h3 className="text-lg font-semibold">
@@ -667,8 +711,13 @@ export default function ParentBillingPage() {
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   {isRenewalMode ? "Renewing: " : "Selected: "}
-                  {selectedPlan.name} - KES {selectedPlan.price.toLocaleString()}/{selectedPlan.interval.toLowerCase()}
+                  {selectedPlan.name} - Grade {selectedPlan.minGrade}-{selectedPlan.maxGrade}
                 </p>
+                <div className="text-sm text-muted-foreground mt-1">
+                  {selectedPlan.monthlyPrice && `Monthly: KES ${selectedPlan.monthlyPrice.toLocaleString()}`}
+                  {selectedPlan.termPrice && ` | Term: KES ${selectedPlan.termPrice.toLocaleString()}`}
+                  {selectedPlan.yearlyPrice && ` | Yearly: KES ${selectedPlan.yearlyPrice.toLocaleString()}`}
+                </div>
               </div>
 
               <div className="space-y-4">

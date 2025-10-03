@@ -2,18 +2,26 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { Role, PlanInterval } from "@prisma/client"
+import { Prisma, Role } from "@prisma/client"
 import { z } from "zod"
 
 // Validation schema for subscription plan updates
 const updatePlanSchema = z.object({
   name: z.string().min(1, "Plan name is required").optional(),
   description: z.string().min(1, "Description is required").optional(),
-  interval: z.nativeEnum(PlanInterval).optional(),
-  intervalCount: z.number().int().min(1).optional(),
-  price: z.number().min(0).optional(),
+  gradeRange: z.object({
+    min: z.number().int().min(1).max(12),
+    max: z.number().int().min(1).max(12)
+  }).optional().refine((range) => !range || range.min <= range.max, {
+    message: "Minimum grade must be less than or equal to maximum grade",
+    path: ["min"]
+  }),
+  pricing: z.object({
+    MONTHLY: z.number().min(0).nullable().optional(),
+    PER_TERM: z.number().min(0).nullable().optional(),
+    YEARLY: z.number().min(0).nullable().optional()
+  }).optional(),
   currency: z.string().min(3).max(3).optional(),
-  maxStudents: z.number().int().min(1).optional(),
   examAccess: z.boolean().optional(),
   studyMaterialAccess: z.boolean().optional(),
   practiceTestAccess: z.boolean().optional(),
@@ -71,10 +79,44 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       )
     }
 
-    return NextResponse.json({
-      ...plan,
+    const responsePayload = {
+      id: plan.id,
+      name: plan.name,
+      description: plan.description,
+      minGrade: plan.minGrade,
+      maxGrade: plan.maxGrade,
+      currency: plan.currency,
+      examAccess: plan.examAccess,
+      studyMaterialAccess: plan.studyMaterialAccess,
+      practiceTestAccess: plan.practiceTestAccess,
+      prioritySupport: plan.prioritySupport,
+      advancedAnalytics: plan.advancedAnalytics,
+      isActive: plan.isActive,
+      isVisible: plan.isVisible,
+      isPopular: plan.isPopular,
+      ctaText: plan.ctaText,
+      marketingFeatures: plan.marketingFeatures,
+      limitations: plan.limitations,
+      trialDays: plan.trialDays,
+      sortOrder: plan.sortOrder,
+      createdAt: plan.createdAt,
+      updatedAt: plan.updatedAt,
+      monthlyPrice: plan.monthlyPrice ? Number(plan.monthlyPrice) : null,
+      termPrice: plan.termPrice ? Number(plan.termPrice) : null,
+      yearlyPrice: plan.yearlyPrice ? Number(plan.yearlyPrice) : null,
+      gradeRange: {
+        min: plan.minGrade,
+        max: plan.maxGrade
+      },
+      pricingOptions: [
+        plan.monthlyPrice ? { period: "MONTHLY", amount: Number(plan.monthlyPrice) } : null,
+        plan.termPrice ? { period: "PER_TERM", amount: Number(plan.termPrice) } : null,
+        plan.yearlyPrice ? { period: "YEARLY", amount: Number(plan.yearlyPrice) } : null,
+      ].filter(Boolean),
       activeSubscriptions: plan._count.subscriptions
-    })
+    }
+
+    return NextResponse.json(responsePayload)
 
   } catch (error) {
     console.error("Error fetching subscription plan:", error)
@@ -145,9 +187,45 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     }
 
     // Update the subscription plan
+    const data: Prisma.SubscriptionPlanUpdateInput = {}
+
+    if (validatedData.name !== undefined) data.name = validatedData.name
+    if (validatedData.description !== undefined) data.description = validatedData.description
+    if (validatedData.currency !== undefined) data.currency = validatedData.currency
+    if (validatedData.examAccess !== undefined) data.examAccess = validatedData.examAccess
+    if (validatedData.studyMaterialAccess !== undefined) data.studyMaterialAccess = validatedData.studyMaterialAccess
+    if (validatedData.practiceTestAccess !== undefined) data.practiceTestAccess = validatedData.practiceTestAccess
+    if (validatedData.prioritySupport !== undefined) data.prioritySupport = validatedData.prioritySupport
+    if (validatedData.advancedAnalytics !== undefined) data.advancedAnalytics = validatedData.advancedAnalytics
+    if (validatedData.isActive !== undefined) data.isActive = validatedData.isActive
+    if (validatedData.isVisible !== undefined) data.isVisible = validatedData.isVisible
+    if (validatedData.isPopular !== undefined) data.isPopular = validatedData.isPopular
+    if (validatedData.ctaText !== undefined) data.ctaText = validatedData.ctaText
+    if (validatedData.marketingFeatures !== undefined) data.marketingFeatures = validatedData.marketingFeatures
+    if (validatedData.limitations !== undefined) data.limitations = validatedData.limitations
+    if (validatedData.trialDays !== undefined) data.trialDays = validatedData.trialDays
+
+    if (validatedData.gradeRange) {
+      data.minGrade = validatedData.gradeRange.min
+      data.maxGrade = validatedData.gradeRange.max
+    }
+
+    if (validatedData.pricing) {
+      const pricing = validatedData.pricing
+      if (pricing.MONTHLY !== undefined) {
+        data.monthlyPrice = pricing.MONTHLY !== null ? new Prisma.Decimal(pricing.MONTHLY) : null
+      }
+      if (pricing.PER_TERM !== undefined) {
+        data.termPrice = pricing.PER_TERM !== null ? new Prisma.Decimal(pricing.PER_TERM) : null
+      }
+      if (pricing.YEARLY !== undefined) {
+        data.yearlyPrice = pricing.YEARLY !== null ? new Prisma.Decimal(pricing.YEARLY) : null
+      }
+    }
+
     const updatedPlan = await prisma.subscriptionPlan.update({
       where: { id: params.id },
-      data: validatedData,
+      data,
       include: {
         _count: {
           select: { subscriptions: true }
@@ -155,10 +233,44 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       }
     })
 
-    return NextResponse.json({
-      ...updatedPlan,
+    const responsePayload = {
+      id: updatedPlan.id,
+      name: updatedPlan.name,
+      description: updatedPlan.description,
+      minGrade: updatedPlan.minGrade,
+      maxGrade: updatedPlan.maxGrade,
+      currency: updatedPlan.currency,
+      examAccess: updatedPlan.examAccess,
+      studyMaterialAccess: updatedPlan.studyMaterialAccess,
+      practiceTestAccess: updatedPlan.practiceTestAccess,
+      prioritySupport: updatedPlan.prioritySupport,
+      advancedAnalytics: updatedPlan.advancedAnalytics,
+      isActive: updatedPlan.isActive,
+      isVisible: updatedPlan.isVisible,
+      isPopular: updatedPlan.isPopular,
+      ctaText: updatedPlan.ctaText,
+      marketingFeatures: updatedPlan.marketingFeatures,
+      limitations: updatedPlan.limitations,
+      trialDays: updatedPlan.trialDays,
+      sortOrder: updatedPlan.sortOrder,
+      createdAt: updatedPlan.createdAt,
+      updatedAt: updatedPlan.updatedAt,
+      monthlyPrice: updatedPlan.monthlyPrice ? Number(updatedPlan.monthlyPrice) : null,
+      termPrice: updatedPlan.termPrice ? Number(updatedPlan.termPrice) : null,
+      yearlyPrice: updatedPlan.yearlyPrice ? Number(updatedPlan.yearlyPrice) : null,
+      gradeRange: {
+        min: updatedPlan.minGrade,
+        max: updatedPlan.maxGrade
+      },
+      pricingOptions: [
+        updatedPlan.monthlyPrice ? { period: "MONTHLY", amount: Number(updatedPlan.monthlyPrice) } : null,
+        updatedPlan.termPrice ? { period: "PER_TERM", amount: Number(updatedPlan.termPrice) } : null,
+        updatedPlan.yearlyPrice ? { period: "YEARLY", amount: Number(updatedPlan.yearlyPrice) } : null,
+      ].filter(Boolean),
       activeSubscriptions: updatedPlan._count.subscriptions
-    })
+    }
+
+    return NextResponse.json(responsePayload)
 
   } catch (error) {
     if (error instanceof z.ZodError) {

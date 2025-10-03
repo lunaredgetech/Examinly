@@ -53,12 +53,7 @@ export async function GET(request: NextRequest) {
       include: {
         subscription: {
           include: {
-            plan: {
-              select: {
-                name: true,
-                interval: true
-              }
-            },
+            plan: true,
             parent: {
               select: {
                 name: true,
@@ -147,37 +142,67 @@ export async function GET(request: NextRequest) {
     const revenueGrowth = lastRevenue > 0 ? ((currentRevenue - lastRevenue) / lastRevenue) * 100 : 0
 
     // Transform transactions for frontend
-    const formattedTransactions = transactions.map(payment => ({
-      id: payment.id,
-      transactionId: payment.transactionId || payment.externalTransactionId || payment.id,
-      institution: payment.subscription?.parent?.name || "Unknown",
-      amount: payment.amount.toNumber(),
-      status: payment.status.toLowerCase(),
-      date: payment.createdAt,
-      method: payment.paymentMethod,
-      description: payment.description || `${payment.subscription?.plan?.name} subscription`,
-      category: "subscription"
-    }))
+    const formattedTransactions = transactions.map(payment => {
+      const subscription = (payment as typeof payment & { subscription?: any }).subscription
+      const plan = subscription?.plan as any
+
+      const gradeRange = plan?.minGrade !== undefined && plan?.maxGrade !== undefined
+        ? `grades ${plan.minGrade}-${plan.maxGrade}`
+        : "plan"
+
+      const billingPeriodLabel = subscription?.billingPeriod
+        ? String(subscription.billingPeriod).toLowerCase()
+        : "plan"
+
+      return {
+        id: payment.id,
+        transactionId: payment.transactionId || payment.externalTransactionId || payment.id,
+        institution: subscription?.parent?.name || "Unknown",
+        amount: payment.amount.toNumber(),
+        status: payment.status.toLowerCase(),
+        date: payment.createdAt,
+        method: payment.paymentMethod,
+        description: payment.description || `${plan?.name || "Subscription"} (${billingPeriodLabel}) ${gradeRange}`,
+        category: "subscription"
+      }
+    })
 
     // Transform subscriptions for frontend
-    const formattedSubscriptions = subscriptions.map(sub => ({
-      id: sub.id,
-      name: sub.plan.name,
-      institution: sub.parent?.name || "Unknown",
-      billingCycle: sub.plan.interval.toLowerCase(),
-      amount: sub.plan.price.toNumber(),
-      status: sub.status.toLowerCase(),
-      startDate: sub.createdAt,
-      nextBillingDate: sub.currentPeriodEnd || sub.createdAt,
-      features: [
-        sub.plan.examAccess ? "Exam Access" : null,
-        sub.plan.studyMaterialAccess ? "Study Materials" : null,
-        sub.plan.practiceTestAccess ? "Practice Tests" : null,
-        sub.plan.prioritySupport ? "Priority Support" : null,
-        sub.plan.advancedAnalytics ? "Advanced Analytics" : null,
-        `Up to ${sub.plan.maxStudents} students`
-      ].filter(Boolean)
-    }))
+    const formattedSubscriptions = subscriptions.map(sub => {
+      const subscriptionWithNewFields = sub as typeof sub & { billingPeriod?: any; amount?: any }
+      const plan = sub.plan as any
+
+      const billingPeriodLabel = subscriptionWithNewFields.billingPeriod
+        ? String(subscriptionWithNewFields.billingPeriod).toLowerCase()
+        : "unknown"
+
+      const amountValue = subscriptionWithNewFields.amount
+        ? Number(subscriptionWithNewFields.amount)
+        : plan?.monthlyPrice?.toNumber?.() ?? 0
+
+      const gradeFeature = plan?.minGrade !== undefined && plan?.maxGrade !== undefined
+        ? `Grades ${plan.minGrade}-${plan.maxGrade}`
+        : null
+
+      return {
+        id: sub.id,
+        name: plan?.name ?? sub.plan.name,
+        institution: sub.parent?.name || "Unknown",
+        billingCycle: billingPeriodLabel,
+        amount: amountValue,
+        status: sub.status.toLowerCase(),
+        startDate: sub.createdAt,
+        nextBillingDate: sub.currentPeriodEnd || sub.createdAt,
+        features: [
+          plan?.examAccess ? "Exam Access" : null,
+          plan?.studyMaterialAccess ? "Study Materials" : null,
+          plan?.practiceTestAccess ? "Practice Tests" : null,
+          plan?.prioritySupport ? "Priority Support" : null,
+          plan?.advancedAnalytics ? "Advanced Analytics" : null,
+          gradeFeature
+        ].filter(Boolean)
+      }
+    })
 
     return NextResponse.json({
       transactions: formattedTransactions,

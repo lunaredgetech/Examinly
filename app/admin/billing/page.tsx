@@ -114,11 +114,12 @@ interface AdminSubscriptionPlan {
   id: string
   name: string
   description?: string
-  interval: "MONTHLY" | "QUARTERLY" | "YEARLY"
-  intervalCount: number
-  price: number
+  minGrade: number
+  maxGrade: number
+  monthlyPrice: number | null
+  termPrice: number | null
+  yearlyPrice: number | null
   currency: string
-  maxStudents: number
   examAccess: boolean
   studyMaterialAccess: boolean
   practiceTestAccess: boolean
@@ -137,6 +138,10 @@ interface AdminSubscriptionPlan {
   createdAt: Date
   updatedAt: Date
   activeSubscriptions?: number // This might be calculated field
+  pricingOptions?: {
+    period: "MONTHLY" | "PER_TERM" | "YEARLY"
+    amount: number
+  }[]
 }
 
 interface Invoice {
@@ -180,6 +185,48 @@ interface PaymentMethod {
   updatedAt: Date
 }
 
+type PlanFormData = {
+  name: string
+  description: string
+  minGrade: string
+  maxGrade: string
+  monthlyPrice: string
+  termPrice: string
+  yearlyPrice: string
+  currency: string
+  examAccess: boolean
+  studyMaterialAccess: boolean
+  practiceTestAccess: boolean
+  prioritySupport: boolean
+  advancedAnalytics: boolean
+  isPopular: boolean
+  ctaText: string
+  isActive: boolean
+  isVisible: boolean
+  trialDays: string
+}
+
+const createDefaultPlanFormData = (): PlanFormData => ({
+  name: "",
+  description: "",
+  minGrade: "1",
+  maxGrade: "12",
+  monthlyPrice: "",
+  termPrice: "",
+  yearlyPrice: "",
+  currency: "KES",
+  examAccess: true,
+  studyMaterialAccess: true,
+  practiceTestAccess: false,
+  prioritySupport: false,
+  advancedAnalytics: false,
+  isPopular: false,
+  ctaText: "",
+  isActive: true,
+  isVisible: true,
+  trialDays: "0"
+})
+
 // Plans Tab Component
 function PlansTabContent() {
   const [plans, setPlans] = useState<AdminSubscriptionPlan[]>([])
@@ -189,26 +236,7 @@ function PlansTabContent() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [selectedPlan, setSelectedPlan] = useState<AdminSubscriptionPlan | null>(null)
-  const [formData, setFormData] = useState({
-    name: "",
-    description: "",
-    interval: "MONTHLY" as "MONTHLY" | "QUARTERLY" | "YEARLY",
-    intervalCount: 1,
-    price: 0,
-    currency: "KES",
-    maxStudents: 1,
-    examAccess: true,
-    studyMaterialAccess: true,
-    practiceTestAccess: false,
-    prioritySupport: false,
-    advancedAnalytics: false,
-    isPopular: false,
-    ctaText: "",
-    isActive: true,
-    isVisible: true,
-    sortOrder: 0,
-    trialDays: 0
-  })
+  const [formData, setFormData] = useState<PlanFormData>(createDefaultPlanFormData())
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
 
   // Format currency helper function
@@ -246,13 +274,43 @@ function PlansTabContent() {
     return matchesSearch && matchesStatus
   })
 
-  const validateForm = (data: typeof formData): Record<string, string> => {
+  const validateForm = (data: PlanFormData): Record<string, string> => {
     const errors: Record<string, string> = {}
+    
     if (!data.name.trim()) errors.name = "Plan name is required"
     if (!data.description.trim()) errors.description = "Description is required"
-    if (data.price < 0) errors.price = "Valid price is required"
-    if (data.maxStudents < 1) errors.maxStudents = "At least 1 student must be allowed"
-    if (data.trialDays < 0) errors.trialDays = "Trial days cannot be negative"
+    
+    const minGrade = parseInt(data.minGrade, 10)
+    const maxGrade = parseInt(data.maxGrade, 10)
+
+    if (Number.isNaN(minGrade) || minGrade < 1 || minGrade > 12) {
+      errors.minGrade = "Enter a valid minimum grade between 1 and 12"
+    }
+
+    if (Number.isNaN(maxGrade) || maxGrade < 1 || maxGrade > 12) {
+      errors.maxGrade = "Enter a valid maximum grade between 1 and 12"
+    }
+
+    if (!errors.minGrade && !errors.maxGrade && minGrade > maxGrade) {
+      errors.maxGrade = "Maximum grade must be greater than or equal to minimum grade"
+    }
+
+    const priceValues = [data.monthlyPrice, data.termPrice, data.yearlyPrice]
+      .map(value => value.trim())
+      .filter(value => value !== "")
+      .map(value => Number(value))
+
+    if (priceValues.length === 0) {
+      errors.pricing = "Provide at least one billing price"
+    } else if (priceValues.some(value => Number.isNaN(value) || value < 0)) {
+      errors.pricing = "Prices must be valid positive numbers"
+    }
+
+    const trialDays = Number(data.trialDays)
+    if (Number.isNaN(trialDays) || trialDays < 0) {
+      errors.trialDays = "Trial days cannot be negative"
+    }
+    
     return errors
   }
 
@@ -268,12 +326,39 @@ function PlansTabContent() {
     }
     
     try {
+      const payload = {
+        name: formData.name,
+        description: formData.description,
+        gradeRange: {
+          min: parseInt(formData.minGrade, 10),
+          max: parseInt(formData.maxGrade, 10)
+        },
+        pricing: {
+          MONTHLY: formData.monthlyPrice.trim() ? Number(formData.monthlyPrice) : null,
+          PER_TERM: formData.termPrice.trim() ? Number(formData.termPrice) : null,
+          YEARLY: formData.yearlyPrice.trim() ? Number(formData.yearlyPrice) : null,
+        },
+        currency: formData.currency,
+        examAccess: formData.examAccess,
+        studyMaterialAccess: formData.studyMaterialAccess,
+        practiceTestAccess: formData.practiceTestAccess,
+        prioritySupport: formData.prioritySupport,
+        advancedAnalytics: formData.advancedAnalytics,
+        isActive: formData.isActive,
+        isVisible: formData.isVisible,
+        isPopular: formData.isPopular,
+        ctaText: formData.ctaText,
+        trialDays: Number(formData.trialDays)
+      }
+
+      console.log("Sending API request with payload:", payload)
+      
       const response = await fetch('/api/admin/subscription-plans', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       })
 
       console.log("API response status:", response.status)
@@ -283,26 +368,7 @@ function PlansTabContent() {
         console.log("Created plan successfully:", newPlan)
         setPlans(prev => [...prev, newPlan])
         setIsCreateModalOpen(false)
-        setFormData({
-          name: "",
-          description: "",
-          interval: "MONTHLY",
-          intervalCount: 1,
-          price: 0,
-          currency: "KES",
-          maxStudents: 1,
-          examAccess: true,
-          studyMaterialAccess: true,
-          practiceTestAccess: false,
-          prioritySupport: false,
-          advancedAnalytics: false,
-          isPopular: false,
-          ctaText: "",
-          isActive: true,
-          isVisible: true,
-          sortOrder: 0,
-          trialDays: 0
-        })
+        setFormData(createDefaultPlanFormData())
         setFormErrors({})
       } else {
         const errorData = await response.json().catch(() => ({}))
@@ -325,12 +391,37 @@ function PlansTabContent() {
     if (Object.keys(errors).length > 0) return
     
     try {
+      const payload = {
+        name: formData.name,
+        description: formData.description,
+        gradeRange: {
+          min: parseInt(formData.minGrade, 10),
+          max: parseInt(formData.maxGrade, 10)
+        },
+        pricing: {
+          MONTHLY: formData.monthlyPrice.trim() ? Number(formData.monthlyPrice) : null,
+          PER_TERM: formData.termPrice.trim() ? Number(formData.termPrice) : null,
+          YEARLY: formData.yearlyPrice.trim() ? Number(formData.yearlyPrice) : null,
+        },
+        currency: formData.currency,
+        examAccess: formData.examAccess,
+        studyMaterialAccess: formData.studyMaterialAccess,
+        practiceTestAccess: formData.practiceTestAccess,
+        prioritySupport: formData.prioritySupport,
+        advancedAnalytics: formData.advancedAnalytics,
+        isActive: formData.isActive,
+        isVisible: formData.isVisible,
+        isPopular: formData.isPopular,
+        ctaText: formData.ctaText,
+        trialDays: Number(formData.trialDays)
+      }
+
       const response = await fetch(`/api/admin/subscription-plans/${selectedPlan.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       })
 
       if (response.ok) {
@@ -338,26 +429,7 @@ function PlansTabContent() {
         setPlans(prev => prev.map(p => p.id === selectedPlan.id ? updatedPlan : p))
         setIsEditModalOpen(false)
         setSelectedPlan(null)
-        setFormData({
-          name: "",
-          description: "",
-          interval: "MONTHLY",
-          intervalCount: 1,
-          price: 0,
-          currency: "USD",
-          maxStudents: 1,
-          examAccess: true,
-          studyMaterialAccess: true,
-          practiceTestAccess: false,
-          prioritySupport: false,
-          advancedAnalytics: false,
-          isActive: true,
-          isVisible: true,
-          trialDays: 0,
-          isPopular: false,
-          ctaText: "",
-          sortOrder: 0
-        })
+        setFormData(createDefaultPlanFormData())
         setFormErrors({})
       } else {
         const errorData = await response.json().catch(() => ({}))
@@ -397,22 +469,22 @@ function PlansTabContent() {
     setFormData({
       name: plan.name,
       description: plan.description || "",
-      interval: plan.interval,
-      intervalCount: plan.intervalCount,
-      price: plan.price,
+      minGrade: String(plan.minGrade),
+      maxGrade: String(plan.maxGrade),
+      monthlyPrice: plan.monthlyPrice !== null ? String(plan.monthlyPrice) : "",
+      termPrice: plan.termPrice !== null ? String(plan.termPrice) : "",
+      yearlyPrice: plan.yearlyPrice !== null ? String(plan.yearlyPrice) : "",
       currency: plan.currency,
-      maxStudents: plan.maxStudents,
       examAccess: plan.examAccess,
       studyMaterialAccess: plan.studyMaterialAccess,
       practiceTestAccess: plan.practiceTestAccess,
       prioritySupport: plan.prioritySupport,
       advancedAnalytics: plan.advancedAnalytics,
-      isPopular: (plan as any).isPopular || false,
-      ctaText: (plan as any).ctaText || "",
+      isPopular: plan.isPopular,
+      ctaText: plan.ctaText || "",
       isActive: plan.isActive,
       isVisible: plan.isVisible,
-      sortOrder: (plan as any).sortOrder || 0,
-      trialDays: plan.trialDays
+      trialDays: String(plan.trialDays)
     })
     setFormErrors({})
     setIsEditModalOpen(true)
@@ -484,23 +556,27 @@ function PlansTabContent() {
                 </TableCell>
               </TableRow>
             ) : (
-              filteredPlans.map((plan) => (
+              filteredPlans.map((plan) => {
+                const prices = [
+                  plan.monthlyPrice !== null ? `${formatCurrency(plan.monthlyPrice)}/mo` : null,
+                  plan.termPrice !== null ? `${formatCurrency(plan.termPrice)}/term` : null,
+                  plan.yearlyPrice !== null ? `${formatCurrency(plan.yearlyPrice)}/yr` : null,
+                ].filter(Boolean).join(", ")
+
+                return (
                 <TableRow key={plan.id}>
                   <TableCell>
                     <div>
                       <div className="font-medium">{plan.name}</div>
                       <div className="text-sm text-muted-foreground">{plan.description || "No description"}</div>
+                      <div className="text-xs text-muted-foreground">Grades {plan.minGrade}-{plan.maxGrade}</div>
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div>
-                      <div className="font-medium">{formatCurrency(Number(plan.price))}</div>
-                      <div className="text-sm text-muted-foreground">per {plan.interval.toLowerCase()}</div>
-                    </div>
+                    <div className="text-sm">{prices || "No pricing"}</div>
                   </TableCell>
                   <TableCell>
                     <div className="text-sm">
-                      <div>Max {plan.maxStudents} students</div>
                       <div>
                         {[
                           plan.examAccess && "Exams",
@@ -545,7 +621,7 @@ function PlansTabContent() {
                     </DropdownMenu>
                   </TableCell>
                 </TableRow>
-              ))
+              )})
             )}
           </TableBody>
         </Table>
@@ -609,55 +685,87 @@ function PlansTabContent() {
                 {formErrors.description && <p className="text-sm text-red-500">{formErrors.description}</p>}
               </div>
 
-              <div className="grid grid-cols-4 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="price">Price *</Label>
-                  <Input
-                    id="price"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={formData.price}
-                    onChange={(e) => setFormData(prev => ({ ...prev, price: parseFloat(e.target.value) || 0 }))}
-                    placeholder="0.00"
-                    className={formErrors.price ? "border-red-500" : ""}
-                  />
-                  {formErrors.price && <p className="text-sm text-red-500">{formErrors.price}</p>}
+              <div className="space-y-4">
+                <h4 className="text-lg font-medium">Grade Range *</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="minGrade">Minimum Grade</Label>
+                    <Input
+                      id="minGrade"
+                      type="number"
+                      min="1"
+                      max="12"
+                      value={formData.minGrade}
+                      onChange={(e) => setFormData(prev => ({ ...prev, minGrade: e.target.value }))}
+                      placeholder="1"
+                      className={formErrors.minGrade ? "border-red-500" : ""}
+                    />
+                    {formErrors.minGrade && <p className="text-sm text-red-500">{formErrors.minGrade}</p>}
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="maxGrade">Maximum Grade</Label>
+                    <Input
+                      id="maxGrade"
+                      type="number"
+                      min="1"
+                      max="12"
+                      value={formData.maxGrade}
+                      onChange={(e) => setFormData(prev => ({ ...prev, maxGrade: e.target.value }))}
+                      placeholder="12"
+                      className={formErrors.maxGrade ? "border-red-500" : ""}
+                    />
+                    {formErrors.maxGrade && <p className="text-sm text-red-500">{formErrors.maxGrade}</p>}
+                  </div>
                 </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="interval">Billing Interval</Label>
-                  <Select
-                    value={formData.interval}
-                    onValueChange={(value: "MONTHLY" | "QUARTERLY" | "YEARLY") => 
-                      setFormData(prev => ({ ...prev, interval: value }))
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="MONTHLY">Monthly</SelectItem>
-                      <SelectItem value="QUARTERLY">Quarterly</SelectItem>
-                      <SelectItem value="YEARLY">Yearly</SelectItem>
-                    </SelectContent>
-                  </Select>
+              </div>
+
+              <div className="space-y-4">
+                <h4 className="text-lg font-medium">Pricing (Provide at least one) *</h4>
+                {formErrors.pricing && <p className="text-sm text-red-500">{formErrors.pricing}</p>}
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="monthlyPrice">Monthly Price</Label>
+                    <Input
+                      id="monthlyPrice"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formData.monthlyPrice}
+                      onChange={(e) => setFormData(prev => ({ ...prev, monthlyPrice: e.target.value }))}
+                      placeholder="0.00"
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="termPrice">Term Price</Label>
+                    <Input
+                      id="termPrice"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formData.termPrice}
+                      onChange={(e) => setFormData(prev => ({ ...prev, termPrice: e.target.value }))}
+                      placeholder="0.00"
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="yearlyPrice">Yearly Price</Label>
+                    <Input
+                      id="yearlyPrice"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formData.yearlyPrice}
+                      onChange={(e) => setFormData(prev => ({ ...prev, yearlyPrice: e.target.value }))}
+                      placeholder="0.00"
+                    />
+                  </div>
                 </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="maxStudents">Max Students *</Label>
-                  <Input
-                    id="maxStudents"
-                    type="number"
-                    min="1"
-                    value={formData.maxStudents}
-                    onChange={(e) => setFormData(prev => ({ ...prev, maxStudents: parseInt(e.target.value) || 1 }))}
-                    placeholder="1"
-                    className={formErrors.maxStudents ? "border-red-500" : ""}
-                  />
-                  {formErrors.maxStudents && <p className="text-sm text-red-500">{formErrors.maxStudents}</p>}
-                </div>
-                
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="trialDays">Trial Days</Label>
                   <Input
@@ -665,13 +773,13 @@ function PlansTabContent() {
                     type="number"
                     min="0"
                     value={formData.trialDays}
-                    onChange={(e) => setFormData(prev => ({ ...prev, trialDays: parseInt(e.target.value) || 0 }))}
+                    onChange={(e) => setFormData(prev => ({ ...prev, trialDays: e.target.value }))}
                     placeholder="0"
+                    className={formErrors.trialDays ? "border-red-500" : ""}
                   />
+                  {formErrors.trialDays && <p className="text-sm text-red-500">{formErrors.trialDays}</p>}
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
+                
                 <div className="space-y-2">
                   <Label htmlFor="ctaText">Call-to-Action Text</Label>
                   <Input
@@ -679,18 +787,6 @@ function PlansTabContent() {
                     value={formData.ctaText}
                     onChange={(e) => setFormData(prev => ({ ...prev, ctaText: e.target.value }))}
                     placeholder="e.g., Get Started, Subscribe Now"
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="sortOrder">Sort Order</Label>
-                  <Input
-                    id="sortOrder"
-                    type="number"
-                    min="0"
-                    value={formData.sortOrder}
-                    onChange={(e) => setFormData(prev => ({ ...prev, sortOrder: parseInt(e.target.value) || 0 }))}
-                    placeholder="0"
                   />
                 </div>
               </div>
@@ -863,53 +959,87 @@ function PlansTabContent() {
                 {formErrors.description && <p className="text-sm text-red-500">{formErrors.description}</p>}
               </div>
 
-              <div className="grid grid-cols-4 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="edit-price">Price *</Label>
-                  <Input
-                    id="edit-price"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={formData.price}
-                    onChange={(e) => setFormData(prev => ({ ...prev, price: parseFloat(e.target.value) || 0 }))}
-                    className={formErrors.price ? "border-red-500" : ""}
-                  />
-                  {formErrors.price && <p className="text-sm text-red-500">{formErrors.price}</p>}
+              <div className="space-y-4">
+                <h4 className="text-lg font-medium">Grade Range *</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-minGrade">Minimum Grade</Label>
+                    <Input
+                      id="edit-minGrade"
+                      type="number"
+                      min="1"
+                      max="12"
+                      value={formData.minGrade}
+                      onChange={(e) => setFormData(prev => ({ ...prev, minGrade: e.target.value }))}
+                      placeholder="1"
+                      className={formErrors.minGrade ? "border-red-500" : ""}
+                    />
+                    {formErrors.minGrade && <p className="text-sm text-red-500">{formErrors.minGrade}</p>}
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-maxGrade">Maximum Grade</Label>
+                    <Input
+                      id="edit-maxGrade"
+                      type="number"
+                      min="1"
+                      max="12"
+                      value={formData.maxGrade}
+                      onChange={(e) => setFormData(prev => ({ ...prev, maxGrade: e.target.value }))}
+                      placeholder="12"
+                      className={formErrors.maxGrade ? "border-red-500" : ""}
+                    />
+                    {formErrors.maxGrade && <p className="text-sm text-red-500">{formErrors.maxGrade}</p>}
+                  </div>
                 </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="edit-interval">Billing Interval</Label>
-                  <Select
-                    value={formData.interval}
-                    onValueChange={(value: "MONTHLY" | "QUARTERLY" | "YEARLY") => 
-                      setFormData(prev => ({ ...prev, interval: value }))
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="MONTHLY">Monthly</SelectItem>
-                      <SelectItem value="QUARTERLY">Quarterly</SelectItem>
-                      <SelectItem value="YEARLY">Yearly</SelectItem>
-                    </SelectContent>
-                  </Select>
+              </div>
+
+              <div className="space-y-4">
+                <h4 className="text-lg font-medium">Pricing (Provide at least one) *</h4>
+                {formErrors.pricing && <p className="text-sm text-red-500">{formErrors.pricing}</p>}
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-monthlyPrice">Monthly Price</Label>
+                    <Input
+                      id="edit-monthlyPrice"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formData.monthlyPrice}
+                      onChange={(e) => setFormData(prev => ({ ...prev, monthlyPrice: e.target.value }))}
+                      placeholder="0.00"
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-termPrice">Term Price</Label>
+                    <Input
+                      id="edit-termPrice"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formData.termPrice}
+                      onChange={(e) => setFormData(prev => ({ ...prev, termPrice: e.target.value }))}
+                      placeholder="0.00"
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-yearlyPrice">Yearly Price</Label>
+                    <Input
+                      id="edit-yearlyPrice"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formData.yearlyPrice}
+                      onChange={(e) => setFormData(prev => ({ ...prev, yearlyPrice: e.target.value }))}
+                      placeholder="0.00"
+                    />
+                  </div>
                 </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="edit-maxStudents">Max Students *</Label>
-                  <Input
-                    id="edit-maxStudents"
-                    type="number"
-                    min="1"
-                    value={formData.maxStudents}
-                    onChange={(e) => setFormData(prev => ({ ...prev, maxStudents: parseInt(e.target.value) || 1 }))}
-                    className={formErrors.maxStudents ? "border-red-500" : ""}
-                  />
-                  {formErrors.maxStudents && <p className="text-sm text-red-500">{formErrors.maxStudents}</p>}
-                </div>
-                
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="edit-trialDays">Trial Days</Label>
                   <Input
@@ -917,12 +1047,13 @@ function PlansTabContent() {
                     type="number"
                     min="0"
                     value={formData.trialDays}
-                    onChange={(e) => setFormData(prev => ({ ...prev, trialDays: parseInt(e.target.value) || 0 }))}
+                    onChange={(e) => setFormData(prev => ({ ...prev, trialDays: e.target.value }))}
+                    placeholder="0"
+                    className={formErrors.trialDays ? "border-red-500" : ""}
                   />
+                  {formErrors.trialDays && <p className="text-sm text-red-500">{formErrors.trialDays}</p>}
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
+                
                 <div className="space-y-2">
                   <Label htmlFor="edit-ctaText">Call-to-Action Text</Label>
                   <Input
@@ -930,17 +1061,6 @@ function PlansTabContent() {
                     value={formData.ctaText}
                     onChange={(e) => setFormData(prev => ({ ...prev, ctaText: e.target.value }))}
                     placeholder="e.g., Get Started, Subscribe Now"
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="edit-sortOrder">Sort Order</Label>
-                  <Input
-                    id="edit-sortOrder"
-                    type="number"
-                    min="0"
-                    value={formData.sortOrder}
-                    onChange={(e) => setFormData(prev => ({ ...prev, sortOrder: parseInt(e.target.value) || 0 }))}
                   />
                 </div>
               </div>

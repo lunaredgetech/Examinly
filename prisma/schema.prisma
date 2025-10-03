@@ -41,9 +41,9 @@ enum SubscriptionStatus {
   TRIAL
 }
 
-enum PlanInterval {
+enum BillingPeriod {
   MONTHLY
-  QUARTERLY
+  PER_TERM
   YEARLY
 }
 
@@ -142,6 +142,7 @@ model User {
   studentParentSettings ParentStudentSetting[] @relation("ParentStudentSetting_student")
   class         Class?    @relation(fields: [classId], references: [id])
   classId       String?
+  subscriptionsAsStudent Subscription[] @relation("StudentSubscriptions")
   
   // Exam relations
   examResults   ExamResult[]
@@ -735,13 +736,14 @@ model SubscriptionPlan {
   id              String        @id @default(cuid())
   name            String        // e.g., "Basic Monthly", "Premium Yearly"
   description     String?
-  interval        PlanInterval  // MONTHLY, QUARTERLY, YEARLY
-  intervalCount   Int           @default(1) // e.g., every 3 months
-  price           Decimal       @db.Decimal(10, 2)
+  minGrade        Int
+  maxGrade        Int
+  monthlyPrice    Decimal?      @db.Decimal(10, 2)
+  termPrice       Decimal?      @db.Decimal(10, 2)
+  yearlyPrice     Decimal?      @db.Decimal(10, 2)
   currency        String        @default("KES")
 
   // Features
-  maxStudents     Int           @default(1) // Maximum students allowed
   examAccess      Boolean       @default(true)
   studyMaterialAccess Boolean   @default(true)
   practiceTestAccess Boolean    @default(false)
@@ -776,6 +778,10 @@ model SubscriptionPlan {
 model Subscription {
   id              String              @id @default(cuid())
   status          SubscriptionStatus  @default(TRIAL)
+  billingPeriod   BillingPeriod
+  amount          Decimal             @db.Decimal(10, 2)
+  currency        String              @default("KES")
+  gradeLevel      Int
 
   // Stripe integration
   stripeCustomerId      String?
@@ -799,12 +805,14 @@ model Subscription {
   planId               String
   parent               User             @relation("ParentSubscriptions", fields: [parentId], references: [id])
   parentId             String
+  student              User             @relation("StudentSubscriptions", fields: [studentId], references: [id])
+  studentId            String
 
   // Billing history
   invoices             Invoice[]
   payments             Payment[]
 
-  @@unique([parentId]) // One active subscription per parent
+  @@unique([parentId, studentId])
 }
 
 model Invoice {

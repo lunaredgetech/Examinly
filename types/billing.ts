@@ -1,5 +1,17 @@
 import { Prisma } from '@prisma/client'
 
+export type BillingPeriod = 'MONTHLY' | 'PER_TERM' | 'YEARLY'
+
+export interface PlanPricingOption {
+  period: BillingPeriod
+  amount: number
+}
+
+export interface PlanGradeRange {
+  min: number
+  max: number
+}
+
 // =============================================
 // SUBSCRIPTION PLAN TYPES
 // =============================================
@@ -15,11 +27,9 @@ export type SubscriptionPlanWithSubscriptions = Prisma.SubscriptionPlanGetPayloa
 export interface CreateSubscriptionPlanData {
   name: string
   description?: string
-  interval: 'MONTHLY' | 'QUARTERLY' | 'YEARLY'
-  intervalCount?: number
-  price: number
+  gradeRange: PlanGradeRange
+  pricing: Partial<Record<BillingPeriod, number | null>>
   currency?: string
-  maxStudents?: number
   examAccess?: boolean
   studyMaterialAccess?: boolean
   practiceTestAccess?: boolean
@@ -185,13 +195,19 @@ export interface BillingDashboardData {
 }
 
 export interface SubscriptionUsage {
-  studentsUsed: number
-  studentsLimit: number
-  examsAccessible: boolean
-  studyMaterialsAccessible: boolean
-  practiceTestsAccessible: boolean
-  prioritySupportAvailable: boolean
-  advancedAnalyticsAvailable: boolean
+  studentId: string
+  studentName: string
+  gradeLevel: number
+  billingPeriod: BillingPeriod
+  periodEndsOn: Date | null
+  trialEndsOn: Date | null
+  features: {
+    examAccess: boolean
+    studyMaterialAccess: boolean
+    practiceTestAccess: boolean
+    prioritySupport: boolean
+    advancedAnalytics: boolean
+  }
 }
 
 // =============================================
