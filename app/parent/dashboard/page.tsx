@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { SubscriptionStatus } from "@/components/common/subscription-status"
 import StudentSettingsControl from "@/components/parent/student-settings-control"
+import { AddStudentDialog } from "@/components/parent/add-student-dialog"
 
 // Types
 interface Student {
@@ -70,6 +71,30 @@ export default function ParentDashboard() {
   const [students, setStudents] = useState<Student[]>([])
   const [selectedTab, setSelectedTab] = useState("overview")
   const [loading, setLoading] = useState(true)
+
+  // Function to load students data
+  const loadStudents = async () => {
+    try {
+      const stRes = await fetch('/api/parent/students')
+      if (stRes.ok) {
+        const stJson = await stRes.json()
+        setStudents(stJson.students.map((s: any) => ({
+          id: s.id,
+          name: s.name,
+          class: typeof s.class === 'object' ? (s.class?.name ?? 'Unknown') : (s.class ?? 'Unknown'),
+          recentScore: s.recentResult?.percentage ?? 0,
+          averageScore: s.recentResult?.percentage ?? 0,
+          examsCompleted: s.examsCompleted ?? 0,
+          status: s.examsCompleted > 0 ? 'active' : 'inactive',
+          subjects: [],
+          recentActivity: [],
+          avatar: s.avatar,
+        })))
+      }
+    } catch (err) {
+      console.error('Failed to load students', err)
+    }
+  }
 
   // Lazy import hook to avoid SWR dependency on server bundles
   useEffect(() => {
@@ -277,9 +302,14 @@ export default function ParentDashboard() {
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-3">
-                      <Button className="bg-white text-emerald-700 hover:bg-emerald-50">
-                        <Plus className="mr-2 h-4 w-4" /> Add Student
-                      </Button>
+                      <AddStudentDialog 
+                        trigger={
+                          <Button className="bg-white text-emerald-700 hover:bg-emerald-50">
+                            <Plus className="mr-2 h-4 w-4" /> Add Student
+                          </Button>
+                        }
+                        onStudentAdded={loadStudents}
+                      />
                     </div>
                   </div>
                 </CardContent>
@@ -364,9 +394,14 @@ export default function ParentDashboard() {
                       <CardTitle>Your Children</CardTitle>
                       <CardDescription>Overview of your children's performance</CardDescription>
                     </div>
-                    <Button className="bg-emerald-600 hover:bg-emerald-700">
-                      <Plus className="mr-2 h-4 w-4" /> Add Student
-                    </Button>
+                    <AddStudentDialog 
+                      trigger={
+                        <Button className="bg-emerald-600 hover:bg-emerald-700">
+                          <Plus className="mr-2 h-4 w-4" /> Add Student
+                        </Button>
+                      }
+                      onStudentAdded={loadStudents}
+                    />
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-4">

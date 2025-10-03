@@ -7,11 +7,12 @@ const fetcher = (url: string) => fetch(url).then(res => {
 })
 
 export function useParentStudents() {
-  const { data, error } = useSWR('/api/parent/students', fetcher)
+  const { data, error, mutate } = useSWR('/api/parent/students', fetcher)
   return {
     students: data?.students ?? [],
     isLoading: !error && !data,
     isError: error,
+    mutate,
   }
 }
 

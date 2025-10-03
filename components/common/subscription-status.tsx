@@ -192,7 +192,7 @@ export function SubscriptionStatus({
           
           <div className="flex items-center justify-between mt-3">
             <div className="text-sm text-muted-foreground">
-              {formatCurrency(subscription.plan.price, subscription.plan.currency)} per {subscription.plan.interval.toLowerCase()}
+              {formatCurrency(subscription.plan.price, subscription.plan.currency)} per {subscription.plan.interval?.toLowerCase() || 'period'}
             </div>
             <div className="text-xs text-muted-foreground">
               {subscription.daysLeft > 0 && (
@@ -234,7 +234,7 @@ export function SubscriptionStatus({
         <div>
           <h3 className="font-medium text-lg">{subscription.plan.name}</h3>
           <p className="text-muted-foreground">
-            {formatCurrency(subscription.plan.price, subscription.plan.currency)} per {subscription.plan.interval.toLowerCase()}
+            {formatCurrency(subscription.plan.price, subscription.plan.currency)} per {subscription.plan.interval?.toLowerCase() || 'period'}
           </p>
         </div>
 

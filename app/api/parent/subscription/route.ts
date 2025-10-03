@@ -79,6 +79,34 @@ export async function GET(request: NextRequest) {
       }
     })
 
+    // Helper function to get price based on billing period
+    const getPriceForPeriod = (plan: typeof subscription.plan, billingPeriod: string) => {
+      switch (billingPeriod) {
+        case 'MONTHLY':
+          return Number(plan.monthlyPrice || 0)
+        case 'PER_TERM':
+          return Number(plan.termPrice || 0)
+        case 'YEARLY':
+          return Number(plan.yearlyPrice || 0)
+        default:
+          return Number(plan.monthlyPrice || 0)
+      }
+    }
+
+    // Helper function to convert billing period to interval string
+    const getIntervalFromBillingPeriod = (billingPeriod: string) => {
+      switch (billingPeriod) {
+        case 'MONTHLY':
+          return 'month'
+        case 'PER_TERM':
+          return 'term'
+        case 'YEARLY':
+          return 'year'
+        default:
+          return 'month'
+      }
+    }
+
     const subscriptionData = {
       ...subscription,
       isActive: isActive || isTrialActive,
@@ -86,6 +114,12 @@ export async function GET(request: NextRequest) {
         Math.ceil((subscription.trialEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)) : 
         subscription.currentPeriodEnd ? 
         Math.ceil((subscription.currentPeriodEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)) : 0,
+      plan: {
+        ...subscription.plan,
+        price: getPriceForPeriod(subscription.plan, subscription.billingPeriod),
+        interval: getIntervalFromBillingPeriod(subscription.billingPeriod),
+        currency: subscription.currency
+      },
       usage: {
         students: {
           current: studentCount,

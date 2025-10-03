@@ -6,9 +6,15 @@ import { Button } from "@/components/ui/button"
 import { User, Trash, Eye } from "lucide-react"
 import { Skeleton } from '@/components/ui/skeleton'
 import { useParentStudents } from '@/hooks/use-parent-data'
+import { AddStudentDialog } from '@/components/parent/add-student-dialog'
 
 export default function StudentsPage() {
-  const { students, isLoading } = useParentStudents()
+  const { students, isLoading, mutate } = useParentStudents()
+
+  const handleStudentAdded = () => {
+    // Refresh the students list
+    mutate()
+  }
 
   return (
     <div className="container mx-auto p-6 space-y-8">
@@ -19,10 +25,7 @@ export default function StudentsPage() {
             View, add, and manage your students
           </p>
         </div>
-        <Button className="w-full md:w-auto">
-          <User className="mr-2 h-4 w-4" />
-          Add New Student
-        </Button>
+        <AddStudentDialog onStudentAdded={handleStudentAdded} />
       </div>
 
       <Tabs defaultValue="active" className="w-full">

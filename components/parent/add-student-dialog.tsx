@@ -1,0 +1,281 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Loader2, User, AlertCircle, CheckCircle2 } from "lucide-react"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+
+interface AddStudentDialogProps {
+  trigger?: React.ReactNode
+  onStudentAdded?: () => void
+}
+
+interface NewStudent {
+  id: string
+  name: string
+  username: string
+  gradeLevel: number
+}
+
+export function AddStudentDialog({ trigger, onStudentAdded }: AddStudentDialogProps) {
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState(false)
+  const [newStudent, setNewStudent] = useState<NewStudent | null>(null)
+  
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    username: "",
+    password: "",
+    gradeLevel: ""
+  })
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setLoading(true)
+
+    try {
+      const response = await fetch("/api/parent/students", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.name,
+          email: formData.email || undefined,
+          username: formData.username,
+          password: formData.password,
+          gradeLevel: formData.gradeLevel ? parseInt(formData.gradeLevel) : undefined
+        })
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to add student")
+      }
+
+      setSuccess(true)
+      setNewStudent(data.student)
+      
+      // Reset form
+      setFormData({
+        name: "",
+        email: "",
+        username: "",
+        password: "",
+        gradeLevel: ""
+      })
+
+      // Refresh the students list
+      if (onStudentAdded) {
+        onStudentAdded()
+      }
+    } catch (err: any) {
+      setError(err.message || "Failed to add student")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleClose = () => {
+    setOpen(false)
+    setError(null)
+    setSuccess(false)
+    setNewStudent(null)
+    setFormData({
+      name: "",
+      email: "",
+      username: "",
+      password: "",
+      gradeLevel: ""
+    })
+  }
+
+  const handleSubscriptionSetup = () => {
+    handleClose()
+    router.push(`/parent/billing?studentId=${newStudent?.id}`)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        {trigger || (
+          <Button>
+            <User className="mr-2 h-4 w-4" />
+            Add New Student
+          </Button>
+        )}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[500px] max-h-[90vh] flex flex-col p-0">
+        <DialogHeader className="px-6 pt-6 pb-2">
+          <DialogTitle>Add New Student</DialogTitle>
+          <DialogDescription>
+            Create a new student account for your child
+          </DialogDescription>
+        </DialogHeader>
+
+        {success && newStudent ? (
+          <div className="space-y-4 px-6 py-4 overflow-y-auto">
+            <Alert className="border-green-200 bg-green-50">
+              <CheckCircle2 className="h-4 w-4 text-green-600" />
+              <AlertDescription className="text-green-800">
+                Student <strong>{newStudent.name}</strong> has been added successfully!
+              </AlertDescription>
+            </Alert>
+
+            <div className="space-y-2 p-4 bg-muted rounded-lg">
+              <h4 className="font-medium">Student Credentials</h4>
+              <div className="text-sm space-y-1">
+                <p><span className="font-medium">Username:</span> {newStudent.username}</p>
+                <p className="text-muted-foreground">Please save these credentials for the student</p>
+              </div>
+            </div>
+
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription className="text-sm">
+                <strong>Next Step:</strong> Select a subscription plan for {newStudent.name} to access exams and study materials.
+              </AlertDescription>
+            </Alert>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6">
+            <div className="space-y-4 py-4">
+              {error && (
+                <Alert variant="destructive" className="py-2">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription className="text-sm">{error}</AlertDescription>
+                </Alert>
+              )}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="name" className="text-sm">Student Name *</Label>
+                <Input
+                  id="name"
+                  placeholder="John Doe"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  required
+                  disabled={loading}
+                  className="h-9"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="email" className="text-sm">Email (Optional)</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="student@example.com"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  disabled={loading}
+                  className="h-9"
+                />
+                <p className="text-xs text-muted-foreground">
+                  For account recovery
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="username" className="text-sm">Username *</Label>
+                <Input
+                  id="username"
+                  placeholder="johndoe"
+                  value={formData.username}
+                  onChange={(e) => setFormData({ ...formData, username: e.target.value.toLowerCase().replace(/\s/g, '') })}
+                  required
+                  disabled={loading}
+                  className="h-9"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Used for login
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="password" className="text-sm">Password *</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder="••••••••"
+                  value={formData.password}
+                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                  required
+                  minLength={6}
+                  disabled={loading}
+                  className="h-9"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Minimum 6 characters
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="gradeLevel" className="text-sm">Grade Level *</Label>
+                <Select
+                  value={formData.gradeLevel}
+                  onValueChange={(value) => setFormData({ ...formData, gradeLevel: value })}
+                  disabled={loading}
+                >
+                  <SelectTrigger id="gradeLevel" className="h-9">
+                    <SelectValue placeholder="Select grade level" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map((grade) => (
+                      <SelectItem key={grade} value={grade.toString()}>
+                        Grade {grade}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  For grade-appropriate content
+                </p>
+              </div>
+            </div>
+          </form>
+        )}
+        
+        {/* Footer section - always visible */}
+        {success && newStudent ? (
+          <div className="px-6 py-4 border-t bg-muted/30">
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Button variant="outline" onClick={handleClose} className="w-full sm:w-auto">
+                Add Another Student
+              </Button>
+              <Button onClick={handleSubscriptionSetup} className="w-full sm:w-auto">
+                Choose Subscription Plan
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="px-6 py-4 border-t bg-muted/30">
+            <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
+              <Button type="button" variant="outline" onClick={handleClose} disabled={loading} className="w-full sm:w-auto">
+                Cancel
+              </Button>
+              <Button 
+                type="submit" 
+                disabled={loading || !formData.name || !formData.username || !formData.password || !formData.gradeLevel}
+                onClick={handleSubmit}
+                className="w-full sm:w-auto"
+              >
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Add Student
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}

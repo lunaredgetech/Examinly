@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Get user's current subscription
-    const subscription = await prisma.subscription.findUnique({
+    const subscription = await prisma.subscription.findFirst({
       where: {
         parentId: session.user.id
       },
@@ -44,11 +44,27 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Get the price based on billing period
+    const getPriceForPeriod = (billingPeriod: string) => {
+      switch (billingPeriod) {
+        case 'MONTHLY':
+          return Number(subscription.plan.monthlyPrice || 0)
+        case 'PER_TERM':
+          return Number(subscription.plan.termPrice || 0)
+        case 'YEARLY':
+          return Number(subscription.plan.yearlyPrice || 0)
+        default:
+          return Number(subscription.plan.monthlyPrice || 0)
+      }
+    }
+
+    const renewalPrice = getPriceForPeriod(subscription.billingPeriod)
+
     // Validate payment request with the current plan amount
     const validation = await ServerPaymentValidator.validatePaymentRequest(
       phoneNumber,
       subscription.plan.id,
-      Number(subscription.plan.price)
+      renewalPrice
     )
 
     if (!validation.isValid) {
@@ -62,8 +78,8 @@ export async function POST(request: NextRequest) {
     const payment = await prisma.payment.create({
       data: {
         subscriptionId: subscription.id,
-        amount: subscription.plan.price,
-        currency: subscription.plan.currency,
+        amount: renewalPrice,
+        currency: subscription.currency,
         status: "PENDING",
         paymentMethod: "MPESA",
         description: `Renewal for ${subscription.plan.name} subscription`,
@@ -80,7 +96,7 @@ export async function POST(request: NextRequest) {
     // Initiate M-Pesa STK Push for renewal
     const stkResponse = await mpesaService.initiateSubscriptionPayment(
       validation.formattedPhone || phoneNumber,
-      Number(subscription.plan.price),
+      renewalPrice,
       subscription.id,
       `${subscription.plan.name} (Renewal)`
     )
