@@ -102,13 +102,49 @@ export async function POST(request: NextRequest) {
           throw new Error(`Username "${student.username}" already exists for this parent`)
         }
 
-        // Find class
-        const classRecord = await tx.class.findFirst({
-          where: { name: student.classId },
+        // Find or create class based on the provided classId (which could be grade ID or class ID)
+        let classRecord = await tx.class.findUnique({
+          where: { id: student.classId },
         })
 
+        // If not found by ID, try to find by name (backward compatibility)
         if (!classRecord) {
-          throw new Error(`Class "${student.classId}" not found`)
+          classRecord = await tx.class.findFirst({
+            where: { name: student.classId },
+          })
+        }
+
+        // If still not found, check if it's a grade ID and create/find a default class
+        if (!classRecord) {
+          const grade = await tx.grade.findUnique({
+            where: { id: student.classId },
+          })
+
+          if (grade) {
+            // Try to find existing default class for this grade
+            classRecord = await tx.class.findFirst({
+              where: {
+                gradeId: grade.id,
+                name: grade.name, // Use grade name as class name
+              },
+            })
+
+            // If no default class exists, create one
+            if (!classRecord) {
+              classRecord = await tx.class.create({
+                data: {
+                  name: grade.name,
+                  level: grade.name,
+                  curriculum: grade.curriculum,
+                  gradeId: grade.id,
+                },
+              })
+            }
+          }
+        }
+
+        if (!classRecord) {
+          throw new Error(`Grade/Class with ID "${student.classId}" not found. Please select a valid grade from the dropdown.`)
         }
 
         const hashedStudentPassword = await bcrypt.hash(student.password, 12)
