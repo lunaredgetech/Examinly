@@ -6,18 +6,31 @@ import { Check, Star, ArrowRight, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+
+interface PricingOption {
+  period: 'MONTHLY' | 'PER_TERM' | 'YEARLY'
+  amount: number
+  label: string
+}
 
 interface Plan {
   id: string
   name: string
   description: string
-  price: number
+  minGrade?: number
+  maxGrade?: number
+  gradeRange?: string
+  monthlyPrice?: number | null
+  termPrice?: number | null
+  yearlyPrice?: number | null
+  pricingOptions: PricingOption[]
   currency: string
-  period: string
   popular: boolean
   features: string[]
-  limitations: string[]
+  limitations?: string[]
   cta: string
+  trialDays?: number
 }
 
 interface PlanSelectionProps {
@@ -30,89 +43,33 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
   const [plans, setPlans] = useState<Plan[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-
-  // Fallback plans for when API is not available
-  const fallbackPlans: Plan[] = [
-    {
-      id: "free",
-      name: "Free Trial",
-      price: 0,
-      currency: "KES",
-      period: "14 days",
-      description: "Perfect for trying out the platform. No payment required.",
-      popular: false,
-      features: [
-        "Limited access to all features",
-        "Up to 5 students",
-        "Basic exam templates",
-        "Email support",
-        "Standard security features",
-      ],
-      limitations: [
-        "Trial expires after 14 days",
-        "Some advanced features locked",
-      ],
-      cta: "Start Free Trial"
-    },
-    {
-      id: "per-term",
-      name: "Per Term",
-      price: 3800,
-      currency: "KES",
-      period: "3 months",
-      description: "Ideal for short-term academic periods.",
-      popular: true,
-      features: [
-        "Full platform access",
-        "Unlimited students",
-        "Advanced exam tools",
-        "Priority support",
-        "Full security suite",
-        "Custom branding",
-        "Analytics & reports",
-      ],
-      limitations: [],
-      cta: "Select Per Term"
-    },
-    {
-      id: "yearly",
-      name: "Yearly",
-      price: 12900,
-      currency: "KES",
-      period: "12 months",
-      description: "Best value for full academic year.",
-      popular: false,
-      features: [
-        "Everything in Per Term",
-        "Advanced analytics",
-        "Custom integrations",
-        "Dedicated support",
-        "Training sessions",
-        "API access",
-        "White-label options",
-      ],
-      limitations: [],
-      cta: "Select Yearly"
-    }
-  ]
+  const [selectedPeriod, setSelectedPeriod] = useState<'MONTHLY' | 'PER_TERM' | 'YEARLY'>('PER_TERM')
 
   useEffect(() => {
     const fetchPlans = async () => {
       try {
         setLoading(true)
-        const response = await fetch('/api/subscription-plans')
+        const response = await fetch('/api/subscription-plans', {
+          // Enable caching for better performance
+          next: { revalidate: 3600 } // Cache for 1 hour
+        })
         
         if (!response.ok) {
           throw new Error('Failed to fetch subscription plans')
         }
         
         const data = await response.json()
-        setPlans(data.plans || [])
-        setError(null)
+        
+        if (data.success && Array.isArray(data.plans)) {
+          setPlans(data.plans)
+          setError(null)
+        } else {
+          throw new Error('Invalid response format')
+        }
       } catch (err) {
         console.error('Error fetching plans:', err)
-        setError('Failed to load plans')
-        setPlans(fallbackPlans)
+        setError('Failed to load subscription plans. Please refresh the page.')
+        setPlans([])
       } finally {
         setLoading(false)
       }
@@ -120,6 +77,31 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
 
     fetchPlans()
   }, [])
+
+  // Get available billing periods from all plans
+  const availablePeriods = Array.from(
+    new Set(
+      plans.flatMap(plan => 
+        plan.pricingOptions?.map(opt => opt.period) || []
+      )
+    )
+  ) as ('MONTHLY' | 'PER_TERM' | 'YEARLY')[]
+
+  // Helper function to get price for selected period
+  const getPriceForPeriod = (plan: Plan) => {
+    const option = plan.pricingOptions?.find(opt => opt.period === selectedPeriod)
+    return option?.amount || 0
+  }
+
+  // Helper function to get period label
+  const getPeriodLabel = () => {
+    switch (selectedPeriod) {
+      case 'MONTHLY': return 'month'
+      case 'PER_TERM': return 'term'
+      case 'YEARLY': return 'year'
+      default: return 'period'
+    }
+  }
 
   if (loading) {
     return (
@@ -140,6 +122,27 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
     )
   }
 
+  if (error || plans.length === 0) {
+    return (
+      <div className="py-12">
+        <div className="text-center mb-12">
+          <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">
+            Choose Your Plan
+          </h2>
+          <p className="text-red-600 dark:text-red-400 max-w-2xl mx-auto">
+            {error || 'No plans available at the moment.'}
+          </p>
+          <Button 
+            onClick={() => window.location.reload()} 
+            className="mt-4"
+          >
+            Reload Plans
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="py-12">
       <div className="text-center mb-12">
@@ -149,15 +152,36 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
         <p className="text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
           Select the perfect plan for your needs. You can always upgrade or downgrade later.
         </p>
-        {error && (
-          <p className="text-sm text-amber-600 mt-2">
-            Note: Using cached pricing data. Please refresh if plans seem outdated.
-          </p>
-        )}
       </div>
 
+      {/* Billing Period Selector */}
+      {availablePeriods.length > 1 && (
+        <div className="flex justify-center mb-8">
+          <Tabs value={selectedPeriod} onValueChange={(value) => setSelectedPeriod(value as any)}>
+            <TabsList>
+              {availablePeriods.includes('MONTHLY') && (
+                <TabsTrigger value="MONTHLY">Monthly</TabsTrigger>
+              )}
+              {availablePeriods.includes('PER_TERM') && (
+                <TabsTrigger value="PER_TERM">Per Term</TabsTrigger>
+              )}
+              {availablePeriods.includes('YEARLY') && (
+                <TabsTrigger value="YEARLY">Yearly</TabsTrigger>
+              )}
+            </TabsList>
+          </Tabs>
+        </div>
+      )}
+
   <div className="grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
-        {plans.map((plan) => (
+        {plans.map((plan) => {
+          const currentPrice = getPriceForPeriod(plan)
+          const hasPricingForPeriod = plan.pricingOptions?.some(opt => opt.period === selectedPeriod)
+          
+          // Skip plans that don't have pricing for the selected period
+          if (!hasPricingForPeriod) return null
+
+          return (
           <motion.div
             key={plan.id}
             initial={{ opacity: 0, y: 20 }}
@@ -187,14 +211,26 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
                 <CardTitle className="text-xl font-semibold">{plan.name}</CardTitle>
                 <CardDescription className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                   {plan.description}
+                  {plan.gradeRange && (
+                    <span className="block text-xs mt-1 text-blue-600 dark:text-blue-400 font-medium">
+                      {plan.gradeRange}
+                    </span>
+                  )}
                 </CardDescription>
                 <div className="mt-4">
                   <div className="flex items-baseline justify-center">
                     <span className="text-3xl font-bold text-gray-900 dark:text-white">
-                      {plan.price === 0 ? 'Free' : `KSH ${plan.price.toLocaleString()}`}
+                      {currentPrice === 0 ? 'Free' : `KSH ${currentPrice.toLocaleString()}`}
                     </span>
-                    <span className="text-gray-600 dark:text-gray-400 ml-2">{plan.price === 0 ? '' : ` / ${plan.period}`}</span>
+                    <span className="text-gray-600 dark:text-gray-400 ml-2">
+                      {currentPrice === 0 ? '' : ` / ${getPeriodLabel()}`}
+                    </span>
                   </div>
+                  {plan.trialDays && plan.trialDays > 0 && (
+                    <p className="text-xs text-green-600 dark:text-green-400 mt-1">
+                      {plan.trialDays} day free trial included
+                    </p>
+                  )}
                 </div>
               </CardHeader>
 
@@ -216,7 +252,7 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
                   </ul>
                 </div>
 
-                {plan.limitations.length > 0 && (
+                {plan.limitations && plan.limitations.length > 0 && (
       <div className="space-y-3 pt-4 border-t border-gray-200 dark:border-gray-800">
                     <h4 className="font-semibold text-amber-600">
                       Limitations:
@@ -241,8 +277,6 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
                       ? 'bg-green-600 hover:bg-green-700'
                       : plan.popular
                       ? 'bg-blue-600 hover:bg-blue-700'
-                      : plan.id === 'free'
-                      ? 'bg-emerald-600 hover:bg-emerald-700'
                       : 'bg-gray-900 hover:bg-gray-800'
                   }`}
                   size="lg"
@@ -262,7 +296,8 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
               </CardContent>
             </Card>
           </motion.div>
-        ))}
+          )
+        })}
       </div>
 
       <div className="text-center mt-12 max-w-3xl mx-auto space-y-4">

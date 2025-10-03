@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 interface PlanFeature {
   name: string
@@ -26,14 +27,29 @@ interface PlanFeature {
   icon?: React.ComponentType<{ className?: string }>
 }
 
+interface PricingOption {
+  period: 'MONTHLY' | 'PER_TERM' | 'YEARLY'
+  amount: number
+  label: string
+}
+
+interface SubscribedStudent {
+  studentId: string
+  studentName: string
+  billingPeriod: 'MONTHLY' | 'PER_TERM' | 'YEARLY'
+  status: string
+}
+
 interface SubscriptionPlan {
   id: string
   name: string
   description: string
-  price: number
+  gradeRange: {
+    min: number
+    max: number
+  }
+  pricingOptions: PricingOption[]
   currency: string
-  interval: string
-  maxStudents: number
   examAccess: boolean
   studyMaterialAccess: boolean
   practiceTestAccess: boolean
@@ -41,14 +57,13 @@ interface SubscriptionPlan {
   advancedAnalytics: boolean
   trialDays: number
   isPopular: boolean
-  isCurrent: boolean
-  isUpgrade: boolean
-  isDowngrade: boolean
   features: string[]
+  customFeatures?: any[]
+  subscribedStudents: SubscribedStudent[]
 }
 
 interface PlanSelectionProps {
-  onPlanSelect: (planId: string) => void
+  onPlanSelect: (planId: string, billingPeriod: 'MONTHLY' | 'PER_TERM' | 'YEARLY') => void
   currentPlanId?: string
   loading?: boolean
 }
@@ -61,11 +76,15 @@ export function PlanSelection({
   const [plans, setPlans] = useState<SubscriptionPlan[]>([])
   const [plansLoading, setPlansLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [selectedPeriod, setSelectedPeriod] = useState<'MONTHLY' | 'PER_TERM' | 'YEARLY'>('PER_TERM')
 
   useEffect(() => {
     const fetchPlans = async () => {
       try {
-        const response = await fetch("/api/parent/subscription-plans")
+        const response = await fetch("/api/parent/subscription-plans", {
+          // Enable caching for better performance
+          next: { revalidate: 3600 } // Cache for 1 hour
+        })
         if (response.ok) {
           const data = await response.json()
           setPlans(data)
@@ -83,17 +102,32 @@ export function PlanSelection({
     fetchPlans()
   }, [])
 
+  // Get available billing periods from all plans
+  const availablePeriods = Array.from(
+    new Set(
+      plans.flatMap(plan => 
+        plan.pricingOptions?.map(opt => opt.period) || []
+      )
+    )
+  ) as ('MONTHLY' | 'PER_TERM' | 'YEARLY')[]
+
+  // Helper function to get price for selected period
+  const getPriceForPeriod = (plan: SubscriptionPlan) => {
+    const option = plan.pricingOptions?.find(opt => opt.period === selectedPeriod)
+    return option?.amount || 0
+  }
+
   const formatCurrency = (amount: number, currency: string) => {
     return new Intl.NumberFormat('en-KE', {
       style: 'currency',
       currency: currency,
-      minimumFractionDigits: 2
+      minimumFractionDigits: 0
     }).format(amount)
   }
 
   const getPlanFeatures = (plan: SubscriptionPlan): PlanFeature[] => [
     {
-      name: `${plan.maxStudents} student${plan.maxStudents > 1 ? 's' : ''}`,
+      name: `Grades ${plan.gradeRange.min}-${plan.gradeRange.max}`,
       included: true,
       icon: Users
     },
@@ -125,15 +159,14 @@ export function PlanSelection({
   ]
 
   const getButtonText = (plan: SubscriptionPlan) => {
-    if (plan.isCurrent) return "Current Plan"
-    if (plan.trialDays > 0 && !currentPlanId) return `Start ${plan.trialDays}-Day Trial`
-    if (plan.isUpgrade) return "Upgrade"
-    if (plan.isDowngrade) return "Downgrade"
+    const isCurrentlySubscribed = plan.subscribedStudents.length > 0
+    if (isCurrentlySubscribed) return "Manage Subscriptions"
+    if (plan.trialDays > 0) return `Start ${plan.trialDays}-Day Trial`
     return "Select Plan"
   }
 
   const getButtonVariant = (plan: SubscriptionPlan) => {
-    if (plan.isCurrent) return "outline"
+    if (plan.subscribedStudents.length > 0) return "outline"
     if (plan.isPopular) return "default"
     return "outline"
   }
@@ -174,23 +207,47 @@ export function PlanSelection({
       <div className="text-center space-y-2">
         <h2 className="text-2xl font-bold dark:text-slate-100">Choose Your Plan</h2>
         <p className="text-muted-foreground dark:text-slate-300">
-          Select the perfect subscription plan for your family's educational needs
+          Select the perfect subscription plan for your students' educational needs
         </p>
       </div>
+
+      {/* Billing Period Selector */}
+      {availablePeriods.length > 1 && (
+        <div className="flex justify-center mb-8">
+          <Tabs value={selectedPeriod} onValueChange={(value) => setSelectedPeriod(value as any)}>
+            <TabsList>
+              {availablePeriods.includes('MONTHLY') && (
+                <TabsTrigger value="MONTHLY">Monthly</TabsTrigger>
+              )}
+              {availablePeriods.includes('PER_TERM') && (
+                <TabsTrigger value="PER_TERM">Per Term</TabsTrigger>
+              )}
+              {availablePeriods.includes('YEARLY') && (
+                <TabsTrigger value="YEARLY">Yearly</TabsTrigger>
+              )}
+            </TabsList>
+          </Tabs>
+        </div>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {plans.map((plan) => {
           const features = getPlanFeatures(plan)
-          const isRecommended = plan.isPopular || (!currentPlanId && plans.length > 1 && plans.indexOf(plan) === 1)
+          const currentPrice = getPriceForPeriod(plan)
+          const hasPricingForPeriod = plan.pricingOptions?.some(opt => opt.period === selectedPeriod)
+          const hasSubscribedStudents = plan.subscribedStudents.length > 0
+          
+          // Skip plans that don't have pricing for the selected period
+          if (!hasPricingForPeriod) return null
           
           return (
             <Card 
               key={plan.id} 
               className={`relative dark:bg-slate-900 dark:border-slate-700 ${
-                isRecommended ? 'border-emerald-500 dark:border-emerald-500 shadow-lg dark:shadow-emerald-500/20 scale-105' : ''
-              } ${plan.isCurrent ? 'border-green-500 dark:border-green-400 bg-green-50/50 dark:bg-green-900/20' : ''}`}
+                plan.isPopular ? 'border-emerald-500 dark:border-emerald-500 shadow-lg dark:shadow-emerald-500/20 scale-105' : ''
+              } ${hasSubscribedStudents ? 'border-green-500 dark:border-green-400 bg-green-50/50 dark:bg-green-900/20' : ''}`}
             >
-              {isRecommended && (
+              {plan.isPopular && (
                 <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
                   <Badge className="bg-emerald-500 dark:bg-emerald-500 text-white dark:text-white px-3 py-1 shadow-md">
                     <Star className="h-3 w-3 mr-1" />
@@ -199,41 +256,60 @@ export function PlanSelection({
                 </div>
               )}
 
-              {plan.isCurrent && (
+              {hasSubscribedStudents && (
                 <div className="absolute -top-3 right-4">
                   <Badge variant="default" className="bg-green-500 dark:bg-green-500 text-white">
                     <Check className="h-3 w-3 mr-1" />
-                    Current
+                    {plan.subscribedStudents.length} Student{plan.subscribedStudents.length > 1 ? 's' : ''}
                   </Badge>
                 </div>
               )}
 
-              <CardHeader className={isRecommended ? 'pt-8' : ''}>
+              <CardHeader className={plan.isPopular ? 'pt-8' : ''}>
                 <CardTitle className="flex items-center justify-between">
                   {plan.name}
-                  {plan.trialDays > 0 && !currentPlanId && (
+                  {plan.trialDays > 0 && (
                     <Badge variant="secondary" className="text-xs">
                       <Clock className="h-3 w-3 mr-1" />
                       Free Trial
                     </Badge>
                   )}
                 </CardTitle>
-                <CardDescription>{plan.description}</CardDescription>
+                <CardDescription>
+                  {plan.description}
+                  <span className="block text-xs mt-1 text-blue-600 dark:text-blue-400 font-medium">
+                    Grades {plan.gradeRange.min}-{plan.gradeRange.max}
+                  </span>
+                </CardDescription>
                 
                 <div className="space-y-2">
                   <div className="flex items-baseline gap-1">
                     <span className="text-3xl font-bold">
-                      {formatCurrency(plan.price, plan.currency)}
+                      {formatCurrency(currentPrice, plan.currency)}
                     </span>
                     <span className="text-sm text-muted-foreground">
-                      per {plan.interval.toLowerCase()}
+                      per {selectedPeriod.toLowerCase().replace('_', ' ')}
                     </span>
                   </div>
                   
-                  {plan.trialDays > 0 && !currentPlanId && (
-                    <p className="text-sm text-green-600">
-                      {plan.trialDays} days free, then {formatCurrency(plan.price, plan.currency)}/{plan.interval.toLowerCase()}
+                  {plan.trialDays > 0 && (
+                    <p className="text-sm text-green-600 dark:text-green-400">
+                      {plan.trialDays} days free trial included
                     </p>
+                  )}
+
+                  {hasSubscribedStudents && (
+                    <div className="text-xs text-green-600 dark:text-green-400 space-y-1">
+                      <p className="font-semibold">Subscribed students:</p>
+                      <ul className="list-disc list-inside">
+                        {plan.subscribedStudents.slice(0, 3).map(student => (
+                          <li key={student.studentId}>{student.studentName}</li>
+                        ))}
+                        {plan.subscribedStudents.length > 3 && (
+                          <li>+{plan.subscribedStudents.length - 3} more</li>
+                        )}
+                      </ul>
+                    </div>
                   )}
                 </div>
               </CardHeader>
@@ -276,8 +352,8 @@ export function PlanSelection({
                 <Button
                   className="w-full"
                   variant={getButtonVariant(plan)}
-                  disabled={loading || plan.isCurrent}
-                  onClick={() => onPlanSelect(plan.id)}
+                  disabled={loading}
+                  onClick={() => onPlanSelect(plan.id, selectedPeriod)}
                 >
                   {loading ? (
                     <>
@@ -286,7 +362,7 @@ export function PlanSelection({
                     </>
                   ) : (
                     <>
-                      {!plan.isCurrent && <Zap className="h-4 w-4 mr-2" />}
+                      <Zap className="h-4 w-4 mr-2" />
                       {getButtonText(plan)}
                     </>
                   )}
@@ -298,8 +374,8 @@ export function PlanSelection({
       </div>
 
       <div className="text-center text-sm text-muted-foreground">
-        <p>All plans include secure data storage and regular platform updates.</p>
-        <p>You can change or cancel your subscription at any time.</p>
+        <p>All plans are per student. Each child requires a separate subscription.</p>
+        <p>You can change or cancel subscriptions at any time.</p>
       </div>
     </div>
   )

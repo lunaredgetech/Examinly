@@ -4,44 +4,18 @@ import { prisma } from "@/lib/prisma"
 // GET /api/subscription-plans - Public endpoint for fetching visible subscription plans
 export async function GET() {
   try {
-    // Fetch only active and visible plans, ordered by sortOrder
     const plans = await prisma.subscriptionPlan.findMany({
       where: {
         isActive: true,
         isVisible: true
       },
       orderBy: [
-        { sortOrder: 'asc' },
-        { minGrade: 'asc' }
-      ],
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        minGrade: true,
-        maxGrade: true,
-        monthlyPrice: true,
-        termPrice: true,
-        yearlyPrice: true,
-        currency: true,
-        examAccess: true,
-        studyMaterialAccess: true,
-        practiceTestAccess: true,
-        prioritySupport: true,
-        advancedAnalytics: true,
-        isPopular: true,
-        ctaText: true,
-        marketingFeatures: true,
-        limitations: true,
-        trialDays: true,
-        _count: {
-          select: { subscriptions: true }
-        }
-      }
+        { sortOrder: 'asc' }
+      ]
     })
 
     // Transform the data for frontend consumption
-    const transformedPlans = plans.map(plan => {
+    const transformedPlans = plans.map((plan: any) => {
       // Convert Prisma Decimal to number
       const monthlyPrice = plan.monthlyPrice ? Number(plan.monthlyPrice) : null
       const termPrice = plan.termPrice ? Number(plan.termPrice) : null
@@ -70,7 +44,7 @@ export async function GET() {
         try {
           if (typeof plan.marketingFeatures === 'string') {
             features = JSON.parse(plan.marketingFeatures)
-          } else if (Array.isArray(plan.marketingFeatures) && plan.marketingFeatures.every(item => typeof item === 'string')) {
+          } else if (Array.isArray(plan.marketingFeatures) && plan.marketingFeatures.every((item: any) => typeof item === 'string')) {
             features = plan.marketingFeatures as string[]
           }
         } catch (e) {
@@ -85,7 +59,7 @@ export async function GET() {
         try {
           if (typeof plan.limitations === 'string') {
             limitations = JSON.parse(plan.limitations)
-          } else if (Array.isArray(plan.limitations) && plan.limitations.every(item => typeof item === 'string')) {
+          } else if (Array.isArray(plan.limitations) && plan.limitations.every((item: any) => typeof item === 'string')) {
             limitations = plan.limitations as string[]
           }
         } catch (e) {
@@ -109,8 +83,7 @@ export async function GET() {
         cta: plan.ctaText || `Select ${plan.name}`,
         features: features,
         limitations: limitations,
-        trialDays: plan.trialDays,
-        subscriberCount: plan._count.subscriptions
+        trialDays: plan.trialDays
       }
     })
 

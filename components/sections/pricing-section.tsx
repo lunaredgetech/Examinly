@@ -5,18 +5,30 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ScrollReveal } from "@/components/scroll-reveal"
 import { Button } from "@/components/ui/button"
 import { Check, Loader2 } from "lucide-react"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+
+interface PricingOption {
+  period: 'MONTHLY' | 'PER_TERM' | 'YEARLY'
+  amount: number
+  label: string
+}
 
 interface Plan {
   id: string
   name: string
   description: string
-  price: number
+  minGrade?: number
+  maxGrade?: number
+  gradeRange?: string
+  monthlyPrice?: number | null
+  termPrice?: number | null
+  yearlyPrice?: number | null
+  pricingOptions: PricingOption[]
   currency: string
-  period: string
   popular: boolean
   cta: string
   features: string[]
-  limitations: string[]
+  limitations?: string[]
   trialDays: number
 }
 
@@ -24,6 +36,7 @@ export function PricingSection() {
   const [plans, setPlans] = useState<Plan[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [selectedPeriod, setSelectedPeriod] = useState<'MONTHLY' | 'PER_TERM' | 'YEARLY'>('PER_TERM')
 
   useEffect(() => {
     const fetchPlans = async () => {
@@ -41,70 +54,6 @@ export function PricingSection() {
       } catch (err) {
         console.error('Error fetching plans:', err)
         setError(err instanceof Error ? err.message : 'Failed to load plans')
-        // Fallback to static plans if API fails
-        setPlans([
-          {
-            id: "free",
-            name: "Free Trial",
-            description: "Perfect for trying out the platform.",
-            price: 0,
-            currency: "KES",
-            period: "14 days",
-            features: [
-              "Limited access to all features",
-              "Up to 5 students", 
-              "Basic exam templates",
-              "Email support",
-              "Standard security features",
-            ],
-            cta: "Start Free Trial",
-            popular: false,
-            limitations: [],
-            trialDays: 14
-          },
-          {
-            id: "per-term",
-            name: "Per Term",
-            description: "Ideal for short-term academic periods.",
-            price: 3800,
-            currency: "KES",
-            period: "3 months",
-            features: [
-              "Full platform access",
-              "Unlimited students",
-              "Advanced exam tools",
-              "Priority support",
-              "Full security suite",
-              "Custom branding",
-              "Analytics & reports",
-            ],
-            cta: "Get Per Term",
-            popular: true,
-            limitations: [],
-            trialDays: 7
-          },
-          {
-            id: "yearly",
-            name: "Yearly", 
-            description: "Best value for full academic year.",
-            price: 12900,
-            currency: "KES",
-            period: "12 months",
-            features: [
-              "Everything in Per Term",
-              "Advanced analytics",
-              "Custom integrations",
-              "Dedicated support",
-              "Training sessions",
-              "API access",
-              "White-label options",
-            ],
-            cta: "Get Yearly",
-            popular: false,
-            limitations: [],
-            trialDays: 14
-          },
-        ])
       } finally {
         setLoading(false)
       }
@@ -112,6 +61,31 @@ export function PricingSection() {
 
     fetchPlans()
   }, [])
+
+  // Get available billing periods from all plans
+  const availablePeriods = Array.from(
+    new Set(
+      plans.flatMap(plan => 
+        plan.pricingOptions?.map(opt => opt.period) || []
+      )
+    )
+  ) as ('MONTHLY' | 'PER_TERM' | 'YEARLY')[]
+
+  // Helper function to get price for selected period
+  const getPriceForPeriod = (plan: Plan) => {
+    const option = plan.pricingOptions?.find(opt => opt.period === selectedPeriod)
+    return option?.amount || 0
+  }
+
+  // Helper function to get period label
+  const getPeriodLabel = () => {
+    switch (selectedPeriod) {
+      case 'MONTHLY': return 'month'
+      case 'PER_TERM': return 'term'
+      case 'YEARLY': return 'year'
+      default: return 'period'
+    }
+  }
 
   if (loading) {
     return (
@@ -159,8 +133,34 @@ export function PricingSection() {
           </div>
         </ScrollReveal>
 
+        {/* Billing Period Selector */}
+        {availablePeriods.length > 1 && (
+          <div className="flex justify-center mb-8">
+            <Tabs value={selectedPeriod} onValueChange={(value) => setSelectedPeriod(value as any)}>
+              <TabsList>
+                {availablePeriods.includes('MONTHLY') && (
+                  <TabsTrigger value="MONTHLY">Monthly</TabsTrigger>
+                )}
+                {availablePeriods.includes('PER_TERM') && (
+                  <TabsTrigger value="PER_TERM">Per Term</TabsTrigger>
+                )}
+                {availablePeriods.includes('YEARLY') && (
+                  <TabsTrigger value="YEARLY">Yearly</TabsTrigger>
+                )}
+              </TabsList>
+            </Tabs>
+          </div>
+        )}
+
         <div className="mx-auto grid max-w-5xl grid-cols-1 gap-8 md:grid-cols-3">
-          {plans.map((plan, index) => (
+          {plans.map((plan, index) => {
+            const currentPrice = getPriceForPeriod(plan)
+            const hasPricingForPeriod = plan.pricingOptions?.some(opt => opt.period === selectedPeriod)
+            
+            // Skip plans that don't have pricing for the selected period
+            if (!hasPricingForPeriod) return null
+
+            return (
             <ScrollReveal key={plan.id || index} delay={index * 0.1}>
               <Card
                 className={`h-full flex flex-col relative bg-card dark:bg-slate-900 border-2 shadow-md dark:shadow-xl ${
@@ -180,12 +180,19 @@ export function PricingSection() {
                   <CardTitle className="text-xl font-heading font-semibold text-card-foreground dark:text-slate-100">
                     {plan.name}
                   </CardTitle>
-                  <CardDescription className="text-muted-foreground dark:text-slate-300">{plan.description}</CardDescription>
+                  <CardDescription className="text-muted-foreground dark:text-slate-300">
+                    {plan.description}
+                    {plan.gradeRange && (
+                      <span className="block text-xs mt-1 text-primary dark:text-emerald-400">
+                        {plan.gradeRange}
+                      </span>
+                    )}
+                  </CardDescription>
                   <div className="mt-4">
                     <span className="text-4xl font-bold text-card-foreground dark:text-slate-100">
-                      {plan.price === 0 ? 'Free' : `KSH ${plan.price.toLocaleString()}`}
+                      {currentPrice === 0 ? 'Free' : `KSH ${currentPrice.toLocaleString()}`}
                     </span>
-                    <span className="text-muted-foreground dark:text-slate-400 ml-2">/ {plan.period}</span>
+                    <span className="text-muted-foreground dark:text-slate-400 ml-2">/ {getPeriodLabel()}</span>
                   </div>
                 </CardHeader>
                 <CardContent className="flex-1 flex flex-col">
@@ -209,7 +216,8 @@ export function PricingSection() {
                 </CardContent>
               </Card>
             </ScrollReveal>
-          ))}
+            )
+          })}
         </div>
       </div>
     </section>
