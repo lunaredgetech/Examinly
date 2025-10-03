@@ -2,18 +2,28 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { Role, PlanInterval } from "@prisma/client"
+import { Prisma, Role } from "@prisma/client"
 import { z } from "zod"
 
 // Validation schema for subscription plan creation
 const createPlanSchema = z.object({
   name: z.string().min(1, "Plan name is required"),
   description: z.string().min(1, "Description is required"),
-  interval: z.nativeEnum(PlanInterval),
-  intervalCount: z.number().int().min(1),
-  price: z.number().min(0),
+  gradeRange: z.object({
+    min: z.number().int().min(1).max(12),
+    max: z.number().int().min(1).max(12)
+  }).refine((range) => range.min <= range.max, {
+    message: "Minimum grade must be less than or equal to maximum grade",
+    path: ["min"]
+  }),
+  pricing: z.object({
+    MONTHLY: z.number().min(0).optional().nullable(),
+    PER_TERM: z.number().min(0).optional().nullable(),
+    YEARLY: z.number().min(0).optional().nullable()
+  }).refine((pricing) => Object.values(pricing).some((value) => value !== undefined && value !== null), {
+    message: "At least one billing price must be provided"
+  }),
   currency: z.string().min(3).max(3),
-  maxStudents: z.number().int().min(1),
   examAccess: z.boolean().default(true),
   studyMaterialAccess: z.boolean().default(true),
   practiceTestAccess: z.boolean().default(false),
@@ -27,6 +37,9 @@ const createPlanSchema = z.object({
   limitations: z.array(z.string()).optional(),
   trialDays: z.number().int().min(0).default(0),
 })
+
+const toDecimal = (value?: number | null) =>
+  value !== undefined && value !== null ? new Prisma.Decimal(value) : null
 
 // GET /api/admin/subscription-plans - List all subscription plans
 export async function GET(request: NextRequest) {
@@ -43,9 +56,9 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const search = searchParams.get("search")
     const status = searchParams.get("status") // active, inactive, all
-    const interval = searchParams.get("interval") // MONTHLY, QUARTERLY, YEARLY, all
-    const sortBy = searchParams.get("sortBy") || "createdAt"
-    const sortOrder = searchParams.get("sortOrder") || "desc"
+    const grade = searchParams.get("grade") // filter plans that cover a specific grade level
+    const sortByParam = searchParams.get("sortBy") || "sortOrder"
+    const sortOrderParam = searchParams.get("sortOrder") === "asc" ? "asc" : "desc"
     const page = parseInt(searchParams.get("page") || "1")
     const limit = parseInt(searchParams.get("limit") || "10")
 
@@ -64,16 +77,35 @@ export async function GET(request: NextRequest) {
     } else if (status === "inactive") {
       where.isActive = false
     }
-    
-    if (interval && interval !== "all") {
-      where.interval = interval as PlanInterval
+
+    if (grade) {
+      const gradeValue = parseInt(grade)
+      if (!Number.isNaN(gradeValue)) {
+        where.AND = [
+          ...(where.AND ?? []),
+          { minGrade: { lte: gradeValue } },
+          { maxGrade: { gte: gradeValue } },
+        ]
+      }
     }
 
+    const allowedSortFields = new Set([
+      "createdAt",
+      "updatedAt",
+      "sortOrder",
+      "monthlyPrice",
+      "minGrade",
+      "maxGrade",
+      "name"
+    ])
+
+    const sortField = allowedSortFields.has(sortByParam) ? sortByParam : "sortOrder"
+
     // Get plans with pagination
-    const [plans, totalCount] = await Promise.all([
+    const [plans, totalCount, totalPlans, activePlans, activeSubscriptionsCount] = await Promise.all([
       prisma.subscriptionPlan.findMany({
         where,
-        orderBy: { [sortBy]: sortOrder },
+        orderBy: { [sortField]: sortOrderParam },
         skip: (page - 1) * limit,
         take: limit,
         include: {
@@ -82,25 +114,79 @@ export async function GET(request: NextRequest) {
           }
         }
       }),
-      prisma.subscriptionPlan.count({ where })
+      prisma.subscriptionPlan.count({ where }),
+      prisma.subscriptionPlan.count(),
+      prisma.subscriptionPlan.count({ where: { isActive: true } }),
+      prisma.subscription.count({ where: { status: "ACTIVE" } })
     ])
 
-    // Calculate statistics
-    const stats = await prisma.subscriptionPlan.aggregate({
-      _count: { id: true },
-      _sum: { price: true },
-      where: { isActive: true }
-    })
+    const estimatedMonthlyRevenue = plans.reduce((acc, plan) => {
+      const planAny = plan as any
+      const monthly = planAny.monthlyPrice !== null ? Number(planAny.monthlyPrice) : null
+      const term = planAny.termPrice !== null ? Number(planAny.termPrice) : null
+      const yearly = planAny.yearlyPrice !== null ? Number(planAny.yearlyPrice) : null
 
-    const activeSubscriptionsCount = await prisma.subscription.count({
-      where: { status: "ACTIVE" }
+      const monthlyEquivalent = monthly ?? (term ? term / 3 : yearly ? yearly / 12 : 0)
+      return acc + monthlyEquivalent * (planAny._count?.subscriptions ?? 0)
+    }, 0)
+
+    const averageMonthlyPrice = plans.length > 0
+      ? plans.reduce((acc, plan) => {
+          const planAny = plan as any
+          const monthly = planAny.monthlyPrice !== null ? Number(planAny.monthlyPrice) : null
+          const term = planAny.termPrice !== null ? Number(planAny.termPrice) : null
+          const yearly = planAny.yearlyPrice !== null ? Number(planAny.yearlyPrice) : null
+          const monthlyEquivalent = monthly ?? (term ? term / 3 : yearly ? yearly / 12 : 0)
+          return acc + monthlyEquivalent
+        }, 0) / plans.length
+      : 0
+
+    const plansPayload = plans.map((plan) => {
+      const planAny = plan as any
+      const monthly = planAny.monthlyPrice !== null ? Number(planAny.monthlyPrice) : null
+      const term = planAny.termPrice !== null ? Number(planAny.termPrice) : null
+      const yearly = planAny.yearlyPrice !== null ? Number(planAny.yearlyPrice) : null
+
+      return {
+        id: plan.id,
+        name: plan.name,
+        description: plan.description,
+        minGrade: plan.minGrade,
+        maxGrade: plan.maxGrade,
+        currency: plan.currency,
+        examAccess: plan.examAccess,
+        studyMaterialAccess: plan.studyMaterialAccess,
+        practiceTestAccess: plan.practiceTestAccess,
+        prioritySupport: plan.prioritySupport,
+        advancedAnalytics: plan.advancedAnalytics,
+        isActive: plan.isActive,
+        isVisible: plan.isVisible,
+        isPopular: plan.isPopular,
+        ctaText: plan.ctaText,
+        marketingFeatures: plan.marketingFeatures,
+        limitations: plan.limitations,
+        trialDays: plan.trialDays,
+        sortOrder: plan.sortOrder,
+        createdAt: plan.createdAt,
+        updatedAt: plan.updatedAt,
+        monthlyPrice: monthly,
+        termPrice: term,
+        yearlyPrice: yearly,
+        gradeRange: {
+          min: plan.minGrade,
+          max: plan.maxGrade
+        },
+        pricingOptions: [
+          monthly !== null ? { period: "MONTHLY", amount: monthly } : null,
+          term !== null ? { period: "PER_TERM", amount: term } : null,
+          yearly !== null ? { period: "YEARLY", amount: yearly } : null,
+        ].filter(Boolean),
+        activeSubscriptions: planAny._count?.subscriptions ?? 0
+      }
     })
 
     return NextResponse.json({
-      plans: plans.map(plan => ({
-        ...plan,
-        activeSubscriptions: plan._count.subscriptions
-      })),
+      plans: plansPayload,
       pagination: {
         page,
         limit,
@@ -108,15 +194,11 @@ export async function GET(request: NextRequest) {
         totalPages: Math.ceil(totalCount / limit)
       },
       stats: {
-        totalPlans: await prisma.subscriptionPlan.count(),
-        activePlans: await prisma.subscriptionPlan.count({ where: { isActive: true } }),
+        totalPlans,
+        activePlans,
         totalSubscribers: activeSubscriptionsCount,
-        estimatedMonthlyRevenue: plans.reduce((acc, plan) => {
-          const monthlyPrice = plan.interval === "YEARLY" ? plan.price.toNumber() / 12 : 
-                            plan.interval === "QUARTERLY" ? plan.price.toNumber() / 3 : 
-                            plan.price.toNumber()
-          return acc + (monthlyPrice * plan._count.subscriptions)
-        }, 0)
+        estimatedMonthlyRevenue,
+        averageMonthlyPrice
       }
     })
 
@@ -169,7 +251,26 @@ export async function POST(request: NextRequest) {
     // Create the subscription plan
     const plan = await prisma.subscriptionPlan.create({
       data: {
-        ...validatedData,
+        name: validatedData.name,
+        description: validatedData.description,
+        minGrade: validatedData.gradeRange.min,
+        maxGrade: validatedData.gradeRange.max,
+        monthlyPrice: toDecimal(validatedData.pricing.MONTHLY),
+        termPrice: toDecimal(validatedData.pricing.PER_TERM),
+        yearlyPrice: toDecimal(validatedData.pricing.YEARLY),
+        currency: validatedData.currency,
+        examAccess: validatedData.examAccess,
+        studyMaterialAccess: validatedData.studyMaterialAccess,
+        practiceTestAccess: validatedData.practiceTestAccess,
+        prioritySupport: validatedData.prioritySupport,
+        advancedAnalytics: validatedData.advancedAnalytics,
+        isActive: validatedData.isActive,
+        isVisible: validatedData.isVisible,
+        isPopular: validatedData.isPopular,
+        ctaText: validatedData.ctaText,
+        marketingFeatures: validatedData.marketingFeatures,
+        limitations: validatedData.limitations,
+        trialDays: validatedData.trialDays,
         sortOrder: (maxSortOrder?.sortOrder || 0) + 1,
       },
       include: {
@@ -179,10 +280,44 @@ export async function POST(request: NextRequest) {
       }
     })
 
-    return NextResponse.json({
-      ...plan,
+    const safePlan = {
+      id: plan.id,
+      name: plan.name,
+      description: plan.description,
+      minGrade: plan.minGrade,
+      maxGrade: plan.maxGrade,
+      currency: plan.currency,
+      examAccess: plan.examAccess,
+      studyMaterialAccess: plan.studyMaterialAccess,
+      practiceTestAccess: plan.practiceTestAccess,
+      prioritySupport: plan.prioritySupport,
+      advancedAnalytics: plan.advancedAnalytics,
+      isActive: plan.isActive,
+      isVisible: plan.isVisible,
+      isPopular: plan.isPopular,
+      ctaText: plan.ctaText,
+      marketingFeatures: plan.marketingFeatures,
+      limitations: plan.limitations,
+      trialDays: plan.trialDays,
+      sortOrder: plan.sortOrder,
+      createdAt: plan.createdAt,
+      updatedAt: plan.updatedAt,
+      monthlyPrice: plan.monthlyPrice ? Number(plan.monthlyPrice) : null,
+      termPrice: plan.termPrice ? Number(plan.termPrice) : null,
+      yearlyPrice: plan.yearlyPrice ? Number(plan.yearlyPrice) : null,
+      gradeRange: {
+        min: plan.minGrade,
+        max: plan.maxGrade
+      },
+      pricingOptions: [
+        plan.monthlyPrice ? { period: "MONTHLY", amount: Number(plan.monthlyPrice) } : null,
+        plan.termPrice ? { period: "PER_TERM", amount: Number(plan.termPrice) } : null,
+        plan.yearlyPrice ? { period: "YEARLY", amount: Number(plan.yearlyPrice) } : null,
+      ].filter(Boolean),
       activeSubscriptions: plan._count.subscriptions
-    }, { status: 201 })
+    }
+
+    return NextResponse.json(safePlan, { status: 201 })
 
   } catch (error) {
     if (error instanceof z.ZodError) {
