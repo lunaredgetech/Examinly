@@ -34,7 +34,7 @@ interface Plan {
 }
 
 interface PlanSelectionProps {
-  onPlanSelect: (planId: string) => void
+  onPlanSelect: (planId: string, planDetails?: { name: string, gradeRange?: string }) => void
   selectedPlan?: string
 }
 
@@ -271,7 +271,7 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
                 )}
 
                 <Button
-                  onClick={() => onPlanSelect(plan.id)}
+                  onClick={() => onPlanSelect(plan.id, { name: plan.name, gradeRange: plan.gradeRange })}
       className={`w-full mt-6 transition-all duration-300 ${
                     selectedPlan === plan.id
                       ? 'bg-green-600 hover:bg-green-700'

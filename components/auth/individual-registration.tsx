@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
 import { ArrowLeft, Home, BookOpen, User, Users, CreditCard, Check, Eye, EyeOff, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -44,6 +44,12 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [selectedPlan, setSelectedPlan] = useState<string>("")
+  const [selectedPlanDetails, setSelectedPlanDetails] = useState<{name: string, gradeRange?: string} | null>(null)
+  
+  // State for fetched grades
+  const [availableGrades, setAvailableGrades] = useState<Array<{id: string, name: string, level: number, curriculum: string}>>([])
+  const [gradesLoading, setGradesLoading] = useState(true)
+  const [gradesGrouped, setGradesGrouped] = useState<Record<string, Array<{id: string, name: string, level: number}>>>({})
 
   // Form data
   const [parentData, setParentData] = useState<ParentFormData>({
@@ -79,7 +85,33 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
   const [showStudentPassword, setShowStudentPassword] = useState<Record<string, boolean>>({})
   const [showStudentConfirmPassword, setShowStudentConfirmPassword] = useState<Record<string, boolean>>({})
 
-  // CBC grades up to high school
+  // Fetch available grades from API
+  useEffect(() => {
+    const fetchGrades = async () => {
+      try {
+        setGradesLoading(true)
+        const response = await fetch('/api/grades')
+        const data = await response.json()
+        
+        if (data.success) {
+          setAvailableGrades(data.grades || [])
+          setGradesGrouped(data.groupedByCurriculum || {})
+        } else {
+          console.error('Failed to fetch grades:', data.error)
+          toast.error('Failed to load grades. Using default grades.')
+        }
+      } catch (error) {
+        console.error('Error fetching grades:', error)
+        toast.error('Failed to load grades. Using default grades.')
+      } finally {
+        setGradesLoading(false)
+      }
+    }
+
+    fetchGrades()
+  }, [])
+
+  // CBC grades up to high school (fallback if API fails)
   const CBC_GRADES: { label: string; items: string[] }[] = [
     { label: "Pre-Primary", items: ["PP1", "PP2"] },
     { label: "Lower Primary", items: ["Grade 1", "Grade 2", "Grade 3"] },
@@ -244,7 +276,9 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Registration failed');
+        // Extract detailed error message from API response
+        const errorMsg = data.error || data.message || 'Registration failed';
+        throw new Error(errorMsg);
       }
 
       toast.success("Registration successful! Redirecting to your dashboard…");
@@ -260,20 +294,24 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
     } catch (error) {
       console.error('Registration error:', error);
       
-      let errorMessage = "Registration failed. Please try again.";
+      let errorMessage = "Something went wrong. Please try again.";
       
       if (error instanceof Error) {
-        if (error.message.includes("Email already registered")) {
+        errorMessage = error.message;
+        
+        // Add user-friendly context for common errors
+        if (error.message.toLowerCase().includes("email") && error.message.toLowerCase().includes("already")) {
           errorMessage = "This email is already registered. Please use a different email or try logging in.";
-        } else if (error.message.includes("Phone number already registered")) {
+        } else if (error.message.toLowerCase().includes("phone") && error.message.toLowerCase().includes("already")) {
           errorMessage = "This phone number is already registered. Please use a different number or try logging in.";
-        } else if (error.message.includes("Username") && error.message.includes("already exists")) {
+        } else if (error.message.toLowerCase().includes("username") && error.message.toLowerCase().includes("already")) {
           errorMessage = "One of the usernames is already taken. Please choose different usernames for your students.";
-        } else if (error.message.includes("Class") && error.message.includes("not found")) {
+        } else if (error.message.toLowerCase().includes("class") && error.message.toLowerCase().includes("not found")) {
           errorMessage = "One of the selected classes is not available. Please refresh and try again.";
-        } else {
-          errorMessage = "Registration failed. Please check your information and try again.";
+        } else if (error.message.toLowerCase().includes("grade") && error.message.toLowerCase().includes("not found")) {
+          errorMessage = "One of the selected grades is not available. Please refresh the page and try again.";
         }
+        // For other errors, show the actual API error message
       }
       
       toast.error(errorMessage);
@@ -464,19 +502,37 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
                       <Select
                         value={student.class || undefined}
                         onValueChange={(value: string) => updateStudent(student.id, "class", value)}
+                        disabled={gradesLoading}
                       >
                         <SelectTrigger>
-                          <SelectValue placeholder="Select grade" />
+                          <SelectValue placeholder={gradesLoading ? "Loading grades..." : "Select grade"} />
                         </SelectTrigger>
                         <SelectContent>
-                          {CBC_GRADES.map((group) => (
-                            <SelectGroup key={group.label}>
-                              <SelectLabel>{group.label}</SelectLabel>
-                              {group.items.map((g) => (
-                                <SelectItem key={g} value={g}>{g}</SelectItem>
-                              ))}
-                            </SelectGroup>
-                          ))}
+                          {gradesLoading ? (
+                            <div className="text-center text-sm text-gray-500 py-2">Loading...</div>
+                          ) : availableGrades.length > 0 ? (
+                            // Use fetched grades grouped by curriculum
+                            Object.entries(gradesGrouped).map(([curriculum, grades]) => (
+                              <SelectGroup key={curriculum}>
+                                <SelectLabel>{curriculum}</SelectLabel>
+                                {grades.map((grade) => (
+                                  <SelectItem key={grade.id} value={grade.id}>
+                                    {grade.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectGroup>
+                            ))
+                          ) : (
+                            // Fallback to hardcoded CBC grades
+                            CBC_GRADES.map((group) => (
+                              <SelectGroup key={group.label}>
+                                <SelectLabel>{group.label}</SelectLabel>
+                                {group.items.map((g) => (
+                                  <SelectItem key={g} value={g}>{g}</SelectItem>
+                                ))}
+                              </SelectGroup>
+                            ))
+                          )}
                         </SelectContent>
                       </Select>
                     </div>
@@ -574,7 +630,10 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
         return (
           <div className="max-h-96 overflow-y-auto">
             <PlanSelection 
-              onPlanSelect={setSelectedPlan}
+              onPlanSelect={(planId, planDetails) => {
+                setSelectedPlan(planId)
+                setSelectedPlanDetails(planDetails || null)
+              }}
               selectedPlan={selectedPlan}
             />
           </div>
@@ -620,15 +679,17 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
                 <CardDescription>Your current subscription choice</CardDescription>
               </CardHeader>
               <CardContent>
-                {selectedPlan ? (
+                {selectedPlanDetails ? (
                   <>
-                    <p className="text-sm capitalize">{selectedPlan.replace('-', ' ')}</p>
-                    {selectedPlan === 'free' && (
-                      <p className="text-xs text-purple-700 mt-1">You can access the dashboard and complete registration without paying anything.</p>
+                    <p className="text-sm font-semibold">{selectedPlanDetails.name}</p>
+                    {selectedPlanDetails.gradeRange && (
+                      <p className="text-xs text-gray-500 mt-1">{selectedPlanDetails.gradeRange}</p>
                     )}
                   </>
+                ) : selectedPlan ? (
+                  <p className="text-sm text-gray-500">Plan selected (ID: {selectedPlan})</p>
                 ) : (
-                  <p className="text-sm">No plan selected</p>
+                  <p className="text-sm text-gray-500">No plan selected</p>
                 )}
               </CardContent>
             </Card>
