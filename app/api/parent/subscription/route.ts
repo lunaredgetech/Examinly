@@ -89,7 +89,7 @@ export async function GET(request: NextRequest) {
       usage: {
         students: {
           current: studentCount,
-          limit: subscription.plan.maxStudents
+          limit: 999 // Per-student billing: no limit on number of students
         },
         exams: {
           current: examAttempts,
@@ -126,7 +126,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const { planId, action } = await request.json()
+    const { planId, action, studentId, billingPeriod } = await request.json()
 
     if (action === 'upgrade' || action === 'change') {
       // Find the target plan
@@ -145,59 +145,231 @@ export async function POST(request: NextRequest) {
         )
       }
 
-      // Get current subscription
-      const currentSubscription = await prisma.subscription.findFirst({
-        where: {
-          parentId: session.user.id
-        }
-      })
-
-      if (currentSubscription) {
-        // Update existing subscription
-        const updatedSubscription = await prisma.subscription.update({
+      // If studentId is provided, create/update for specific student
+      // Otherwise, create/update for all students (backward compatibility)
+      if (studentId) {
+        // Get student to verify ownership and get grade level
+        const student = await prisma.user.findFirst({
           where: {
-            id: currentSubscription.id
-          },
-          data: {
-            planId: targetPlan.id,
-            status: 'ACTIVE',
-            currentPeriodStart: new Date(),
-            currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days
-            cancelAtPeriodEnd: false,
-            updatedAt: new Date()
-          },
-          include: {
-            plan: true
-          }
-        })
-
-        return NextResponse.json({
-          success: true,
-          subscription: updatedSubscription,
-          message: "Subscription updated successfully"
-        })
-      } else {
-        // Create new subscription
-        const newSubscription = await prisma.subscription.create({
-          data: {
+            id: studentId,
             parentId: session.user.id,
-            planId: targetPlan.id,
-            status: targetPlan.trialDays > 0 ? 'TRIAL' : 'ACTIVE',
-            trialStart: targetPlan.trialDays > 0 ? new Date() : null,
-            trialEnd: targetPlan.trialDays > 0 ? 
-              new Date(Date.now() + targetPlan.trialDays * 24 * 60 * 60 * 1000) : null,
-            currentPeriodStart: new Date(),
-            currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+            role: 'STUDENT'
           },
           include: {
-            plan: true
+            class: {
+              include: {
+                grade: true
+              }
+            }
           }
         })
 
+        if (!student) {
+          return NextResponse.json(
+            { error: "Student not found or not authorized" },
+            { status: 404 }
+          )
+        }
+
+        // Extract grade level from student's class
+        const gradeLevel = student.class?.grade?.level || parseInt(student.class?.level || '1')
+
+        // Verify plan is appropriate for student's grade
+        if (gradeLevel < targetPlan.minGrade || gradeLevel > targetPlan.maxGrade) {
+          return NextResponse.json(
+            { error: `This plan is not available for grade ${gradeLevel}. It's for grades ${targetPlan.minGrade}-${targetPlan.maxGrade}.` },
+            { status: 400 }
+          )
+        }
+
+        // Determine billing period and amount
+        const period = billingPeriod || 'MONTHLY'
+        let amount = 0
+        
+        switch (period) {
+          case 'MONTHLY':
+            amount = Number(targetPlan.monthlyPrice || 0)
+            break
+          case 'PER_TERM':
+            amount = Number(targetPlan.termPrice || 0)
+            break
+          case 'YEARLY':
+            amount = Number(targetPlan.yearlyPrice || 0)
+            break
+        }
+
+        // Check if subscription exists for this student
+        const existingSubscription = await prisma.subscription.findUnique({
+          where: {
+            parentId_studentId: {
+              parentId: session.user.id,
+              studentId: studentId
+            }
+          }
+        })
+
+        if (existingSubscription) {
+          // Update existing subscription
+          const updatedSubscription = await prisma.subscription.update({
+            where: {
+              id: existingSubscription.id
+            },
+            data: {
+              planId: targetPlan.id,
+              status: targetPlan.trialDays > 0 && !existingSubscription.trialEnd ? 'TRIAL' : 'ACTIVE',
+              billingPeriod: period,
+              amount: amount,
+              trialStart: targetPlan.trialDays > 0 && !existingSubscription.trialEnd ? new Date() : existingSubscription.trialStart,
+              trialEnd: targetPlan.trialDays > 0 && !existingSubscription.trialEnd ? 
+                new Date(Date.now() + targetPlan.trialDays * 24 * 60 * 60 * 1000) : existingSubscription.trialEnd,
+              currentPeriodStart: new Date(),
+              currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+              cancelAtPeriodEnd: false,
+              updatedAt: new Date()
+            },
+            include: {
+              plan: true,
+              student: true
+            }
+          })
+
+          return NextResponse.json({
+            success: true,
+            subscription: updatedSubscription,
+            message: "Subscription updated successfully"
+          })
+        } else {
+          // Create new subscription for this student
+          const newSubscription = await prisma.subscription.create({
+            data: {
+              parentId: session.user.id,
+              studentId: studentId,
+              planId: targetPlan.id,
+              status: targetPlan.trialDays > 0 ? 'TRIAL' : 'ACTIVE',
+              billingPeriod: period,
+              amount: amount,
+              currency: targetPlan.currency,
+              gradeLevel: gradeLevel,
+              trialStart: targetPlan.trialDays > 0 ? new Date() : null,
+              trialEnd: targetPlan.trialDays > 0 ? 
+                new Date(Date.now() + targetPlan.trialDays * 24 * 60 * 60 * 1000) : null,
+              currentPeriodStart: new Date(),
+              currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+            },
+            include: {
+              plan: true,
+              student: true
+            }
+          })
+
+          return NextResponse.json({
+            success: true,
+            subscription: newSubscription,
+            message: "Subscription created successfully"
+          })
+        }
+      } else {
+        // Legacy: Create subscriptions for ALL students if no studentId provided
+        const students = await prisma.user.findMany({
+          where: {
+            parentId: session.user.id,
+            role: 'STUDENT'
+          },
+          include: {
+            class: {
+              include: {
+                grade: true
+              }
+            }
+          }
+        })
+
+        if (students.length === 0) {
+          return NextResponse.json(
+            { error: "No students found. Please add students first." },
+            { status: 400 }
+          )
+        }
+
+        const period = billingPeriod || 'MONTHLY'
+        let amount = 0
+        
+        switch (period) {
+          case 'MONTHLY':
+            amount = Number(targetPlan.monthlyPrice || 0)
+            break
+          case 'PER_TERM':
+            amount = Number(targetPlan.termPrice || 0)
+            break
+          case 'YEARLY':
+            amount = Number(targetPlan.yearlyPrice || 0)
+            break
+        }
+
+        // Create subscriptions for all students
+        const createdSubscriptions = await Promise.all(
+          students.map(async (student) => {
+            const gradeLevel = student.class?.grade?.level || parseInt(student.class?.level || '1')
+            
+            // Check if subscription already exists
+            const existing = await prisma.subscription.findUnique({
+              where: {
+                parentId_studentId: {
+                  parentId: session.user.id,
+                  studentId: student.id
+                }
+              }
+            })
+
+            if (existing) {
+              // Update existing
+              return await prisma.subscription.update({
+                where: { id: existing.id },
+                data: {
+                  planId: targetPlan.id,
+                  status: 'ACTIVE',
+                  billingPeriod: period,
+                  amount: amount,
+                  currentPeriodStart: new Date(),
+                  currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+                  cancelAtPeriodEnd: false,
+                },
+                include: {
+                  plan: true,
+                  student: true
+                }
+              })
+            } else {
+              // Create new
+              return await prisma.subscription.create({
+                data: {
+                  parentId: session.user.id,
+                  studentId: student.id,
+                  planId: targetPlan.id,
+                  status: targetPlan.trialDays > 0 ? 'TRIAL' : 'ACTIVE',
+                  billingPeriod: period,
+                  amount: amount,
+                  currency: targetPlan.currency,
+                  gradeLevel: gradeLevel,
+                  trialStart: targetPlan.trialDays > 0 ? new Date() : null,
+                  trialEnd: targetPlan.trialDays > 0 ? 
+                    new Date(Date.now() + targetPlan.trialDays * 24 * 60 * 60 * 1000) : null,
+                  currentPeriodStart: new Date(),
+                  currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+                },
+                include: {
+                  plan: true,
+                  student: true
+                }
+              })
+            }
+          })
+        )
+
         return NextResponse.json({
           success: true,
-          subscription: newSubscription,
-          message: "Subscription created successfully"
+          subscriptions: createdSubscriptions,
+          message: `Subscriptions created for ${createdSubscriptions.length} student(s)`
         })
       }
     }

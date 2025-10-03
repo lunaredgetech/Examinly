@@ -147,8 +147,10 @@ export default function ParentBillingPage() {
   const [availablePlans, setAvailablePlans] = useState<SubscriptionPlan[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
   const [invoices, setInvoices] = useState<Invoice[]>([])
+  const [students, setStudents] = useState<Student[]>([])
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false)
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(null)
+  const [selectedBillingPeriod, setSelectedBillingPeriod] = useState<"MONTHLY" | "PER_TERM" | "YEARLY">("MONTHLY")
   const [phoneNumber, setPhoneNumber] = useState("")
   const [isProcessingPayment, setIsProcessingPayment] = useState(false)
   const [paymentStatus, setPaymentStatus] = useState<string | null>(null)
@@ -166,6 +168,13 @@ export default function ParentBillingPage() {
         if (plansResponse.ok) {
           const plansData = await plansResponse.json()
           setAvailablePlans(plansData)
+        }
+
+        // Fetch students
+        const studentsResponse = await fetch("/api/parent/students")
+        if (studentsResponse.ok) {
+          const studentsData = await studentsResponse.json()
+          setStudents(studentsData.students || [])
         }
 
         // Fetch current subscription
@@ -247,6 +256,7 @@ export default function ParentBillingPage() {
     
     // Use default billing period if not provided (for backward compatibility)
     const period = billingPeriod || "MONTHLY"
+    setSelectedBillingPeriod(period)
     
     // Determine the price based on billing period
     const price = period === "MONTHLY" ? plan.monthlyPrice :
@@ -258,11 +268,19 @@ export default function ParentBillingPage() {
       try {
         setIsProcessingPayment(true)
         
+        // Check if we have students
+        if (students.length === 0) {
+          setPaymentStatus("Please add students first before selecting a plan")
+          setIsProcessingPayment(false)
+          return
+        }
+
         const response = await fetch("/api/parent/subscription", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             planId,
+            billingPeriod: period,
             action: subscription ? 'change' : 'upgrade'
           }),
         })
@@ -272,7 +290,9 @@ export default function ParentBillingPage() {
         if (response.ok) {
           setPaymentStatus("Subscription updated successfully!")
           setIsUpgradeModalOpen(false)
-          window.location.reload()
+          setTimeout(() => {
+            window.location.reload()
+          }, 1500)
         } else {
           setPaymentStatus(result.error || "Failed to update subscription")
         }

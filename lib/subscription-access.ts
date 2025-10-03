@@ -8,28 +8,37 @@ export interface AccessControlResult {
 
 export async function checkSubscriptionAccess(
   parentId: string,
-  resourceType: 'exam' | 'study_material' | 'practice_test'
+  resourceType: 'exam' | 'study_material' | 'practice_test',
+  studentId?: string
 ): Promise<AccessControlResult> {
   try {
-    // Find the user's active subscription
-    const subscription = await prisma.subscription.findFirst({
-      where: {
-        parentId: parentId,
-        OR: [
-          {
-            status: 'ACTIVE',
-            currentPeriodEnd: {
-              gt: new Date()
-            }
-          },
-          {
-            status: 'TRIAL',
-            trialEnd: {
-              gt: new Date()
-            }
+    // Build the where clause
+    const whereClause: any = {
+      parentId: parentId,
+      OR: [
+        {
+          status: 'ACTIVE',
+          currentPeriodEnd: {
+            gt: new Date()
           }
-        ]
-      },
+        },
+        {
+          status: 'TRIAL',
+          trialEnd: {
+            gt: new Date()
+          }
+        }
+      ]
+    }
+
+    // If studentId is provided, check specific student's subscription
+    if (studentId) {
+      whereClause.studentId = studentId
+    }
+
+    // Find the user's active subscription(s)
+    const subscription = await prisma.subscription.findFirst({
+      where: whereClause,
       include: {
         plan: true
       }
@@ -38,7 +47,7 @@ export async function checkSubscriptionAccess(
     if (!subscription) {
       return {
         hasAccess: false,
-        reason: 'No active subscription found'
+        reason: 'No active subscription found. Please choose a subscription plan to access this resource.'
       }
     }
 
@@ -79,57 +88,8 @@ export async function checkSubscriptionAccess(
   }
 }
 
-export async function checkStudentLimit(parentId: string): Promise<AccessControlResult> {
-  try {
-    const subscription = await prisma.subscription.findFirst({
-      where: {
-        parentId: parentId,
-        OR: [
-          { status: 'ACTIVE' },
-          { status: 'TRIAL' }
-        ]
-      },
-      include: {
-        plan: true
-      }
-    })
-
-    if (!subscription) {
-      return {
-        hasAccess: false,
-        reason: 'No active subscription'
-      }
-    }
-
-    // Count current students for this parent
-    const studentCount = await prisma.user.count({
-      where: {
-        role: 'STUDENT',
-        parentId: parentId
-      }
-    })
-
-    if (studentCount >= subscription.plan.maxStudents) {
-      return {
-        hasAccess: false,
-        reason: `Student limit reached (${subscription.plan.maxStudents} students max)`,
-        subscription
-      }
-    }
-
-    return {
-      hasAccess: true,
-      subscription
-    }
-
-  } catch (error) {
-    console.error('Student limit check error:', error)
-    return {
-      hasAccess: false,
-      reason: 'Error checking student limit'
-    }
-  }
-}
+// Note: checkStudentLimit removed - no longer applicable in per-student billing model
+// Each student gets their own subscription, so there's no global student limit
 
 export async function getSubscriptionStatus(parentId: string) {
   try {
@@ -172,8 +132,8 @@ export async function checkExamAccess(studentId: string, examId: string): Promis
       }
     }
 
-    // Check subscription access
-    const subscriptionCheck = await checkSubscriptionAccess(student.parentId, 'exam')
+    // Check subscription access with studentId
+    const subscriptionCheck = await checkSubscriptionAccess(student.parentId, 'exam', studentId)
     
     if (!subscriptionCheck.hasAccess) {
       return subscriptionCheck
@@ -211,8 +171,8 @@ export async function checkStudyMaterialAccess(studentId: string, materialId: st
       }
     }
 
-    // Check subscription access
-    const subscriptionCheck = await checkSubscriptionAccess(student.parentId, 'study_material')
+    // Check subscription access with studentId
+    const subscriptionCheck = await checkSubscriptionAccess(student.parentId, 'study_material', studentId)
     
     return subscriptionCheck
 

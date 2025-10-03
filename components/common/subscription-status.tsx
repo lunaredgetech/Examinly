@@ -29,7 +29,6 @@ interface SubscriptionData {
     price: number
     currency: string
     interval: string
-    maxStudents: number
     examAccess: boolean
     studyMaterialAccess: boolean
     practiceTestAccess: boolean

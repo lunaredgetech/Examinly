@@ -17,7 +17,7 @@ enum SubscriptionStatus {
  * Check if a user has an active subscription
  */
 export async function hasActiveSubscription(userId: string): Promise<boolean> {
-  const subscription = await prisma.subscription.findUnique({
+  const subscription = await prisma.subscription.findFirst({
     where: {
       parentId: userId,
       status: SubscriptionStatus.ACTIVE,
@@ -37,9 +37,11 @@ export async function hasActiveSubscription(userId: string): Promise<boolean> {
 
 /**
  * Get user's active subscription with plan details
+ * Note: In per-student model, this returns the first active subscription
+ * Consider using getStudentSubscription(parentId, studentId) for specific student
  */
 export async function getUserSubscription(userId: string) {
-  return await prisma.subscription.findUnique({
+  return await prisma.subscription.findFirst({
     where: {
       parentId: userId,
     },
@@ -71,42 +73,9 @@ export async function hasFeatureAccess(
   return subscription.plan[feature] || false;
 }
 
-/**
- * Get the number of students allowed for a user's plan
- */
-export async function getMaxStudentsAllowed(userId: string): Promise<number> {
-  const subscription = await getUserSubscription(userId);
-  
-  if (!subscription || subscription.status !== SubscriptionStatus.ACTIVE) {
-    return 0;
-  }
-
-  return subscription.plan.maxStudents;
-}
-
-/**
- * Check if user can add more students based on their subscription plan
- */
-export async function canAddStudent(userId: string): Promise<boolean> {
-  const subscription = await getUserSubscription(userId);
-  
-  if (!subscription || subscription.status !== SubscriptionStatus.ACTIVE) {
-    return false;
-  }
-
-  // Get current student count
-  const currentStudentCount = await prisma.user.count({
-    where: {
-      students: {
-        some: {
-          id: userId,
-        },
-      },
-    },
-  });
-
-  return currentStudentCount < subscription.plan.maxStudents;
-}
+// Note: getMaxStudentsAllowed and canAddStudent removed - no longer applicable
+// In per-student billing model, each student gets their own subscription
+// There's no global limit on number of students
 
 /**
  * Get subscription trial info

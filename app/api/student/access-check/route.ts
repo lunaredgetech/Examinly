@@ -18,9 +18,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Invalid resource type" }, { status: 400 })
     }
 
-    // For students, check their parent's subscription
+    // For students, check their parent's subscription with their studentId
     // For parents, check their own subscription
     let parentId = session.user.id
+    let studentId: string | undefined = undefined
     
     if (session.user.role === 'STUDENT') {
       // Get the student's parent ID
@@ -33,14 +34,15 @@ export async function GET(request: NextRequest) {
       if (!student?.parentId) {
         return NextResponse.json({ 
           hasAccess: false, 
-          reason: "No parent account associated" 
+          reason: "No parent account associated. Please contact your parent to set up a subscription." 
         })
       }
       
       parentId = student.parentId
+      studentId = session.user.id // Pass the student's ID to check their specific subscription
     }
 
-    const accessResult = await checkSubscriptionAccess(parentId, resourceType)
+    const accessResult = await checkSubscriptionAccess(parentId, resourceType, studentId)
 
     return NextResponse.json(accessResult)
 
