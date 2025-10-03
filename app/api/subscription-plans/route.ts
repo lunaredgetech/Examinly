@@ -12,17 +12,18 @@ export async function GET() {
       },
       orderBy: [
         { sortOrder: 'asc' },
-        { price: 'asc' }
+        { minGrade: 'asc' }
       ],
       select: {
         id: true,
         name: true,
         description: true,
-        price: true,
+        minGrade: true,
+        maxGrade: true,
+        monthlyPrice: true,
+        termPrice: true,
+        yearlyPrice: true,
         currency: true,
-        interval: true,
-        intervalCount: true,
-        maxStudents: true,
         examAccess: true,
         studyMaterialAccess: true,
         practiceTestAccess: true,
@@ -41,19 +42,21 @@ export async function GET() {
 
     // Transform the data for frontend consumption
     const transformedPlans = plans.map(plan => {
-      // Convert interval to user-friendly period text
-      let period = ""
-      if (plan.interval === "MONTHLY") {
-        period = plan.intervalCount === 1 ? "month" : `${plan.intervalCount} months`
-      } else if (plan.interval === "QUARTERLY") {
-        period = plan.intervalCount === 1 ? "3 months" : `${plan.intervalCount * 3} months`
-      } else if (plan.interval === "YEARLY") {
-        period = plan.intervalCount === 1 ? "year" : `${plan.intervalCount} years`
-      }
+      // Convert Prisma Decimal to number
+      const monthlyPrice = plan.monthlyPrice ? Number(plan.monthlyPrice) : null
+      const termPrice = plan.termPrice ? Number(plan.termPrice) : null
+      const yearlyPrice = plan.yearlyPrice ? Number(plan.yearlyPrice) : null
+
+      // Build pricing options array
+      const pricingOptions = [
+        monthlyPrice !== null ? { period: "MONTHLY" as const, amount: monthlyPrice, label: "Monthly" } : null,
+        termPrice !== null ? { period: "PER_TERM" as const, amount: termPrice, label: "Per Term" } : null,
+        yearlyPrice !== null ? { period: "YEARLY" as const, amount: yearlyPrice, label: "Yearly" } : null,
+      ].filter((option): option is NonNullable<typeof option> => option !== null)
 
       // Generate default features if marketingFeatures is null
       const defaultFeatures = [
-        `Up to ${plan.maxStudents} student${plan.maxStudents > 1 ? 's' : ''}`,
+        `For Grades ${plan.minGrade}-${plan.maxGrade}`,
         ...(plan.examAccess ? ["Access to exams"] : []),
         ...(plan.studyMaterialAccess ? ["Study materials"] : []),
         ...(plan.practiceTestAccess ? ["Practice tests"] : []),
@@ -94,10 +97,14 @@ export async function GET() {
         id: plan.id,
         name: plan.name,
         description: plan.description || "",
-        price: Number(plan.price),
+        minGrade: plan.minGrade,
+        maxGrade: plan.maxGrade,
+        gradeRange: `Grades ${plan.minGrade}-${plan.maxGrade}`,
+        monthlyPrice: monthlyPrice,
+        termPrice: termPrice,
+        yearlyPrice: yearlyPrice,
+        pricingOptions: pricingOptions,
         currency: plan.currency,
-        period: period,
-        duration: period, // Legacy compatibility
         popular: plan.isPopular,
         cta: plan.ctaText || `Select ${plan.name}`,
         features: features,
