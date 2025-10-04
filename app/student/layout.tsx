@@ -66,7 +66,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
     {
       href: "/student/courses",
       icon: BookOpen,
-      label: "My Courses",
+      label: "My Courses/Subjects",
     },
     {
       href: "/student/settings",

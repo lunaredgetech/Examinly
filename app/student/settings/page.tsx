@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useSession } from "next-auth/react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -12,73 +12,189 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
 import { 
-  User, Lock, Bell, Moon, Sun, Laptop, Globe, Shield, Key, EyeOff, 
-  Smartphone, LogOut, RefreshCw, AlertTriangle, Check, X
+  User, Lock, Bell, Moon, Sun, Laptop, Globe, Shield, Key, EyeOff, Eye,
+  Smartphone, LogOut, RefreshCw, AlertTriangle, Check, X, Loader2, CheckCircle, AlertCircle
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
+interface UserProfile {
+  id: string
+  name: string | null
+  email: string | null
+  username: string | null
+  phone: string | null
+  image: string | null
+}
+
 export default function StudentSettings() {
   const { data: session } = useSession()
   const { toast } = useToast()
+  
+  // Profile state
+  const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [loadingProfile, setLoadingProfile] = useState(true)
+  const [savingProfile, setSavingProfile] = useState(false)
+  
+  // Profile form
+  const [profileForm, setProfileForm] = useState({
+    name: "",
+    email: "",
+    phone: ""
+  })
+  
+  // Password state
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
     newPassword: "",
     confirmPassword: ""
   })
-  const [passwordErrors, setPasswordErrors] = useState({
-    currentPassword: false,
-    newPassword: false,
-    confirmPassword: false
-  })
+  const [savingPassword, setSavingPassword] = useState(false)
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [passwordMessage, setPasswordMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
+  
+  // Fetch profile
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const response = await fetch("/api/student/profile")
+        if (response.ok) {
+          const data = await response.json()
+          setProfile(data.profile)
+          setProfileForm({
+            name: data.profile.name || "",
+            email: data.profile.email || "",
+            phone: data.profile.phone || ""
+          })
+        }
+      } catch (error) {
+        console.error("Error fetching profile:", error)
+      } finally {
+        setLoadingProfile(false)
+      }
+    }
+
+    if (session?.user) {
+      fetchProfile()
+    }
+  }, [session])
+
+  // Handle profile update
+  const handleUpdateProfile = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSavingProfile(true)
+
+    try {
+      const response = await fetch("/api/student/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(profileForm)
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setProfile(data.profile)
+        toast({
+          title: "Success",
+          description: "Profile updated successfully"
+        })
+      } else {
+        const error = await response.json()
+        toast({
+          title: "Error",
+          description: error.error || "Failed to update profile",
+          variant: "destructive"
+        })
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update profile",
+        variant: "destructive"
+      })
+    } finally {
+      setSavingProfile(false)
+    }
+  }
   
   const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target
     setPasswordForm(prev => ({ ...prev, [name]: value }))
-    
-    // Clear errors when typing
-    if (passwordErrors[name as keyof typeof passwordErrors]) {
-      setPasswordErrors(prev => ({ ...prev, [name]: false }))
-    }
   }
   
-  const handlePasswordSubmit = (e: React.FormEvent) => {
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
-    // Simple validation
-    const errors = {
-      currentPassword: passwordForm.currentPassword.length < 8,
-      newPassword: passwordForm.newPassword.length < 8,
-      confirmPassword: passwordForm.newPassword !== passwordForm.confirmPassword
-    }
-    
-    setPasswordErrors(errors)
-    
-    if (Object.values(errors).some(Boolean)) {
+    setPasswordMessage(null)
+    setSavingPassword(true)
+
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setPasswordMessage({ type: 'error', text: "New passwords do not match" })
+      setSavingPassword(false)
       return
     }
-    
-    // In a real app, this would call an API to update the password
-    toast({
-      title: "Password updated",
-      description: "Your password has been changed successfully",
-    })
-    
-    // Reset form
-    setPasswordForm({
-      currentPassword: "",
-      newPassword: "",
-      confirmPassword: ""
-    })
+
+    if (passwordForm.newPassword.length < 8) {
+      setPasswordMessage({ type: 'error', text: "New password must be at least 8 characters" })
+      setSavingPassword(false)
+      return
+    }
+
+    try {
+      const response = await fetch("/api/student/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(passwordForm)
+      })
+
+      const data = await response.json()
+
+      if (response.ok) {
+        setPasswordMessage({ type: 'success', text: data.message || "Password changed successfully" })
+        setPasswordForm({
+          currentPassword: "",
+          newPassword: "",
+          confirmPassword: ""
+        })
+        toast({
+          title: "Success",
+          description: "Password changed successfully"
+        })
+      } else {
+        setPasswordMessage({ type: 'error', text: data.error || "Failed to change password" })
+        toast({
+          title: "Error",
+          description: data.error || "Failed to change password",
+          variant: "destructive"
+        })
+      }
+    } catch (error) {
+      setPasswordMessage({ type: 'error', text: "Failed to change password. Please try again." })
+      toast({
+        title: "Error",
+        description: "Failed to change password",
+        variant: "destructive"
+      })
+    } finally {
+      setSavingPassword(false)
+    }
   }
   
   const handleDeleteAccount = () => {
-    // This would normally show a confirmation dialog
     toast({
       variant: "destructive",
       title: "Account deletion requested",
       description: "Please contact support to complete this process."
     })
+  }
+  
+  if (loadingProfile) {
+    return (
+      <div className="p-6 flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    )
   }
   
   return (
@@ -142,8 +258,83 @@ export default function StudentSettings() {
             <TabsContent value="general" className="space-y-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>General Settings</CardTitle>
-                  <CardDescription>Manage your basic account settings</CardDescription>
+                  <CardTitle>Account Information</CardTitle>
+                  <CardDescription>Update your account details</CardDescription>
+                </CardHeader>
+                <form onSubmit={handleUpdateProfile}>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="name">Full Name</Label>
+                      <Input 
+                        id="name" 
+                        value={profileForm.name}
+                        onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                        placeholder="Enter your full name"
+                        required
+                        disabled={savingProfile}
+                      />
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="email">Email</Label>
+                      <Input 
+                        id="email" 
+                        type="email" 
+                        value={profileForm.email}
+                        onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                        placeholder="Enter your email"
+                        required
+                        disabled={savingProfile}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="phone">Phone Number</Label>
+                      <Input 
+                        id="phone" 
+                        type="tel" 
+                        value={profileForm.phone}
+                        onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                        placeholder="Enter your phone number"
+                        disabled={savingProfile}
+                      />
+                    </div>
+                  </CardContent>
+                  <CardFooter className="flex justify-end space-x-4">
+                    <Button 
+                      type="button" 
+                      variant="outline"
+                      onClick={() => {
+                        if (profile) {
+                          setProfileForm({
+                            name: profile.name || "",
+                            email: profile.email || "",
+                            phone: profile.phone || ""
+                          })
+                        }
+                      }}
+                      disabled={savingProfile}
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={savingProfile}>
+                      {savingProfile ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        "Save Changes"
+                      )}
+                    </Button>
+                  </CardFooter>
+                </form>
+              </Card>
+              
+              <Card>
+                <CardHeader>
+                  <CardTitle>Preferences</CardTitle>
+                  <CardDescription>Manage your preferences and settings</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                   {/* Language */}
@@ -298,26 +489,44 @@ export default function StudentSettings() {
               <Card>
                 <CardHeader>
                   <CardTitle>Change Password</CardTitle>
-                  <CardDescription>Update your account password</CardDescription>
+                  <CardDescription>Update your account password to keep it secure</CardDescription>
                 </CardHeader>
-                <CardContent>
-                  <form onSubmit={handlePasswordSubmit} className="space-y-4">
+                <form onSubmit={handlePasswordSubmit}>
+                  <CardContent className="space-y-4">
+                    {passwordMessage && (
+                      <Alert variant={passwordMessage.type === 'error' ? 'destructive' : 'default'}>
+                        {passwordMessage.type === 'success' ? (
+                          <CheckCircle className="h-4 w-4" />
+                        ) : (
+                          <AlertCircle className="h-4 w-4" />
+                        )}
+                        <AlertDescription>{passwordMessage.text}</AlertDescription>
+                      </Alert>
+                    )}
+                    
                     <div className="space-y-2">
                       <Label htmlFor="currentPassword">Current Password</Label>
                       <div className="relative">
                         <Input
                           id="currentPassword"
                           name="currentPassword"
-                          type="password"
+                          type={showCurrentPassword ? "text" : "password"}
                           value={passwordForm.currentPassword}
                           onChange={handlePasswordChange}
-                          className={passwordErrors.currentPassword ? "border-red-500" : ""}
+                          className="pr-10"
+                          required
+                          disabled={savingPassword}
                         />
-                        {passwordErrors.currentPassword && (
-                          <div className="text-red-500 text-xs mt-1">
-                            Please enter your current password
-                          </div>
-                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                          onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                          disabled={savingPassword}
+                        >
+                          {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </Button>
                       </div>
                     </div>
                     
@@ -327,17 +536,28 @@ export default function StudentSettings() {
                         <Input
                           id="newPassword"
                           name="newPassword"
-                          type="password"
+                          type={showNewPassword ? "text" : "password"}
                           value={passwordForm.newPassword}
                           onChange={handlePasswordChange}
-                          className={passwordErrors.newPassword ? "border-red-500" : ""}
+                          className="pr-10"
+                          required
+                          disabled={savingPassword}
+                          minLength={8}
                         />
-                        {passwordErrors.newPassword && (
-                          <div className="text-red-500 text-xs mt-1">
-                            Password must be at least 8 characters
-                          </div>
-                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                          onClick={() => setShowNewPassword(!showNewPassword)}
+                          disabled={savingPassword}
+                        >
+                          {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </Button>
                       </div>
+                      <p className="text-xs text-muted-foreground">
+                        Must be at least 8 characters
+                      </p>
                     </div>
                     
                     <div className="space-y-2">
@@ -346,42 +566,40 @@ export default function StudentSettings() {
                         <Input
                           id="confirmPassword"
                           name="confirmPassword"
-                          type="password"
+                          type={showConfirmPassword ? "text" : "password"}
                           value={passwordForm.confirmPassword}
                           onChange={handlePasswordChange}
-                          className={passwordErrors.confirmPassword ? "border-red-500" : ""}
+                          className="pr-10"
+                          required
+                          disabled={savingPassword}
+                          minLength={8}
                         />
-                        {passwordErrors.confirmPassword && (
-                          <div className="text-red-500 text-xs mt-1">
-                            Passwords do not match
-                          </div>
-                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          disabled={savingPassword}
+                        >
+                          {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </Button>
                       </div>
                     </div>
-                    
-                    <div className="flex items-start mt-6">
-                      <div className="flex h-5 items-center">
-                        <input
-                          id="logout-devices"
-                          type="checkbox"
-                          className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
-                        />
-                      </div>
-                      <div className="ml-3 text-sm">
-                        <Label htmlFor="logout-devices">
-                          Log out from all other devices
-                        </Label>
-                        <p className="text-muted-foreground">
-                          This will end all sessions except the current one
-                        </p>
-                      </div>
-                    </div>
-                    
-                    <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700 mt-2">
-                      Update Password
+                  </CardContent>
+                  <CardFooter className="flex justify-end">
+                    <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={savingPassword}>
+                      {savingPassword ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Updating...
+                        </>
+                      ) : (
+                        "Update Password"
+                      )}
                     </Button>
-                  </form>
-                </CardContent>
+                  </CardFooter>
+                </form>
               </Card>
               
               <Card>

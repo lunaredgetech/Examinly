@@ -24,6 +24,7 @@ import {
 import { Plus, Edit, Trash2, FileText, Palette, Loader2, BookOpen, Users, Clock, TrendingUp } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { Skeleton } from '@/components/ui/skeleton'
+import { MultiSelect, MultiSelectOption } from '@/components/ui/multi-select'
 
 interface Grade {
   id: string
@@ -38,12 +39,12 @@ interface Course {
   code: string
   description?: string
   color?: string
-  grade: {
+  grades: {
     id: string
     name: string
     level: number
     curriculum: string
-  }
+  }[]
   _count: {
     exams: number
   }
@@ -55,7 +56,7 @@ interface CourseFormData {
   code: string
   description?: string
   color?: string
-  gradeId: string
+  gradeIds: string[]
 }
 
 const courseColors = [
@@ -85,7 +86,7 @@ export function CoursesList() {
     code: '',
     description: '',
     color: courseColors[0],
-    gradeId: '',
+    gradeIds: [],
   })
 
   useEffect(() => {
@@ -207,10 +208,10 @@ export function CoursesList() {
       return
     }
 
-    if (!formData.gradeId) {
+    if (formData.gradeIds.length === 0) {
       toast({
         title: 'Validation Error',
-        description: 'Please select a grade',
+        description: 'Please select at least one grade',
         variant: 'destructive',
       })
       return
@@ -248,7 +249,7 @@ export function CoursesList() {
         resetForm()
         fetchCourses()
   // notify other components that courses changed (e.g., exam builder)
-  try { window.dispatchEvent(new CustomEvent('courses:changed', { detail: { gradeId: formData.gradeId } })) } catch (e) { /* ignore */ }
+  try { window.dispatchEvent(new CustomEvent('courses:changed', { detail: { gradeIds: formData.gradeIds } })) } catch (e) { /* ignore */ }
       } else {
         console.error('API Error:', responseData) // Debug log
         toast({
@@ -306,7 +307,7 @@ export function CoursesList() {
       code: '',
       description: '',
       color: courseColors[0],
-      gradeId: '',
+      gradeIds: [],
     })
     setSelectedCourse(null)
   }
@@ -318,7 +319,7 @@ export function CoursesList() {
       code: course.code,
       description: course.description || '',
       color: course.color || courseColors[0],
-      gradeId: course.grade.id,
+      gradeIds: course.grades.map(g => g.id),
     })
     setIsEditModalOpen(true)
   }
@@ -377,8 +378,8 @@ export function CoursesList() {
     <div className="space-y-6">
       <div className="flex flex-col space-y-4 sm:flex-row sm:justify-between sm:items-center sm:space-y-0">
         <div className="flex-1">
-          <h1 className="text-2xl font-bold">Courses Management</h1>
-          <p className="text-muted-foreground">Manage courses by grade level</p>
+          <h1 className="text-2xl font-bold">Courses/Subjects Management</h1>
+          <p className="text-muted-foreground">Manage courses and subjects by grade level</p>
         </div>
         
         <div className="flex flex-col space-y-2 sm:flex-row sm:items-center sm:space-y-0 sm:space-x-4">
@@ -391,7 +392,7 @@ export function CoursesList() {
                 <SelectItem value="all">All Grades</SelectItem>
                 {grades.map((grade) => (
                   <SelectItem key={grade.id} value={grade.id}>
-                    {grade.name} (Level {grade.level})
+                    {grade.name} - {grade.curriculum}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -402,16 +403,16 @@ export function CoursesList() {
             <DialogTrigger asChild>
               <Button onClick={() => resetForm()} disabled={grades.length === 0}>
                 <Plus className="h-4 w-4 mr-2" />
-                Add Course
+                Add Course/Subject
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Create New Course</DialogTitle>
+                <DialogTitle>Create New Course/Subject</DialogTitle>
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <Label htmlFor="name">Course Name</Label>
+                  <Label htmlFor="name">Course/Subject Name</Label>
                   <Input
                     id="name"
                     value={formData.name}
@@ -433,29 +434,21 @@ export function CoursesList() {
                 </div>
                 
                 <div>
-                  <Label htmlFor="gradeId">Grade *</Label>
-                  <Select 
-                    value={formData.gradeId} 
-                    onValueChange={(value) => setFormData({ ...formData, gradeId: value })}
-                    required
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select a grade" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {grades.length > 0 ? (
-                        grades.map((grade) => (
-                          <SelectItem key={grade.id} value={grade.id}>
-                            {grade.name} (Level {grade.level}) - {grade.curriculum}
-                          </SelectItem>
-                        ))
-                      ) : (
-                        <SelectItem value="" disabled>
-                          No grades available - create grades first
-                        </SelectItem>
-                      )}
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="gradeIds">Grades *</Label>
+                  <MultiSelect
+                    options={grades.map(grade => ({
+                      label: `${grade.name} - ${grade.curriculum}`,
+                      value: grade.id
+                    }))}
+                    selected={formData.gradeIds}
+                    onChange={(values) => setFormData({ ...formData, gradeIds: values })}
+                    placeholder="Select grades..."
+                  />
+                  {grades.length === 0 && (
+                    <p className="text-sm text-muted-foreground mt-1">
+                      No grades available - create grades first
+                    </p>
+                  )}
                 </div>
                 
                 <div>
@@ -505,11 +498,11 @@ export function CoursesList() {
       <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Course</DialogTitle>
+            <DialogTitle>Edit Course/Subject</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <Label htmlFor="edit-name">Course Name</Label>
+              <Label htmlFor="edit-name">Course/Subject Name</Label>
               <Input
                 id="edit-name"
                 value={formData.name}
@@ -520,7 +513,7 @@ export function CoursesList() {
             </div>
             
             <div>
-              <Label htmlFor="edit-code">Course Code</Label>
+              <Label htmlFor="edit-code">Course/Subject Code</Label>
               <Input
                 id="edit-code"
                 value={formData.code}
@@ -531,28 +524,21 @@ export function CoursesList() {
             </div>
             
             <div>
-              <Label htmlFor="edit-gradeId">Grade *</Label>
-              <Select 
-                value={formData.gradeId} 
-                onValueChange={(value) => setFormData({ ...formData, gradeId: value })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a grade" />
-                </SelectTrigger>
-                <SelectContent>
-                  {grades.length > 0 ? (
-                    grades.map((grade) => (
-                      <SelectItem key={grade.id} value={grade.id}>
-                        {grade.name} (Level {grade.level}) - {grade.curriculum}
-                      </SelectItem>
-                    ))
-                  ) : (
-                    <SelectItem value="" disabled>
-                      No grades available - create grades first
-                    </SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="edit-gradeIds">Grades *</Label>
+              <MultiSelect
+                options={grades.map(grade => ({
+                  label: `${grade.name} - ${grade.curriculum}`,
+                  value: grade.id
+                }))}
+                selected={formData.gradeIds}
+                onChange={(values) => setFormData({ ...formData, gradeIds: values })}
+                placeholder="Select grades..."
+              />
+              {grades.length === 0 && (
+                <p className="text-sm text-muted-foreground mt-1">
+                  No grades available - create grades first
+                </p>
+              )}
             </div>
             
             <div>
@@ -618,13 +604,23 @@ export function CoursesList() {
                   <CardTitle className="text-xl font-semibold leading-tight mb-3">
                     {course.name}
                   </CardTitle>
-                  <div className="flex items-center space-x-2 text-sm font-medium text-emerald-900 bg-emerald-50/60 dark:bg-emerald-900/30 px-3 py-2 rounded-lg">
-                    <BookOpen className="h-4 w-4 text-emerald-600" />
-                    <span className="font-medium">{course.grade.name}</span>
-                    <span className="text-emerald-300">•</span>
-                    <span>Level {course.grade.level}</span>
-                    <span className="text-emerald-300">•</span>
-                    <span className="text-emerald-700 font-semibold">{course.grade.curriculum}</span>
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap gap-1">
+                      {course.grades.map((grade) => (
+                        <Badge 
+                          key={grade.id}
+                          variant="secondary"
+                          className="text-xs bg-emerald-50 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200"
+                        >
+                          {grade.name}
+                        </Badge>
+                      ))}
+                    </div>
+                    {course.grades.length > 0 && (
+                      <div className="text-xs text-muted-foreground">
+                        {course.grades[0].curriculum}
+                      </div>
+                    )}
                   </div>
                 </div>
                 {/* Action buttons - always visible for accessibility */}

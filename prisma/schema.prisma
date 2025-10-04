@@ -201,14 +201,14 @@ model Institution {
 model Grade {
   id          String   @id @default(cuid())
   name        String   // e.g., "Grade 1", "Form 1", "PP1", "Year 7"
-  level       Int      // 1, 2, 3, etc. for ordering
+  level       Int?     // Optional: 1, 2, 3, etc. for ordering
   curriculum  String   @default("CBC") // CBC, 8-4-4, etc.
   description String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   // Relations
-  courses     Course[]
+  courses     CourseGrade[]  // Many-to-many through junction table
   classes     Class[]
   // Study materials for this grade
   studyMaterials StudyMaterial[]
@@ -217,20 +217,31 @@ model Grade {
 model Course {
   id          String   @id @default(cuid())
   name        String
-  code        String   // e.g., "MATH101", "ENG202"
+  code        String   @unique  // Globally unique course code
   description String?
   color       String?  // For UI representation
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   // Relations
-  grade       Grade    @relation(fields: [gradeId], references: [id])
-  gradeId     String
+  grades      CourseGrade[]  // Many-to-many through junction table
   exams       Exam[]
   // Study materials for this course
   studyMaterials StudyMaterial[]
+}
+
+// Junction table for many-to-many relationship between Course and Grade
+model CourseGrade {
+  id        String   @id @default(cuid())
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  courseId  String
+  grade     Grade    @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  gradeId   String
+  createdAt DateTime @default(now())
   
-  @@unique([code, gradeId]) // Unique course code per grade
+  @@unique([courseId, gradeId])  // A course can only be assigned to a grade once
+  @@index([gradeId])
+  @@index([courseId])
 }
 
 model Class {

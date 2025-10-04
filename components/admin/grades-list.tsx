@@ -21,14 +21,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Plus, Edit, Trash2, BookOpen, Users, FileText } from 'lucide-react'
+import { Plus, Edit, Trash2, BookOpen, Users, FileText, GraduationCap } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { Skeleton } from '@/components/ui/skeleton'
 
 interface Grade {
   id: string
   name: string
-  level: number
+  level?: number | null
   curriculum: string
   description?: string
   courses: { id: string; name: string; code: string }[]
@@ -42,7 +42,6 @@ interface Grade {
 
 interface GradeFormData {
   name: string
-  level: number
   curriculum: string
   description?: string
 }
@@ -55,7 +54,6 @@ export function GradesList() {
   const [selectedGrade, setSelectedGrade] = useState<Grade | null>(null)
   const [formData, setFormData] = useState<GradeFormData>({
     name: '',
-    level: 1,
     curriculum: 'CBC',
     description: '',
   })
@@ -163,7 +161,6 @@ export function GradesList() {
   const resetForm = () => {
     setFormData({
       name: '',
-      level: 1,
       curriculum: 'CBC',
       description: '',
     })
@@ -174,7 +171,6 @@ export function GradesList() {
     setSelectedGrade(grade)
     setFormData({
       name: grade.name,
-      level: grade.level,
       curriculum: grade.curriculum,
       description: grade.description || '',
     })
@@ -277,18 +273,6 @@ export function GradesList() {
               </div>
               
               <div>
-                <Label htmlFor="level">Level</Label>
-                <Input
-                  id="level"
-                  type="number"
-                  value={formData.level}
-                  onChange={(e) => setFormData({ ...formData, level: parseInt(e.target.value) })}
-                  min="1"
-                  required
-                />
-              </div>
-              
-              <div>
                 <Label htmlFor="curriculum">Curriculum</Label>
                 <Select 
                   value={formData.curriculum} 
@@ -344,18 +328,6 @@ export function GradesList() {
             </div>
             
             <div>
-              <Label htmlFor="edit-level">Level</Label>
-              <Input
-                id="edit-level"
-                type="number"
-                value={formData.level}
-                onChange={(e) => setFormData({ ...formData, level: parseInt(e.target.value) })}
-                min="1"
-                required
-              />
-            </div>
-            
-            <div>
               <Label htmlFor="edit-curriculum">Curriculum</Label>
               <Select 
                 value={formData.curriculum} 
@@ -398,10 +370,8 @@ export function GradesList() {
               <div className="flex justify-between items-start">
                 <div className="flex-1">
                   <div className="flex items-center gap-4 mb-2">
-                    <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center border border-muted/40">
-                      <span className="text-xl font-bold">
-                        {grade.level}
-                      </span>
+                    <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center border border-emerald-400/40 shadow-md">
+                      <GraduationCap className="h-6 w-6 text-white" />
                     </div>
                     <div>
                       <CardTitle className="text-lg font-semibold">

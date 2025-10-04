@@ -67,7 +67,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
     {
       href: "/parent/courses",
       icon: BookOpen,
-      label: "Courses",
+      label: "Courses/Subjects",
     },
     {
       href: "/parent/billing",

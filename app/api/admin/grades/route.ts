@@ -8,7 +8,7 @@ import { authOptions } from "@/lib/auth"
 // Define validation schema for creating/updating grades
 const createGradeSchema = z.object({
   name: z.string().min(1, "Grade name is required"),
-  level: z.number().int().positive("Level must be a positive integer"),
+  level: z.number().int().positive("Level must be a positive integer").optional(),
   curriculum: z.string().default("CBC"),
   description: z.string().optional(),
 })
@@ -34,10 +34,14 @@ export async function GET(request: NextRequest) {
       orderBy: { level: 'asc' },
       include: {
         courses: {
-          select: {
-            id: true,
-            name: true,
-            code: true,
+          include: {
+            course: {
+              select: {
+                id: true,
+                name: true,
+                code: true,
+              }
+            }
           }
         },
         _count: {
@@ -49,7 +53,13 @@ export async function GET(request: NextRequest) {
       }
     })
 
-    return NextResponse.json({ grades })
+    // Transform the response to flatten courses array
+    const transformedGrades = grades.map(grade => ({
+      ...grade,
+      courses: grade.courses.map(cg => cg.course)
+    }))
+
+    return NextResponse.json({ grades: transformedGrades })
   } catch (error) {
     console.error("Error fetching grades:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
@@ -86,24 +96,10 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    // Check if level already exists for this curriculum
-    const existingLevel = await prisma.grade.findFirst({
-      where: {
-        level,
-        curriculum,
-      },
-    })
-
-    if (existingLevel) {
-      return NextResponse.json({ 
-        error: "A grade with this level already exists for this curriculum" 
-      }, { status: 400 })
-    }
-
     const grade = await prisma.grade.create({
       data: {
         name,
-        level,
+        ...(level !== undefined && { level }),
         curriculum,
         description,
       },

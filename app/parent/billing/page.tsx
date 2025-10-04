@@ -19,7 +19,8 @@ import {
   Users,
   BookOpen,
   BarChart3,
-  FileText
+  FileText,
+  TrendingUp
 } from "lucide-react"
 import { format } from "date-fns"
 
@@ -48,6 +49,8 @@ import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { SubscriptionStatus } from "@/components/common/subscription-status"
+import { StudentSubscriptions } from "@/components/parent/student-subscriptions"
+import { SubscriptionSummaryCard } from "@/components/parent/subscription-summary-card"
 import { PlanSelection } from "@/components/billing/plan-selection"
 import PaymentValidator from "@/lib/payment-validator"
 import {
@@ -155,6 +158,10 @@ export default function ParentBillingPage() {
   const [isProcessingPayment, setIsProcessingPayment] = useState(false)
   const [paymentStatus, setPaymentStatus] = useState<string | null>(null)
   const [isRenewalMode, setIsRenewalMode] = useState(false)
+  const [isManageModalOpen, setIsManageModalOpen] = useState(false)
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null)
+  const [selectedSubscriptionId, setSelectedSubscriptionId] = useState<string | null>(null)
+  const [manageAction, setManageAction] = useState<"upgrade" | "cancel" | "renew" | null>(null)
   
   // Ref for payment form to scroll to when it appears
   const paymentFormRef = useRef<HTMLDivElement>(null)
@@ -331,6 +338,43 @@ export default function ParentBillingPage() {
     setSelectedPlan(planToRenew)
     setIsUpgradeModalOpen(true)
     setPaymentStatus("Please enter your M-Pesa phone number to renew your subscription")
+  }
+
+  const handleManageSubscription = async (studentId: string, subscriptionId: string) => {
+    setSelectedStudentId(studentId)
+    setSelectedSubscriptionId(subscriptionId)
+    setManageAction(null)
+    setIsManageModalOpen(true)
+  }
+
+  const handleCancelSubscription = async () => {
+    if (!selectedSubscriptionId) return
+
+    try {
+      setIsProcessingPayment(true)
+      setPaymentStatus("Cancelling subscription...")
+
+      const response = await fetch(`/api/parent/subscription/${selectedSubscriptionId}`, {
+        method: "DELETE",
+      })
+
+      const result = await response.json()
+
+      if (response.ok) {
+        setPaymentStatus("Subscription cancelled successfully!")
+        setTimeout(() => {
+          setIsManageModalOpen(false)
+          window.location.reload()
+        }, 1500)
+      } else {
+        setPaymentStatus(result.error || "Failed to cancel subscription")
+      }
+    } catch (error) {
+      console.error("Cancel subscription error:", error)
+      setPaymentStatus("Failed to cancel subscription. Please try again.")
+    } finally {
+      setIsProcessingPayment(false)
+    }
   }
 
   const handleInitiateRenewalPayment = async () => {
@@ -552,12 +596,21 @@ export default function ParentBillingPage() {
         </p>
       </div>
 
-      {/* Current Subscription Status */}
-      <SubscriptionStatus 
-        showUpgradeButton={true}
-        compact={false}
+      {/* Subscription Summary Overview */}
+      <SubscriptionSummaryCard 
         onUpgradeClick={() => setIsUpgradeModalOpen(true)}
-        onRenewClick={handleRenewSubscription}
+      />
+
+      {/* Per-Student Subscription Cards */}
+      <StudentSubscriptions 
+        showActions={true}
+        onUpgradeClick={(studentId) => {
+          setSelectedStudentId(studentId)
+          setIsUpgradeModalOpen(true)
+        }}
+        onManageClick={(studentId, subscriptionId) => {
+          handleManageSubscription(studentId, subscriptionId)
+        }}
       />
 
       {/* Billing History Tabs */}
@@ -799,6 +852,184 @@ export default function ParentBillingPage() {
               </div>
             </div>
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Manage Subscription Modal */}
+      <Dialog open={isManageModalOpen} onOpenChange={(open) => {
+        setIsManageModalOpen(open)
+        if (!open) {
+          setSelectedStudentId(null)
+          setSelectedSubscriptionId(null)
+          setManageAction(null)
+          setPaymentStatus(null)
+          setPhoneNumber("")
+        }
+      }}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Manage Student Subscription</DialogTitle>
+            <DialogDescription>
+              Update, renew, or cancel this student's subscription
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {!manageAction ? (
+              /* Action Selection */
+              <div className="grid gap-3">
+                <Button
+                  variant="outline"
+                  className="h-auto p-4 justify-start"
+                  onClick={() => {
+                    setManageAction("upgrade")
+                    setIsManageModalOpen(false)
+                    setIsUpgradeModalOpen(true)
+                  }}
+                >
+                  <div className="flex items-start gap-3 text-left">
+                    <TrendingUp className="h-5 w-5 mt-1 text-blue-600" />
+                    <div>
+                      <p className="font-medium">Change Plan</p>
+                      <p className="text-sm text-muted-foreground">
+                        Upgrade or downgrade to a different subscription plan
+                      </p>
+                    </div>
+                  </div>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  className="h-auto p-4 justify-start"
+                  onClick={() => setManageAction("renew")}
+                >
+                  <div className="flex items-start gap-3 text-left">
+                    <RefreshCw className="h-5 w-5 mt-1 text-green-600" />
+                    <div>
+                      <p className="font-medium">Renew Subscription</p>
+                      <p className="text-sm text-muted-foreground">
+                        Extend the current subscription period
+                      </p>
+                    </div>
+                  </div>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  className="h-auto p-4 justify-start border-red-200 hover:bg-red-50"
+                  onClick={() => setManageAction("cancel")}
+                >
+                  <div className="flex items-start gap-3 text-left">
+                    <X className="h-5 w-5 mt-1 text-red-600" />
+                    <div>
+                      <p className="font-medium text-red-700">Cancel Subscription</p>
+                      <p className="text-sm text-muted-foreground">
+                        Stop subscription at the end of current period
+                      </p>
+                    </div>
+                  </div>
+                </Button>
+              </div>
+            ) : manageAction === "cancel" ? (
+              /* Cancel Confirmation */
+              <div className="space-y-4">
+                <Alert variant="destructive">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertDescription>
+                    Are you sure you want to cancel this subscription? The student will lose access to exams and study materials at the end of the current billing period.
+                  </AlertDescription>
+                </Alert>
+
+                {paymentStatus && (
+                  <Alert>
+                    <AlertDescription>{paymentStatus}</AlertDescription>
+                  </Alert>
+                )}
+
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => setManageAction(null)}
+                    disabled={isProcessingPayment}
+                  >
+                    Go Back
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    className="flex-1"
+                    onClick={handleCancelSubscription}
+                    disabled={isProcessingPayment}
+                  >
+                    {isProcessingPayment ? (
+                      <>
+                        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                        Processing...
+                      </>
+                    ) : (
+                      <>
+                        <X className="mr-2 h-4 w-4" />
+                        Confirm Cancellation
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            ) : manageAction === "renew" ? (
+              /* Renew Payment Form */
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="renewPhoneNumber">M-Pesa Phone Number</Label>
+                  <Input
+                    id="renewPhoneNumber"
+                    type="tel"
+                    placeholder="0712345678"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    disabled={isProcessingPayment}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Enter your M-Pesa registered phone number to renew
+                  </p>
+                </div>
+
+                {paymentStatus && (
+                  <Alert>
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertDescription>{paymentStatus}</AlertDescription>
+                  </Alert>
+                )}
+
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => setManageAction(null)}
+                    disabled={isProcessingPayment}
+                  >
+                    Go Back
+                  </Button>
+                  <Button
+                    className="flex-1"
+                    onClick={handleInitiateRenewalPayment}
+                    disabled={isProcessingPayment || !phoneNumber.trim()}
+                  >
+                    {isProcessingPayment ? (
+                      <>
+                        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                        Processing...
+                      </>
+                    ) : (
+                      <>
+                        <Smartphone className="mr-2 h-4 w-4" />
+                        Pay with M-Pesa
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </DialogContent>
       </Dialog>
 

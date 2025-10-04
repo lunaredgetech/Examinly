@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Eye, EyeOff } from "lucide-react"
 import { toast } from "sonner"
 
 interface LoginFormProps {
@@ -30,6 +31,7 @@ export function LoginForm({ userType, loginTypes, onSubmit, loading, placeholder
   const [loginType, setLoginType] = useState<"email" | "phone" | "username">(loginTypes[0])
   const [identifier, setIdentifier] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -116,13 +118,26 @@ export function LoginForm({ userType, loginTypes, onSubmit, loading, placeholder
         </div>
         <div className="space-y-2">
           <label className="text-sm font-medium">Password</label>
-          <Input
-            placeholder="Enter your password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          <div className="relative">
+            <Input
+              placeholder="Enter your password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="pr-10"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </Button>
+          </div>
         </div>
 
         <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700" disabled={loading}>

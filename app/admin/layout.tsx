@@ -66,7 +66,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     {
       href: "/admin/courses",
       icon: BookOpen,
-      label: "Courses",
+      label: "Courses/Subjects",
     },
     {
       href: "/admin/exams",

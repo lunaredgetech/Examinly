@@ -1,14 +1,14 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Loader2, User, AlertCircle, CheckCircle2 } from "lucide-react"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Loader2, User, AlertCircle, CheckCircle2, Eye, EyeOff } from "lucide-react"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select"
 
 interface AddStudentDialogProps {
   trigger?: React.ReactNode
@@ -22,6 +22,13 @@ interface NewStudent {
   gradeLevel: number
 }
 
+interface Grade {
+  id: string
+  name: string
+  level: number
+  curriculum: string
+}
+
 export function AddStudentDialog({ trigger, onStudentAdded }: AddStudentDialogProps) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -29,6 +36,12 @@ export function AddStudentDialog({ trigger, onStudentAdded }: AddStudentDialogPr
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
   const [newStudent, setNewStudent] = useState<NewStudent | null>(null)
+  const [showPassword, setShowPassword] = useState(false)
+  
+  // State for fetched grades
+  const [availableGrades, setAvailableGrades] = useState<Grade[]>([])
+  const [gradesLoading, setGradesLoading] = useState(true)
+  const [gradesGrouped, setGradesGrouped] = useState<Record<string, Array<{id: string, name: string, level: number}>>>({})
   
   const [formData, setFormData] = useState({
     name: "",
@@ -38,12 +51,39 @@ export function AddStudentDialog({ trigger, onStudentAdded }: AddStudentDialogPr
     gradeLevel: ""
   })
 
+  // Fetch available grades from API
+  useEffect(() => {
+    const fetchGrades = async () => {
+      try {
+        setGradesLoading(true)
+        const response = await fetch('/api/grades')
+        const data = await response.json()
+        
+        if (data.success) {
+          setAvailableGrades(data.grades || [])
+          setGradesGrouped(data.groupedByCurriculum || {})
+        } else {
+          console.error('Failed to fetch grades:', data.error)
+        }
+      } catch (error) {
+        console.error('Error fetching grades:', error)
+      } finally {
+        setGradesLoading(false)
+      }
+    }
+
+    fetchGrades()
+  }, [])
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
     setLoading(true)
 
     try {
+      // Check if the gradeLevel is a grade ID (from API) or a number (fallback)
+      const selectedGrade = availableGrades.find(g => g.id === formData.gradeLevel)
+      
       const response = await fetch("/api/parent/students", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -52,7 +92,11 @@ export function AddStudentDialog({ trigger, onStudentAdded }: AddStudentDialogPr
           email: formData.email || undefined,
           username: formData.username,
           password: formData.password,
-          gradeLevel: formData.gradeLevel ? parseInt(formData.gradeLevel) : undefined
+          // If we have a grade from API, send classId, otherwise send gradeLevel as number
+          ...(selectedGrade 
+            ? { classId: formData.gradeLevel, gradeLevel: selectedGrade.level }
+            : { gradeLevel: formData.gradeLevel ? parseInt(formData.gradeLevel) : undefined }
+          )
         })
       })
 
@@ -203,17 +247,30 @@ export function AddStudentDialog({ trigger, onStudentAdded }: AddStudentDialogPr
 
               <div className="space-y-1.5">
                 <Label htmlFor="password" className="text-sm">Password *</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  required
-                  minLength={6}
-                  disabled={loading}
-                  className="h-9"
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="••••••••"
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    required
+                    minLength={6}
+                    disabled={loading}
+                    className="h-9 pr-10"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="absolute right-0 top-0 h-9 w-9 px-0"
+                    onClick={() => setShowPassword(!showPassword)}
+                    disabled={loading}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </Button>
+                </div>
                 <p className="text-xs text-muted-foreground">
                   Minimum 6 characters
                 </p>
@@ -224,17 +281,34 @@ export function AddStudentDialog({ trigger, onStudentAdded }: AddStudentDialogPr
                 <Select
                   value={formData.gradeLevel}
                   onValueChange={(value) => setFormData({ ...formData, gradeLevel: value })}
-                  disabled={loading}
+                  disabled={loading || gradesLoading}
                 >
                   <SelectTrigger id="gradeLevel" className="h-9">
-                    <SelectValue placeholder="Select grade level" />
+                    <SelectValue placeholder={gradesLoading ? "Loading grades..." : "Select grade level"} />
                   </SelectTrigger>
                   <SelectContent>
-                    {Array.from({ length: 12 }, (_, i) => i + 1).map((grade) => (
-                      <SelectItem key={grade} value={grade.toString()}>
-                        Grade {grade}
-                      </SelectItem>
-                    ))}
+                    {gradesLoading ? (
+                      <SelectItem value="loading" disabled>Loading grades...</SelectItem>
+                    ) : availableGrades.length > 0 ? (
+                      // Use fetched grades grouped by curriculum
+                      Object.entries(gradesGrouped).map(([curriculum, grades]) => (
+                        <SelectGroup key={curriculum}>
+                          <SelectLabel>{curriculum}</SelectLabel>
+                          {grades.map((grade) => (
+                            <SelectItem key={grade.id} value={grade.id}>
+                              {grade.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      ))
+                    ) : (
+                      // Fallback to simple grade list
+                      Array.from({ length: 12 }, (_, i) => i + 1).map((grade) => (
+                        <SelectItem key={grade} value={grade.toString()}>
+                          Grade {grade}
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">

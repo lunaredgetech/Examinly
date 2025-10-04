@@ -1,3 +1,7 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { useSession } from "next-auth/react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Heading } from "@/components/ui/heading"
 import { Label } from "@/components/ui/label"
@@ -5,8 +9,191 @@ import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Button } from "@/components/ui/button"
+import { Eye, EyeOff, Loader2, CheckCircle, AlertCircle } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { useToast } from "@/hooks/use-toast"
+
+interface UserProfile {
+  id: string
+  name: string | null
+  email: string | null
+  phone: string | null
+  image: string | null
+}
 
 export default function SettingsPage() {
+  const { data: session } = useSession()
+  const { toast } = useToast()
+  
+  // Profile state
+  const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [loadingProfile, setLoadingProfile] = useState(true)
+  const [savingProfile, setSavingProfile] = useState(false)
+  
+  // Form state for profile
+  const [profileForm, setProfileForm] = useState({
+    name: "",
+    email: "",
+    phone: ""
+  })
+  
+  // Password change state
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [savingPassword, setSavingPassword] = useState(false)
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: ""
+  })
+  const [passwordMessage, setPasswordMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
+  
+  // Fetch profile data
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const response = await fetch("/api/parent/profile")
+        if (response.ok) {
+          const data = await response.json()
+          setProfile(data.profile)
+          setProfileForm({
+            name: data.profile.name || "",
+            email: data.profile.email || "",
+            phone: data.profile.phone || ""
+          })
+        } else {
+          toast({
+            title: "Error",
+            description: "Failed to load profile data",
+            variant: "destructive"
+          })
+        }
+      } catch (error) {
+        console.error("Error fetching profile:", error)
+        toast({
+          title: "Error",
+          description: "Failed to load profile data",
+          variant: "destructive"
+        })
+      } finally {
+        setLoadingProfile(false)
+      }
+    }
+
+    if (session?.user) {
+      fetchProfile()
+    }
+  }, [session, toast])
+
+  // Handle profile update
+  const handleUpdateProfile = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSavingProfile(true)
+
+    try {
+      const response = await fetch("/api/parent/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(profileForm)
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setProfile(data.profile)
+        toast({
+          title: "Success",
+          description: "Profile updated successfully"
+        })
+      } else {
+        const error = await response.json()
+        toast({
+          title: "Error",
+          description: error.error || "Failed to update profile",
+          variant: "destructive"
+        })
+      }
+    } catch (error) {
+      console.error("Error updating profile:", error)
+      toast({
+        title: "Error",
+        description: "Failed to update profile",
+        variant: "destructive"
+      })
+    } finally {
+      setSavingProfile(false)
+    }
+  }
+
+  // Handle password change
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setPasswordMessage(null)
+    setSavingPassword(true)
+
+    // Client-side validation
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setPasswordMessage({ type: 'error', text: "New passwords do not match" })
+      setSavingPassword(false)
+      return
+    }
+
+    if (passwordForm.newPassword.length < 8) {
+      setPasswordMessage({ type: 'error', text: "New password must be at least 8 characters" })
+      setSavingPassword(false)
+      return
+    }
+
+    try {
+      const response = await fetch("/api/parent/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(passwordForm)
+      })
+
+      const data = await response.json()
+
+      if (response.ok) {
+        setPasswordMessage({ type: 'success', text: data.message || "Password changed successfully" })
+        setPasswordForm({
+          currentPassword: "",
+          newPassword: "",
+          confirmPassword: ""
+        })
+        toast({
+          title: "Success",
+          description: "Password changed successfully"
+        })
+      } else {
+        setPasswordMessage({ type: 'error', text: data.error || "Failed to change password" })
+        toast({
+          title: "Error",
+          description: data.error || "Failed to change password",
+          variant: "destructive"
+        })
+      }
+    } catch (error) {
+      console.error("Error changing password:", error)
+      setPasswordMessage({ type: 'error', text: "Failed to change password. Please try again." })
+      toast({
+        title: "Error",
+        description: "Failed to change password",
+        variant: "destructive"
+      })
+    } finally {
+      setSavingPassword(false)
+    }
+  }
+
+  if (loadingProfile) {
+    return (
+      <div className="container mx-auto p-6 flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    )
+  }
+  
   return (
     <div className="container mx-auto p-6 space-y-8">
       <div className="flex flex-col gap-2">
@@ -32,66 +219,190 @@ export default function SettingsPage() {
                 Update your account details
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
+            <form onSubmit={handleUpdateProfile}>
+              <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="firstName">First Name</Label>
-                  <Input id="firstName" defaultValue="John" />
+                  <Label htmlFor="name">Full Name</Label>
+                  <Input 
+                    id="name" 
+                    value={profileForm.name}
+                    onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                    placeholder="Enter your full name"
+                    required
+                  />
                 </div>
+                
                 <div className="space-y-2">
-                  <Label htmlFor="lastName">Last Name</Label>
-                  <Input id="lastName" defaultValue="Doe" />
+                  <Label htmlFor="email">Email</Label>
+                  <Input 
+                    id="email" 
+                    type="email" 
+                    value={profileForm.email}
+                    onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                    placeholder="Enter your email"
+                    required
+                  />
                 </div>
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" defaultValue="john.doe@example.com" />
-              </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number</Label>
-                <Input id="phone" type="tel" defaultValue="+1 (555) 123-4567" />
-              </div>
-            </CardContent>
-            <CardFooter className="flex justify-end space-x-4">
-              <button className="px-4 py-2 border rounded-md text-sm">
-                Cancel
-              </button>
-              <button className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm">
-                Save Changes
-              </button>
-            </CardFooter>
+                <div className="space-y-2">
+                  <Label htmlFor="phone">Phone Number</Label>
+                  <Input 
+                    id="phone" 
+                    type="tel" 
+                    value={profileForm.phone}
+                    onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                    placeholder="Enter your phone number"
+                  />
+                </div>
+              </CardContent>
+              <CardFooter className="flex justify-end space-x-4">
+                <Button 
+                  type="button" 
+                  variant="outline"
+                  onClick={() => {
+                    if (profile) {
+                      setProfileForm({
+                        name: profile.name || "",
+                        email: profile.email || "",
+                        phone: profile.phone || ""
+                      })
+                    }
+                  }}
+                  disabled={savingProfile}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={savingProfile}>
+                  {savingProfile ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    "Save Changes"
+                  )}
+                </Button>
+              </CardFooter>
+            </form>
           </Card>
 
           <Card>
             <CardHeader>
               <CardTitle>Password</CardTitle>
               <CardDescription>
-                Change your password
+                Change your password to keep your account secure
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="currentPassword">Current Password</Label>
-                <Input id="currentPassword" type="password" />
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+            <form onSubmit={handleChangePassword}>
+              <CardContent className="space-y-4">
+                {passwordMessage && (
+                  <Alert variant={passwordMessage.type === 'error' ? 'destructive' : 'default'}>
+                    {passwordMessage.type === 'success' ? (
+                      <CheckCircle className="h-4 w-4" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4" />
+                    )}
+                    <AlertDescription>{passwordMessage.text}</AlertDescription>
+                  </Alert>
+                )}
+                
                 <div className="space-y-2">
-                  <Label htmlFor="newPassword">New Password</Label>
-                  <Input id="newPassword" type="password" />
+                  <Label htmlFor="currentPassword">Current Password</Label>
+                  <div className="relative">
+                    <Input 
+                      id="currentPassword" 
+                      type={showCurrentPassword ? "text" : "password"}
+                      value={passwordForm.currentPassword}
+                      onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+                      className="pr-10"
+                      required
+                      disabled={savingPassword}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                      onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                      aria-label={showCurrentPassword ? "Hide password" : "Show password"}
+                      disabled={savingPassword}
+                    >
+                      {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </Button>
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="confirmPassword">Confirm New Password</Label>
-                  <Input id="confirmPassword" type="password" />
+                
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="newPassword">New Password</Label>
+                    <div className="relative">
+                      <Input 
+                        id="newPassword" 
+                        type={showNewPassword ? "text" : "password"}
+                        value={passwordForm.newPassword}
+                        onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                        className="pr-10"
+                        required
+                        disabled={savingPassword}
+                        minLength={8}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                        onClick={() => setShowNewPassword(!showNewPassword)}
+                        aria-label={showNewPassword ? "Hide password" : "Show password"}
+                        disabled={savingPassword}
+                      >
+                        {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Must be at least 8 characters
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                    <div className="relative">
+                      <Input 
+                        id="confirmPassword" 
+                        type={showConfirmPassword ? "text" : "password"}
+                        value={passwordForm.confirmPassword}
+                        onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                        className="pr-10"
+                        required
+                        disabled={savingPassword}
+                        minLength={8}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                        disabled={savingPassword}
+                      >
+                        {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </CardContent>
-            <CardFooter className="flex justify-end">
-              <button className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm">
-                Update Password
-              </button>
-            </CardFooter>
+              </CardContent>
+              <CardFooter className="flex justify-end">
+                <Button type="submit" disabled={savingPassword}>
+                  {savingPassword ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Updating...
+                    </>
+                  ) : (
+                    "Update Password"
+                  )}
+                </Button>
+              </CardFooter>
+            </form>
           </Card>
         </TabsContent>
         

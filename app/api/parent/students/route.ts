@@ -115,6 +115,55 @@ export async function POST(request: NextRequest) {
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10)
 
+    // Handle class/grade assignment
+    let finalClassId = classId
+    
+    // If classId is provided (grade ID from frontend), find or create a class
+    if (classId) {
+      // First, check if this is actually a grade ID
+      const grade = await prisma.grade.findUnique({
+        where: { id: classId }
+      })
+
+      if (grade) {
+        // It's a grade ID, so find or create a default class for this grade
+        let classForGrade = await prisma.class.findFirst({
+          where: {
+            gradeId: grade.id,
+            name: grade.name // Default class with same name as grade
+          }
+        })
+
+        if (!classForGrade) {
+          // Create a default class for this grade
+          classForGrade = await prisma.class.create({
+            data: {
+              name: grade.name,
+              level: grade.name,
+              curriculum: grade.curriculum,
+              gradeId: grade.id
+            }
+          })
+        }
+
+        finalClassId = classForGrade.id
+      } else {
+        // It's already a class ID, verify it exists
+        const existingClass = await prisma.class.findUnique({
+          where: { id: classId }
+        })
+        
+        if (!existingClass) {
+          return NextResponse.json(
+            { error: "Selected grade/class not found" },
+            { status: 400 }
+          )
+        }
+        
+        finalClassId = classId
+      }
+    }
+
     // Create student
     const student = await prisma.user.create({
       data: {
@@ -124,7 +173,7 @@ export async function POST(request: NextRequest) {
         password: hashedPassword,
         role: "STUDENT",
         parentId: session.user.id,
-        classId: classId || null
+        classId: finalClassId || null
       },
       include: {
         class: {

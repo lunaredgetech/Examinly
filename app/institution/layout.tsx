@@ -55,7 +55,7 @@ export default function InstitutionLayout({ children }: { children: React.ReactN
     {
       href: "/institution/courses",
       icon: BookOpen,
-      label: "Courses",
+      label: "Courses/Subjects",
     },
     {
       href: "/institution/settings",

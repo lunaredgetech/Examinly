@@ -9,7 +9,7 @@ const updateCourseSchema = z.object({
   code: z.string().min(1, "Course code is required").regex(/^[A-Z0-9]+$/i, "Course code must contain only letters and numbers").optional(),
   description: z.string().optional(),
   color: z.string().optional(),
-  gradeId: z.string().min(1, "Grade ID is required").optional(),
+  gradeIds: z.array(z.string()).min(1, "At least one grade is required").optional(),
 })
 
 export async function GET(
@@ -31,12 +31,16 @@ export async function GET(
     const course = await prisma.course.findUnique({
       where: { id: params.id },
       include: {
-        grade: {
-          select: {
-            id: true,
-            name: true,
-            level: true,
-            curriculum: true,
+        grades: {
+          include: {
+            grade: {
+              select: {
+                id: true,
+                name: true,
+                level: true,
+                curriculum: true,
+              }
+            }
           }
         },
         exams: {
@@ -60,7 +64,13 @@ export async function GET(
       return NextResponse.json({ error: "Course not found" }, { status: 404 })
     }
 
-    return NextResponse.json({ course })
+    // Transform response to flatten grades array
+    const transformedCourse = {
+      ...course,
+      grades: course.grades.map((cg: any) => cg.grade)
+    }
+
+    return NextResponse.json({ course: transformedCourse })
   } catch (error) {
     console.error("Error fetching course:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
@@ -95,52 +105,70 @@ export async function PUT(
       return NextResponse.json({ error: "Course not found" }, { status: 404 })
     }
 
-    // If updating grade, check if it exists
-    if (updateData.gradeId) {
-      const grade = await prisma.grade.findUnique({
-        where: { id: updateData.gradeId },
+    // If updating grades, check if all grades exist
+    if (updateData.gradeIds) {
+      const grades = await prisma.grade.findMany({
+        where: { id: { in: updateData.gradeIds } },
       })
 
-      if (!grade) {
-        return NextResponse.json({ error: "Grade not found" }, { status: 404 })
+      if (grades.length !== updateData.gradeIds.length) {
+        return NextResponse.json({ error: "One or more grades not found" }, { status: 404 })
       }
     }
 
-    // Check for conflicts if code or gradeId is being updated
-    if (updateData.code || updateData.gradeId) {
-      const conflictWhere: any = {
-        id: { not: params.id },
-        code: updateData.code?.toUpperCase() || existingCourse.code,
-        gradeId: updateData.gradeId || existingCourse.gradeId,
-      }
-
+    // Check for code conflicts (globally unique now)
+    if (updateData.code) {
       const conflictingCourse = await prisma.course.findFirst({
-        where: conflictWhere,
+        where: {
+          id: { not: params.id },
+          code: updateData.code.toUpperCase(),
+        },
       })
 
       if (conflictingCourse) {
         return NextResponse.json({ 
-          error: "A course with this code already exists for this grade" 
+          error: "A course with this code already exists" 
         }, { status: 400 })
       }
     }
 
-    // Prepare update data with uppercase code
-    const finalUpdateData = {
-      ...updateData,
-      ...(updateData.code && { code: updateData.code.toUpperCase() }),
+    // Prepare base update data
+    const baseUpdateData: any = {}
+    if (updateData.name) baseUpdateData.name = updateData.name
+    if (updateData.code) baseUpdateData.code = updateData.code.toUpperCase()
+    if (updateData.description !== undefined) baseUpdateData.description = updateData.description
+    if (updateData.color !== undefined) baseUpdateData.color = updateData.color
+
+    // Handle grade updates by replacing all CourseGrade records
+    if (updateData.gradeIds) {
+      // Delete existing grade associations and create new ones
+      await prisma.courseGrade.deleteMany({
+        where: { courseId: params.id }
+      })
+
+      baseUpdateData.grades = {
+        create: updateData.gradeIds.map(gradeId => ({
+          grade: {
+            connect: { id: gradeId }
+          }
+        }))
+      }
     }
 
     const updatedCourse = await prisma.course.update({
       where: { id: params.id },
-      data: finalUpdateData,
+      data: baseUpdateData,
       include: {
-        grade: {
-          select: {
-            id: true,
-            name: true,
-            level: true,
-            curriculum: true,
+        grades: {
+          include: {
+            grade: {
+              select: {
+                id: true,
+                name: true,
+                level: true,
+                curriculum: true,
+              }
+            }
           }
         },
         _count: {
@@ -151,7 +179,13 @@ export async function PUT(
       }
     })
 
-    return NextResponse.json({ course: updatedCourse })
+    // Transform response to flatten grades array
+    const transformedCourse = {
+      ...updatedCourse,
+      grades: updatedCourse.grades.map((cg: any) => cg.grade)
+    }
+
+    return NextResponse.json({ course: transformedCourse })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ 
