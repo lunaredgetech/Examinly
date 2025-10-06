@@ -32,7 +32,8 @@ import {
   RotateCcw,
   CheckCircle,
   AlertCircle,
-  Info
+  Info,
+  Loader2
 } from "lucide-react"
 import { useSession } from "next-auth/react"
 
@@ -169,6 +170,7 @@ export default function ExamsPage() {
   const [courses, setCourses] = useState<Course[]>([])
   const [classes, setClasses] = useState<Class[]>([])
   const [loading, setLoading] = useState(true)
+  const [savingQuestions, setSavingQuestions] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedGrade, setSelectedGrade] = useState("all")
   const [selectedCourse, setSelectedCourse] = useState("all")
@@ -231,6 +233,10 @@ export default function ExamsPage() {
     } else {
       // Clear questions when not in builder mode or no exam selected
       setQuestions([])
+      // Clear modal and editing state when leaving builder tab
+      setIsQuestionModalOpen(false)
+      setEditingQuestion(null)
+      resetQuestionForm()
     }
   }, [currentExam, activeTab])
 
@@ -351,6 +357,14 @@ export default function ExamsPage() {
   const saveQuestionsToExam = async () => {
     if (!currentExam) return
 
+    // Close any open modal before saving
+    if (isQuestionModalOpen) {
+      setIsQuestionModalOpen(false)
+      setEditingQuestion(null)
+      resetQuestionForm()
+    }
+
+    setSavingQuestions(true)
     try {
       // Transform questions to match the API expected format
       const questionsToSave = questions.map((q, index) => ({
@@ -391,8 +405,15 @@ export default function ExamsPage() {
           title: 'Success',
           description: 'Questions saved successfully',
         })
-        // Refresh the current exam data
-        fetchExamQuestions(currentExam.id)
+        // Clean up builder state and return to list
+        setQuestions([])
+        setCurrentExam(null)
+        setEditingQuestion(null)
+        setIsQuestionModalOpen(false)
+        resetQuestionForm()
+        setActiveTab('list')
+        // Refresh exams list
+        fetchExams()
       } else {
         const error = await response.json()
         toast({
@@ -408,6 +429,8 @@ export default function ExamsPage() {
         description: 'Failed to save questions',
         variant: 'destructive',
       })
+    } finally {
+      setSavingQuestions(false)
     }
   }
 
@@ -882,9 +905,18 @@ export default function ExamsPage() {
                         </div>
                       </div>
                       <div className="flex space-x-2">
-                        <Button variant="outline" onClick={saveQuestionsToExam} disabled={!currentExam}>
-                          <Save className="h-4 w-4 mr-2" />
-                          Save Questions
+                        <Button variant="outline" onClick={saveQuestionsToExam} disabled={!currentExam || savingQuestions}>
+                          {savingQuestions ? (
+                            <>
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              Saving...
+                            </>
+                          ) : (
+                            <>
+                              <Save className="h-4 w-4 mr-2" />
+                              Save Questions
+                            </>
+                          )}
                         </Button>
                         <Button onClick={() => {
                           resetQuestionForm()
@@ -1248,6 +1280,7 @@ export default function ExamsPage() {
         <Dialog open={isQuestionModalOpen} onOpenChange={(open) => {
           setIsQuestionModalOpen(open)
           if (!open) {
+            setEditingQuestion(null)
             resetQuestionForm()
           }
         }}>

@@ -26,6 +26,7 @@ import {
   GripVertical, Move, Shuffle, Copy, Download, Import,
   Layers, PaintBucket, Type, Circle, Square, Triangle, Minus,
   X, ChevronDown, ChevronRight, ChevronUp, HelpCircle, Lightbulb
+  , Loader2
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -712,8 +713,17 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
             Save Draft
           </Button>
           <Button onMouseDown={handlePublish} onPointerDown={handlePublish} onClick={handlePublish} disabled={loading}>
-            <Check className="h-4 w-4 mr-2" />
-            Publish Exam
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Publishing...
+              </>
+            ) : (
+              <>
+                <Check className="h-4 w-4 mr-2" />
+                Publish Exam
+              </>
+            )}
           </Button>
         </div>
       </div>
@@ -742,7 +752,44 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
       )}
       
       {currentStep === 2 && (
-        <QuestionBuilderStep 
+        <>
+          {/* Exam Basic Info Header - Only shown in Step 2 */}
+          <Card className="mb-6 bg-muted/30">
+            <CardHeader className="pb-3">
+              <div className="flex items-start justify-between">
+                <div className="space-y-1">
+                  <CardTitle className="text-xl">{examSettings.title || 'Untitled Exam'}</CardTitle>
+                  <div className="flex items-center gap-3 mt-2">
+                    <Badge variant="outline" className="gap-1">
+                      <BookOpen className="h-3 w-3" />
+                      {examSettings.subject || 'No Subject'}
+                    </Badge>
+                    <Badge variant="outline" className="gap-1">
+                      <Clock className="h-3 w-3" />
+                      {examSettings.duration} min
+                    </Badge>
+                    <Badge variant="outline" className="gap-1">
+                      <Target className="h-3 w-3" />
+                      {examSettings.totalMarks} marks
+                    </Badge>
+                    {examSettings.gradeId && grades.find(g => g.id === examSettings.gradeId) && (
+                      <Badge variant="outline" className="gap-1">
+                        <Users className="h-3 w-3" />
+                        {grades.find(g => g.id === examSettings.gradeId)?.name}
+                      </Badge>
+                    )}
+                    {examSettings.courseId && courses.find(c => c.id === examSettings.courseId) && (
+                      <Badge variant="secondary" className="gap-1">
+                        {courses.find(c => c.id === examSettings.courseId)?.name}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </CardHeader>
+          </Card>
+
+          <QuestionBuilderStep 
           questions={questions}
           onAddQuestion={() => {
             setEditingQuestion(null)
@@ -756,6 +803,7 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
           onDeleteQuestion={deleteQuestion}
           onMoveQuestion={moveQuestion}
         />
+        </>
       )}
 
       {currentStep === 3 && (
