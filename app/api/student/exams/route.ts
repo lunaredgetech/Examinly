@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
         isVisible: true,
         OR: [
           { classId: student.classId },
-          gradeId ? { course: { gradeId } } : undefined
+          gradeId ? { course: { grades: { some: { gradeId } } } } : undefined
         ].filter(Boolean) as any[],
       },
       select: {
@@ -52,7 +52,12 @@ export async function GET(request: NextRequest) {
         isPublished: true,
         isVisible: true,
         classId: true,
-        course: { select: { id: true, gradeId: true } }
+        course: { 
+          select: { 
+            id: true,
+            grades: true
+          } 
+        }
       },
       orderBy: { createdAt: 'desc' }
     })
@@ -80,7 +85,12 @@ export async function GET(request: NextRequest) {
             isPublished: true,
             isVisible: true,
             classId: true,
-            course: { select: { id: true, gradeId: true } }
+            course: { 
+              select: { 
+                id: true,
+                grades: true
+              } 
+            }
           },
         })
       : []

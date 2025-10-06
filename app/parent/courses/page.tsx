@@ -30,7 +30,9 @@ export default function CoursesPage() {
 
   const selectedChild = children.find(c => c.id === selectedChildId)
   const filteredCourses = selectedChild?.resolvedGradeId
-    ? courses.filter((c: any) => c.gradeId === selectedChild.resolvedGradeId)
+    ? courses.filter((c: any) => 
+        c.grades?.some((cg: any) => cg.gradeId === selectedChild.resolvedGradeId)
+      )
     : courses
 
   return (
@@ -72,8 +74,10 @@ export default function CoursesPage() {
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-4 pt-4 border-t">
                 <div>
-                  <p className="text-xs text-muted-foreground">Grade</p>
-                  <p className="text-sm font-medium">{course.grade?.name ?? course.gradeId}</p>
+                  <p className="text-xs text-muted-foreground">Grade(s)</p>
+                  <p className="text-sm font-medium">
+                    {course.grades?.map((cg: any) => cg.grade?.name).filter(Boolean).join(', ') || 'Multiple'}
+                  </p>
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Created</p>

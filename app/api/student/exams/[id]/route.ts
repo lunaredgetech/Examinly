@@ -14,7 +14,19 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     const student = await prisma.user.findUnique({ where: { id: session.user.id }, select: { id: true, classId: true, parentId: true, class: { select: { gradeId: true } } } })
     if (!student) return NextResponse.json({ error: 'Student not found' }, { status: 404 })
 
-    const exam = await prisma.exam.findUnique({ where: { id: examId }, include: { course: true, class: true, creator: true, schedules: { orderBy: { examDate: 'asc' }, take: 1 } } })
+    const exam = await prisma.exam.findUnique({ 
+      where: { id: examId }, 
+      include: { 
+        course: {
+          include: {
+            grades: true
+          }
+        }, 
+        class: true, 
+        creator: true, 
+        schedules: { orderBy: { examDate: 'asc' }, take: 1 } 
+      } 
+    })
     if (!exam) return NextResponse.json({ error: 'Exam not found' }, { status: 404 })
 
     const assignments = await (prisma as any).examAssignment.findMany({ where: { examId: exam.id, studentId: student.id }, select: { examId: true } })
@@ -32,8 +44,8 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     }
 
     const effectiveStudentGradeId = student.class?.gradeId ?? student.classId
-    const examGradeId = exam.course?.gradeId ?? null
-    const matchesGrade = examGradeId ? examGradeId === effectiveStudentGradeId : false
+    // Check if exam's course is associated with the student's grade through CourseGrade junction
+    const matchesGrade = exam.course?.grades?.some((cg: any) => cg.gradeId === effectiveStudentGradeId) ?? false
     const matchesClass = exam.classId ? String(exam.classId) === String(student.classId) : false
 
     const canView = exam.isPublished && (assigned || matchesGrade || matchesClass || exam.isVisible)

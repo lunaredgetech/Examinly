@@ -156,13 +156,26 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Student not found' }, { status: 404 })
     }
 
-    const examRecord = await prisma.exam.findUnique({ where: { id: examId }, select: { id: true, isPublished: true, classId: true, course: { select: { gradeId: true } } } })
+    const examRecord = await prisma.exam.findUnique({ 
+      where: { id: examId }, 
+      select: { 
+        id: true, 
+        isPublished: true, 
+        classId: true, 
+        course: { 
+          select: { 
+            id: true,
+            grades: true 
+          } 
+        } 
+      } 
+    })
     if (!examRecord || !examRecord.isPublished) {
       return NextResponse.json({ error: 'Exam not available for scheduling' }, { status: 400 })
     }
 
     const examClassId = examRecord.classId
-    const examGradeId = examRecord.course?.gradeId
+    const examCourseGradeIds = examRecord.course?.grades?.map((cg: any) => cg.gradeId) ?? []
   const studentClassId = student.classId
   let studentGradeId = student.class?.gradeId ?? null
   if (!studentGradeId && student.class?.name) {
@@ -173,10 +186,10 @@ export async function POST(request: NextRequest) {
     // Treat grade and class as the same identity: use classId as fallback when grade is missing
     const effectiveStudentGradeId = studentGradeId ?? studentClassId
 
-    if (examGradeId) {
-      if (!effectiveStudentGradeId || examGradeId !== effectiveStudentGradeId) {
-        console.debug('[api/parent/schedules] grade mismatch', { examId, examGradeId, studentId, studentGradeId: effectiveStudentGradeId, studentClassId, className: student.class?.name })
-        return NextResponse.json({ error: 'Exam not intended for this student\'s grade', debug: { examId, examGradeId, studentId, studentGradeId: effectiveStudentGradeId, studentClassId, className: student.class?.name } }, { status: 400 })
+    if (examCourseGradeIds.length > 0) {
+      if (!effectiveStudentGradeId || !examCourseGradeIds.includes(effectiveStudentGradeId)) {
+        console.debug('[api/parent/schedules] grade mismatch', { examId, examCourseGradeIds, studentId, studentGradeId: effectiveStudentGradeId, studentClassId, className: student.class?.name })
+        return NextResponse.json({ error: 'Exam not intended for this student\'s grade', debug: { examId, examCourseGradeIds, studentId, studentGradeId: effectiveStudentGradeId, studentClassId, className: student.class?.name } }, { status: 400 })
       }
     } else if (examClassId) {
       if (!studentClassId || examClassId !== studentClassId) {
@@ -263,8 +276,22 @@ export async function PATCH(request: NextRequest) {
       const student = await prisma.user.findUnique({ where: { id: studentId }, include: { class: { include: { grade: true } } } })
       const gradeId = student?.class?.gradeId
       if (gradeId) {
-        // Find published exams for this grade
-        const exams = await prisma.exam.findMany({ where: { isPublished: true, AND: [{ course: { gradeId } }] }, take: 200 })
+        // Find published exams for this grade (check through CourseGrade junction)
+        const exams = await prisma.exam.findMany({ 
+          where: { 
+            isPublished: true, 
+            AND: [{ 
+              course: { 
+                grades: {
+                  some: {
+                    gradeId: gradeId
+                  }
+                }
+              } 
+            }] 
+          }, 
+          take: 200 
+        })
 
         // Create schedules and/or assignments as needed
         const createdSchedules = []
@@ -275,13 +302,27 @@ export async function PATCH(request: NextRequest) {
           : [])
         for (const exam of exams) {
           // Only process exams that actually target this student's class or grade
-          const examRec = await prisma.exam.findUnique({ where: { id: exam.id }, select: { id: true, classId: true, course: { select: { gradeId: true } }, scheduledDate: true, releaseDate: true } })
+          const examRec = await prisma.exam.findUnique({ 
+            where: { id: exam.id }, 
+            select: { 
+              id: true, 
+              classId: true, 
+              course: { 
+                select: { 
+                  id: true,
+                  grades: true 
+                } 
+              }, 
+              scheduledDate: true, 
+              releaseDate: true 
+            } 
+          })
           const examClassId = examRec?.classId
-          const examGradeId = examRec?.course?.gradeId
+          const examCourseGradeIds = examRec?.course?.grades?.map((cg: any) => cg.gradeId) ?? []
           // Prefer grade match, then class match
-          if (examGradeId) {
+          if (examCourseGradeIds.length > 0) {
             const effectiveStudentGradeId2 = student.class?.gradeId ?? student.classId
-            if (effectiveStudentGradeId2 !== examGradeId) continue
+            if (!examCourseGradeIds.includes(effectiveStudentGradeId2)) continue
           } else if (examClassId) {
             if (student.class?.id !== examClassId && student.classId !== examClassId) continue
           }

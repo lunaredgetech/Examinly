@@ -81,7 +81,7 @@ export async function GET(request: NextRequest) {
               ...(classIds.length > 0 ? [{ classId: { in: classIds } }] : []),
               ...(effectiveGradeIds.length > 0 ? [
                 { class: { gradeId: { in: effectiveGradeIds } } },
-                { course: { gradeId: { in: effectiveGradeIds } } }
+                { course: { grades: { some: { gradeId: { in: effectiveGradeIds } } } } }
               ] : []),
               ...(classNames.length > 0 ? [
                 { class: { name: { in: classNames } } }
@@ -95,7 +95,14 @@ export async function GET(request: NextRequest) {
         { scheduledDate: 'asc' }
       ],
   include: {
-        course: { select: { id: true, name: true, code: true, gradeId: true } },
+        course: { 
+          select: { 
+            id: true, 
+            name: true, 
+            code: true,
+            grades: true
+          } 
+        },
         class: { select: { id: true, name: true, level: true, gradeId: true } },
         creator: { select: { id: true, name: true } },
         schedules: { orderBy: { examDate: 'asc' }, take: 1 },
@@ -121,12 +128,15 @@ export async function GET(request: NextRequest) {
     const matchesStudentForExam = (exam: any, student: typeof children[number]) => {
       const studentGradeId = student.resolvedGradeId ? String(student.resolvedGradeId) : null
       const studentClassId = student.classId ? String(student.classId) : (student.class?.id ? String(student.class.id) : null)
+      
+      // Get exam grade IDs from class and course grades
       const examGradeCandidates = [
         exam.class?.gradeId,
-        exam.course?.gradeId,
         (exam as any).classGradeId,
-        (exam as any).courseGradeId,
+        // Get all grade IDs from course's grades junction table
+        ...(exam.course?.grades?.map((cg: any) => cg.gradeId) || [])
       ].filter(Boolean).map((value: any) => String(value))
+      
       const examClassCandidates = [
         exam.classId,
         exam.class?.id,
@@ -184,7 +194,7 @@ export async function GET(request: NextRequest) {
   classId: (e as any).class?.id ?? null,
   class: (e as any).class?.name ?? null,
   classGradeId: (e as any).class?.gradeId ?? null,
-  courseGradeId: (e as any).course?.gradeId ?? null,
+  courseGradeIds: (e as any).course?.grades?.map((cg: any) => cg.gradeId) ?? [],
   isPublished: (e as any).isPublished ?? false,
   isVisible: (e as any).isVisible ?? false,
   duration: (e as any).duration ?? null,

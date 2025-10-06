@@ -170,13 +170,22 @@ export async function POST(request: NextRequest) {
     const classIdToUse = classEntity.id
 
     // Validate course exists
-    const courseEntity = await prisma.course.findUnique({ where: { id: examData.courseId } })
+    const courseEntity = await prisma.course.findUnique({ 
+      where: { id: examData.courseId },
+      include: {
+        grades: {
+          where: {
+            gradeId: gradeEntity.id
+          }
+        }
+      }
+    })
     if (!courseEntity) {
       console.warn('[api/admin/exams] Course not found for id=', examData.courseId)
       return NextResponse.json({ error: 'Course not found' }, { status: 404 })
     }
-    // Ensure course belongs to same grade
-    if (courseEntity.gradeId !== gradeEntity.id) {
+    // Ensure course belongs to same grade (check through junction table)
+    if (courseEntity.grades.length === 0) {
       return NextResponse.json({ error: "Course not found for specified grade" }, { status: 404 })
     }
 

@@ -28,18 +28,23 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         totalMarks: true,
         maxAttempts: true,
         settings: true,
-        course: { select: { gradeId: true } }
+        course: { 
+          select: { 
+            id: true,
+            grades: true
+          } 
+        }
       }
     })
     if (!exam || !exam.isPublished) return NextResponse.json({ error: 'Exam not available' }, { status: 400 })
 
     // determine effective grade (classId as fallback as per product rule)
     const studentGradeId = student.class?.gradeId ?? student.classId
-    const examGradeId = exam.course?.gradeId
-
+    
     // allow if exam targets student's class or grade OR if the student has an explicit assignment
     const assignment = await (prisma as any).examAssignment.findFirst({ where: { examId, studentId: student.id } })
-    const matchesGrade = examGradeId ? examGradeId === studentGradeId : false
+    // Check if exam's course is associated with student's grade through CourseGrade junction
+    const matchesGrade = exam.course?.grades?.some((cg: any) => cg.gradeId === studentGradeId) ?? false
     const matchesClass = exam.classId ? String(exam.classId) === String(student.classId) : false
     if (!assignment && !matchesGrade && !matchesClass && !exam.isVisible) {
       return NextResponse.json({ error: 'Not permitted to start this exam' }, { status: 403 })

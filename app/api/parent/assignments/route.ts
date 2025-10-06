@@ -41,7 +41,17 @@ export async function POST(request: NextRequest) {
     // Note: parents should be able to assign exams that are published even if not globally visible
     const exam = await prisma.exam.findUnique({
       where: { id: examId },
-      select: { id: true, isPublished: true, classId: true, course: { select: { gradeId: true } } }
+      select: { 
+        id: true, 
+        isPublished: true, 
+        classId: true, 
+        course: { 
+          select: { 
+            id: true,
+            grades: true 
+          } 
+        } 
+      }
     })
 
     if (!exam || !exam.isPublished) {
@@ -50,7 +60,7 @@ export async function POST(request: NextRequest) {
     }
 
     const examClassId = exam.classId
-    const examGradeId = exam.course?.gradeId
+    const examCourseGradeIds = exam.course?.grades?.map((cg: any) => cg.gradeId) ?? []
     const studentClassId = student.class?.id ?? student.classId
     // compute resolvedGradeId same as parent children API
     let studentGradeId = student.class?.gradeId ?? null
@@ -59,14 +69,14 @@ export async function POST(request: NextRequest) {
       if (grade) studentGradeId = grade.id
     }
 
-    // Treat 'grade' and 'class' as the same identity in this app: allow if exam.course.gradeId OR exam.classId matches
+    // Treat 'grade' and 'class' as the same identity in this app: allow if exam.course.grades includes student grade OR exam.classId matches
     // Use student.classId as fallback when resolved grade is missing
     const effectiveStudentGradeId = studentGradeId ?? studentClassId
 
-    if (examGradeId) {
-      if (!effectiveStudentGradeId || examGradeId !== effectiveStudentGradeId) {
-        console.debug('[api/parent/assignments] grade mismatch', { examId, examGradeId, studentId, studentGradeId: effectiveStudentGradeId, studentClassId, className: student.class?.name })
-        return NextResponse.json({ error: 'Exam not intended for this student\'s grade', debug: { examId, examGradeId, studentId, studentGradeId: effectiveStudentGradeId, studentClassId, className: student.class?.name } }, { status: 400 })
+    if (examCourseGradeIds.length > 0) {
+      if (!effectiveStudentGradeId || !examCourseGradeIds.includes(effectiveStudentGradeId)) {
+        console.debug('[api/parent/assignments] grade mismatch', { examId, examCourseGradeIds, studentId, studentGradeId: effectiveStudentGradeId, studentClassId, className: student.class?.name })
+        return NextResponse.json({ error: 'Exam not intended for this student\'s grade', debug: { examId, examCourseGradeIds, studentId, studentGradeId: effectiveStudentGradeId, studentClassId, className: student.class?.name } }, { status: 400 })
       }
     } else if (examClassId) {
       if (!studentClassId || examClassId !== studentClassId) {

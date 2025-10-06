@@ -178,9 +178,18 @@ export async function PUT(
 
     // If course is being updated, ensure it belongs to the same grade as the class
     if (updateData.courseId) {
-      const courseEntity = await prisma.course.findUnique({ where: { id: updateData.courseId } })
+      const courseEntity = await prisma.course.findUnique({ 
+        where: { id: updateData.courseId },
+        include: {
+          grades: {
+            where: {
+              gradeId: classEntity.gradeId || undefined
+            }
+          }
+        }
+      })
       if (!courseEntity) return NextResponse.json({ error: 'Course not found' }, { status: 404 })
-      if (classEntity.gradeId && courseEntity.gradeId !== classEntity.gradeId) {
+      if (classEntity.gradeId && courseEntity.grades.length === 0) {
         return NextResponse.json({ error: 'Course not found for specified class' }, { status: 404 })
       }
     }

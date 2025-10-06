@@ -150,11 +150,11 @@ export default function ExamsPage() {
     if (!gradeId) return false
     const possible = [
       exam.classGradeId,
-      exam.courseGradeId,
       exam.class?.gradeId,
-      exam.course?.gradeId,
       exam.classId,
       exam.courseId,
+      // Handle array of course grade IDs from the new many-to-many relationship
+      ...(Array.isArray(exam.courseGradeIds) ? exam.courseGradeIds : []),
     ].filter(Boolean).map(String)
     return possible.includes(String(gradeId))
   }
