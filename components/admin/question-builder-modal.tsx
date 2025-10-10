@@ -81,40 +81,8 @@ function DrawingBuilder({ value, onChange }: { value?: string; onChange: (val: s
   );
 }
 import { toast } from '@/hooks/use-toast'
-
-interface Question {
-  id: string
-  type: 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'ESSAY' | 'FILL_IN_THE_BLANK' | 
-        'MATCHING' | 'DRAG_AND_DROP' | 'DRAWING' | 'MATHEMATICAL_EXPRESSION' | 'FILE_UPLOAD' |
-        'AUDIO_RESPONSE' | 'VIDEO_RESPONSE' | 'ORDERING' | 'HOTSPOT' | 'CLOZE_TEST'
-  question: string
-  marks: number
-  difficulty: 'EASY' | 'MEDIUM' | 'HARD'
-  order: number
-  settings: {
-    timeLimit?: number
-    required: boolean
-    partialCredit: boolean
-    showFeedback: boolean
-    randomizeOptions?: boolean
-  }
-  content: any
-  answers?: any
-  metadata?: any
-  media: {
-    type: 'IMAGE' | 'VIDEO' | 'AUDIO' | 'DOCUMENT'
-    url: string
-    filename: string
-    caption?: string
-  }[]
-  feedback: {
-    correct: string
-    incorrect: string
-    general: string
-  }
-  tags: string[]
-  explanation: string
-}
+import { ImageUpload } from '@/components/admin/image-upload'
+import { Question, QuestionMedia } from '@/types/question-media'
 
 interface QuestionType {
   type: Question['type']
@@ -136,6 +104,11 @@ const SIMPLE_CONTENTLESS_TYPES = new Set<Question['type']>([
   'MULTIPLE_CHOICE',
   'TRUE_FALSE',
   'SHORT_ANSWER',
+  'FILL_IN_THE_BLANK',
+  'MATCHING',
+  'ORDERING',
+  'CLOZE_TEST',
+  'DRAG_AND_DROP',
 ])
 
 export function QuestionBuilderModal({ 
@@ -146,6 +119,7 @@ export function QuestionBuilderModal({
   questionTypes 
 }: QuestionBuilderModalProps) {
   const [formData, setFormData] = useState<Partial<Question>>({
+    id: Date.now().toString(), // Generate temporary ID for new questions to enable media uploads
     type: 'MULTIPLE_CHOICE',
     question: '',
     marks: 1,
@@ -193,6 +167,7 @@ export function QuestionBuilderModal({
     } else {
       // Reset form for new question
       setFormData({
+        id: Date.now().toString(), // Generate fresh ID for new questions
         type: 'MULTIPLE_CHOICE',
         question: '',
         marks: 1,
@@ -684,6 +659,11 @@ export function QuestionBuilderModal({
       case 'MULTIPLE_CHOICE':
       case 'TRUE_FALSE':
       case 'SHORT_ANSWER':
+      case 'FILL_IN_THE_BLANK':
+      case 'MATCHING':
+      case 'ORDERING':
+      case 'CLOZE_TEST':
+      case 'DRAG_AND_DROP':
         return (
           <div className="py-8 text-center text-muted-foreground">
             <Settings className="h-12 w-12 mx-auto mb-4 opacity-50" />
@@ -992,8 +972,136 @@ export function QuestionBuilderModal({
                       </div>
                     )}
 
+                    {formData.type === 'FILL_IN_THE_BLANK' && (
+                      <div className="space-y-4">
+                        <div>
+                          <Label>Blanks and Answers</Label>
+                          <p className="text-xs text-muted-foreground mb-2">
+                            Use [blank] in your question text to indicate where students should fill in. Add the correct answers below.
+                          </p>
+                          <Textarea
+                            value={(formData.answers?.blanks || []).join('\n')}
+                            onChange={(e) => updateAnswers({ blanks: e.target.value.split('\n').map(b => b.trim()).filter(Boolean) })}
+                            placeholder="Enter correct answers for each blank (one per line)"
+                            rows={4}
+                          />
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Checkbox
+                            id="caseSensitive"
+                            checked={formData.answers?.caseSensitive ?? false}
+                            onCheckedChange={(checked) => updateAnswers({ caseSensitive: checked })}
+                          />
+                          <Label htmlFor="caseSensitive" className="text-sm font-normal">Case sensitive</Label>
+                        </div>
+                      </div>
+                    )}
+
+                    {formData.type === 'MATCHING' && (
+                      <div className="space-y-4">
+                        <div>
+                          <Label>Left Items (Prompts)</Label>
+                          <Textarea
+                            value={(formData.answers?.leftItems || []).join('\n')}
+                            onChange={(e) => updateAnswers({ leftItems: e.target.value.split('\n').map(i => i.trim()).filter(Boolean) })}
+                            placeholder="Enter left items (one per line)"
+                            rows={4}
+                          />
+                        </div>
+                        <div>
+                          <Label>Right Items (Matches)</Label>
+                          <Textarea
+                            value={(formData.answers?.rightItems || []).join('\n')}
+                            onChange={(e) => updateAnswers({ rightItems: e.target.value.split('\n').map(i => i.trim()).filter(Boolean) })}
+                            placeholder="Enter right items (one per line, in matching order)"
+                            rows={4}
+                          />
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          The order of left and right items determines the correct matches (1st left → 1st right, etc.)
+                        </p>
+                      </div>
+                    )}
+
+                    {formData.type === 'ORDERING' && (
+                      <div className="space-y-4">
+                        <div>
+                          <Label>Items in Correct Order</Label>
+                          <Textarea
+                            value={(formData.answers?.correctOrder || []).join('\n')}
+                            onChange={(e) => updateAnswers({ correctOrder: e.target.value.split('\n').map(i => i.trim()).filter(Boolean) })}
+                            placeholder="Enter items in the correct sequence (one per line)"
+                            rows={6}
+                          />
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Students will be shown these items in random order and must arrange them correctly
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {formData.type === 'CLOZE_TEST' && (
+                      <div className="space-y-4">
+                        <div>
+                          <Label>Text with Multiple Blanks</Label>
+                          <p className="text-xs text-muted-foreground mb-2">
+                            Use [blank] multiple times in your question text. Add correct answers below for each blank.
+                          </p>
+                          <Textarea
+                            value={(formData.answers?.blanks || []).join('\n')}
+                            onChange={(e) => updateAnswers({ blanks: e.target.value.split('\n').map(b => b.trim()).filter(Boolean) })}
+                            placeholder="Enter correct answers for each blank (one per line, in order)"
+                            rows={6}
+                          />
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Checkbox
+                            id="cloze-caseSensitive"
+                            checked={formData.answers?.caseSensitive ?? false}
+                            onCheckedChange={(checked) => updateAnswers({ caseSensitive: checked })}
+                          />
+                          <Label htmlFor="cloze-caseSensitive" className="text-sm font-normal">Case sensitive</Label>
+                        </div>
+                      </div>
+                    )}
+
+                    {formData.type === 'DRAG_AND_DROP' && (
+                      <div className="space-y-4">
+                        <div>
+                          <Label>Draggable Items</Label>
+                          <Textarea
+                            value={(formData.answers?.items || []).join('\n')}
+                            onChange={(e) => updateAnswers({ items: e.target.value.split('\n').map(i => i.trim()).filter(Boolean) })}
+                            placeholder="Enter items that can be dragged (one per line)"
+                            rows={4}
+                          />
+                        </div>
+                        <div>
+                          <Label>Drop Zones (Target Areas)</Label>
+                          <Textarea
+                            value={(formData.answers?.dropZones || []).join('\n')}
+                            onChange={(e) => updateAnswers({ dropZones: e.target.value.split('\n').map(z => z.trim()).filter(Boolean) })}
+                            placeholder="Enter drop zone labels (one per line)"
+                            rows={4}
+                          />
+                        </div>
+                        <div>
+                          <Label>Correct Mappings</Label>
+                          <p className="text-xs text-muted-foreground mb-2">
+                            Format: item→zone (e.g., "Apple→Fruits")
+                          </p>
+                          <Textarea
+                            value={(formData.answers?.correctMappings || []).join('\n')}
+                            onChange={(e) => updateAnswers({ correctMappings: e.target.value.split('\n').map(m => m.trim()).filter(Boolean) })}
+                            placeholder="Enter correct mappings (one per line)"
+                            rows={4}
+                          />
+                        </div>
+                      </div>
+                    )}
+
                     {/* Generic JSON editor fallback for other types */}
-                    {!['MULTIPLE_CHOICE','SHORT_ANSWER','TRUE_FALSE','MATHEMATICAL_EXPRESSION','DRAWING'].includes(formData.type as string) && (
+                    {!['MULTIPLE_CHOICE','SHORT_ANSWER','TRUE_FALSE','MATHEMATICAL_EXPRESSION','DRAWING','FILL_IN_THE_BLANK','MATCHING','ORDERING','CLOZE_TEST','DRAG_AND_DROP','ESSAY','FILE_UPLOAD'].includes(formData.type as string) && (
                       <div>
                         <Label>Answers (JSON)</Label>
                         <Textarea
@@ -1020,51 +1128,17 @@ export function QuestionBuilderModal({
                 <CardHeader>
                   <CardTitle>Rich Media</CardTitle>
                   <DialogDescription>
-                    Add images, videos, audio, or documents to enhance your question
+                    Add images to enhance your question
                   </DialogDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <Button variant="outline" className="h-24 flex-col space-y-2">
-                      <Image className="h-6 w-6" />
-                      <span className="text-xs">Add Image</span>
-                    </Button>
-                    <Button variant="outline" className="h-24 flex-col space-y-2">
-                      <Mic className="h-6 w-6" />
-                      <span className="text-xs">Add Audio</span>
-                    </Button>
-                    <Button variant="outline" className="h-24 flex-col space-y-2">
-                      <FileText className="h-6 w-6" />
-                      <span className="text-xs">Add Document</span>
-                    </Button>
-                  </div>
-
-                  {formData.media && formData.media.length > 0 && (
-                    <div className="space-y-2">
-                      <Label>Attached Media</Label>
-                      {formData.media.map((media, index) => (
-                        <div key={index} className="flex items-center justify-between p-2 border rounded">
-                          <div className="flex items-center space-x-2">
-                            {media.type === 'IMAGE' && <Image className="h-4 w-4" />}
-                            {media.type === 'VIDEO' && <Video className="h-4 w-4" />}
-                            {media.type === 'AUDIO' && <Mic className="h-4 w-4" />}
-                            {media.type === 'DOCUMENT' && <FileText className="h-4 w-4" />}
-                            <span className="text-sm">{media.filename}</span>
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              const newMedia = formData.media?.filter((_, i) => i !== index) || []
-                              updateFormData({ media: newMedia })
-                            }}
-                          >
-                            <X className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                <CardContent>
+                  <ImageUpload
+                    questionId={formData.id!}
+                    existingMedia={formData.media || []}
+                    onMediaUpdate={(media) => updateFormData({ media })}
+                    maxFiles={5}
+                    disabled={false}
+                  />
                 </CardContent>
               </Card>
             </TabsContent>

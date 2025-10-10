@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion"
 import Link from "next/link"
-import { ArrowRight, Play } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 // Animation variants
@@ -72,9 +72,9 @@ export function HeroSection() {
                 className="border-emerald-200 dark:border-emerald-800 text-gray-700 dark:text-gray-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-700 dark:hover:text-emerald-300 px-8 py-3 text-base font-medium bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm shadow-lg"
                 asChild
               >
-                <Link href="#how-it-works" className="flex items-center">
-                  <Play className="mr-2 h-4 w-4" />
-                  See How It Works
+                <Link href="/auth/login" className="flex items-center">
+                  Login
+                  <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>
             </motion.div>

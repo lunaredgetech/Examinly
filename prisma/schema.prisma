@@ -318,10 +318,10 @@ model Exam {
   // Relations
   creator       User      @relation("ExamCreator", fields: [creatorId], references: [id])
   creatorId     String
-  class         Class     @relation(fields: [classId], references: [id])
-  classId       String
-  course        Course    @relation(fields: [courseId], references: [id])
-  courseId      String
+  class         Class?    @relation(fields: [classId], references: [id])
+  classId       String?   // Made optional to allow saving drafts without class
+  course        Course?   @relation(fields: [courseId], references: [id])
+  courseId      String?   // Made optional to allow saving drafts without course
   questions     Question[]
   results       ExamResult[]
   schedules     ExamSchedule[] // Relationship to dedicated schedule model

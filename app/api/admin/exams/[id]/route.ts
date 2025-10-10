@@ -56,6 +56,7 @@ export async function GET(
             id: true,
             name: true,
             level: true,
+            gradeId: true, // Include gradeId for pre-filling grade dropdown
           }
         },
         questions: {

@@ -28,6 +28,7 @@ import {
   X, ChevronDown, ChevronRight, ChevronUp, HelpCircle, Lightbulb
   , Loader2
 } from 'lucide-react'
+import { Question, QuestionMedia } from '@/types/question-media'
 import { toast } from '@/hooks/use-toast'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -97,39 +98,6 @@ interface ExamSettings {
   screenReader?: boolean
   keyboardNav?: boolean
   highContrast?: boolean
-}
-
-interface Question {
-  id: string
-  type: 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'ESSAY' | 'FILL_IN_THE_BLANK' | 
-        'MATCHING' | 'DRAG_AND_DROP' | 'DRAWING' | 'MATHEMATICAL_EXPRESSION' | 'FILE_UPLOAD' |
-        'AUDIO_RESPONSE' | 'VIDEO_RESPONSE' | 'ORDERING' | 'HOTSPOT' | 'CLOZE_TEST'
-  question: string
-  marks: number
-  difficulty: 'EASY' | 'MEDIUM' | 'HARD'
-  order: number
-  settings: {
-    timeLimit?: number
-    required: boolean
-    partialCredit: boolean
-    showFeedback: boolean
-    randomizeOptions?: boolean
-  }
-  content: any // Different for each question type
-  answers?: any
-  media: {
-    type: 'IMAGE' | 'VIDEO' | 'AUDIO' | 'DOCUMENT'
-    url: string
-    filename: string
-    caption?: string
-  }[]
-  feedback: {
-    correct: string
-    incorrect: string
-    general: string
-  }
-  tags: string[]
-  explanation: string
 }
 
 interface ComprehensiveExamBuilderProps {
@@ -268,6 +236,9 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null)
   const [previewMode, setPreviewMode] = useState(false)
   
+  // Ref to track if we're loading exam data (to prevent clearing courseId)
+  const isLoadingExamData = useRef(false)
+  
   const [examSettings, setExamSettings] = useState<ExamSettings>({
     title: '',
     description: '',
@@ -309,17 +280,28 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
   useEffect(() => {
     const initializeData = async () => {
       setInitialLoading(true)
-  await Promise.all([fetchGrades(), fetchClasses()])
+      await Promise.all([fetchGrades(), fetchClasses()])
+      
+      // If examId is provided, fetch and pre-fill the exam data
+      if (examId) {
+        await fetchExamData(examId)
+      }
+      
       setInitialLoading(false)
     }
     initializeData()
-  }, [])
+  }, [examId])
 
   useEffect(() => {
+    // Don't clear courseId when loading exam data
+    if (isLoadingExamData.current) {
+      return
+    }
+    
     if (examSettings.gradeId) {
-  // clear selected course when grade changes and fetch courses for the new grade
-  setExamSettings(prev => ({ ...prev, courseId: '' }))
-  fetchCoursesByGrade(examSettings.gradeId)
+      // clear selected course when grade changes and fetch courses for the new grade
+      setExamSettings(prev => ({ ...prev, courseId: '' }))
+      fetchCoursesByGrade(examSettings.gradeId)
     } else {
       setCourses([])
     }
@@ -334,6 +316,127 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
     window.addEventListener('courses:changed', handler)
     return () => window.removeEventListener('courses:changed', handler)
   }, [examSettings.gradeId])
+
+  const fetchExamData = async (id: string) => {
+    try {
+      console.debug('Fetching exam data for editing, examId:', id)
+      
+      // Set flag to prevent courseId from being cleared when gradeId changes
+      isLoadingExamData.current = true
+      
+      const response = await fetch(`/api/admin/exams/${id}`)
+      
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ error: 'Failed to fetch exam' }))
+        console.error('Failed to fetch exam:', error)
+        isLoadingExamData.current = false
+        toast({
+          title: 'Error',
+          description: error.error || 'Failed to load exam data',
+          variant: 'destructive',
+        })
+        return
+      }
+
+      const data = await response.json()
+      const exam = data.exam
+      console.debug('Loaded exam data for editing:', exam)
+
+      // IMPORTANT: Fetch courses FIRST before setting examSettings
+      // This ensures the dropdown has options when the value is set
+      if (exam.class?.gradeId) {
+        console.debug('Fetching courses for gradeId:', exam.class.gradeId)
+        await fetchCoursesByGrade(exam.class.gradeId)
+      }
+
+      // Now pre-fill exam settings (after courses are loaded)
+      setExamSettings({
+        title: exam.title || '',
+        description: exam.description || '',
+        subject: exam.subject || '',
+        duration: exam.duration || 60,
+        totalMarks: exam.totalMarks || 100,
+        passMarks: exam.passMarks || 50,
+        isPublished: exam.isPublished || false,
+        classId: exam.classId || '',
+        gradeId: exam.class?.gradeId || '',
+        courseId: exam.courseId || '',
+        instructions: exam.instructions || '',
+        maxAttempts: exam.maxAttempts ?? -1,
+        showResultsImmediately: exam.settings?.showResultsImmediately ?? false,
+        allowReview: exam.settings?.allowReview ?? true,
+        shuffleQuestions: exam.settings?.shuffleQuestions ?? false,
+        timeWarnings: exam.settings?.timeWarnings || [10, 5],
+        proctoringEnabled: exam.settings?.proctoringEnabled ?? true,
+        lockdownMode: exam.settings?.lockdownMode ?? true,
+        antiCheating: exam.settings?.antiCheating || {
+          preventTabSwitching: true,
+          preventCopyPaste: true,
+          preventRightClick: true,
+          fullScreenMode: true,
+          screenRecording: true
+        },
+        extendedTimeMultiplier: exam.settings?.extendedTimeMultiplier ?? 1,
+        textSize: exam.settings?.textSize ?? 'medium',
+        screenReader: exam.settings?.screenReader ?? false,
+        keyboardNav: exam.settings?.keyboardNav ?? true,
+        highContrast: exam.settings?.highContrast ?? false,
+      })
+
+      console.debug('Exam settings updated with values:', {
+        gradeId: exam.class?.gradeId,
+        courseId: exam.courseId,
+      })
+
+      // Pre-fill questions if they exist
+      if (exam.questions && exam.questions.length > 0) {
+        const loadedQuestions = exam.questions.map((q: any) => ({
+          id: q.id,
+          type: q.type,
+          question: q.question,
+          marks: q.marks || 1,
+          order: q.order || 0,
+          difficulty: q.difficulty || 'MEDIUM',
+          settings: q.settings || {},
+          content: {
+            options: q.options || [],
+            correctAnswer: q.correctAnswer || '',
+          },
+          answers: {
+            options: q.options || [],
+            correctAnswer: q.correctAnswer || '',
+          },
+          metadata: q.metadata || {},
+          media: q.questionMedia?.map((m: any) => ({
+            type: m.type,
+            url: m.url,
+            filename: m.filename,
+            caption: m.caption || '',
+          })) || [],
+          tags: q.tags || [],
+          explanation: q.explanation || '',
+        }))
+        setQuestions(loadedQuestions)
+        console.debug('Loaded questions:', loadedQuestions.length)
+      }
+
+      // Clear the flag after data is loaded
+      isLoadingExamData.current = false
+
+      toast({
+        title: 'Exam Loaded',
+        description: 'Exam data loaded successfully. You can now continue editing.',
+      })
+    } catch (error) {
+      console.error('Error fetching exam data:', error)
+      isLoadingExamData.current = false
+      toast({
+        title: 'Error',
+        description: 'Failed to load exam data for editing',
+        variant: 'destructive',
+      })
+    }
+  }
 
   const fetchGrades = async () => {
     try {
@@ -439,33 +542,45 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
 
   const handleSaveExam = async (publish = false) => {
     setLoading(true)
-    console.debug('handleSaveExam start', { publish, examId, loading: false, questionsLength: questions.length })
+    console.debug('handleSaveExam start', { publish, examId, loading: false, questionsLength: questions.length, isDraft: !publish })
     try {
-      // Client-side validation: required fields
+      // Client-side validation: Different rules for drafts vs published exams
+      // For DRAFTS: Only require title (allow incomplete exams)
+      // For PUBLISH: Require all fields
+      
       if (!examSettings.title || !examSettings.title.trim()) {
         console.warn('Validation failed: missing title', { examSettings })
         toast({ title: 'Validation', description: 'Exam title is required', variant: 'destructive' })
         setLoading(false)
         return
       }
-      if (!examSettings.gradeId) {
-        console.warn('Validation failed: missing gradeId', { examSettings })
-        toast({ title: 'Validation', description: 'Please select a grade', variant: 'destructive' })
-        setLoading(false)
-        return
-      }
-      if (!examSettings.courseId) {
-        console.warn('Validation failed: missing courseId', { examSettings })
-        toast({ title: 'Validation', description: 'Please select a course/subject', variant: 'destructive' })
-        setLoading(false)
-        return
-      }
-      // The application now uses a merged Grade/Class field. Accept either classId or gradeId.
-      if (!examSettings.classId && !examSettings.gradeId) {
-        console.warn('Validation failed: missing classId or gradeId', { examSettings })
-        toast({ title: 'Validation', description: 'Please select a class/grade', variant: 'destructive' })
-        setLoading(false)
-        return
+
+      // Only enforce these validations when PUBLISHING (not for drafts)
+      if (publish) {
+        if (!examSettings.gradeId) {
+          console.warn('Validation failed: missing gradeId', { examSettings })
+          toast({ title: 'Validation', description: 'Please select a grade before publishing', variant: 'destructive' })
+          setLoading(false)
+          return
+        }
+        if (!examSettings.courseId) {
+          console.warn('Validation failed: missing courseId', { examSettings })
+          toast({ title: 'Validation', description: 'Please select a course/subject before publishing', variant: 'destructive' })
+          setLoading(false)
+          return
+        }
+        if (!examSettings.classId && !examSettings.gradeId) {
+          console.warn('Validation failed: missing classId or gradeId', { examSettings })
+          toast({ title: 'Validation', description: 'Please select a class/grade before publishing', variant: 'destructive' })
+          setLoading(false)
+          return
+        }
+        if (questions.length === 0) {
+          console.warn('Validation failed: no questions', { questionsLength: questions.length })
+          toast({ title: 'Validation', description: 'Please add at least one question before publishing', variant: 'destructive' })
+          setLoading(false)
+          return
+        }
       }
 
       // Coerce numeric fields to primitives expected by server
@@ -491,7 +606,21 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
     classId: sanitizedSettings.classId || undefined,
     gradeId: sanitizedSettings.gradeId || undefined,
         isPublished: publish,
-        questions: questions.map((q, index) => ({ ...q, order: index + 1 })),
+        questions: questions.map((q, index) => {
+          const filteredMedia = (q.media || []).filter(m => m.url && !m.url.startsWith('blob:'))
+          console.log('[exam-builder] Question media:', {
+            questionId: q.id,
+            originalMedia: q.media,
+            filteredMedia,
+            mediaCount: filteredMedia.length
+          })
+          return {
+            ...q, 
+            order: index + 1,
+            // Filter out blob URLs (local preview media that hasn't been uploaded to server yet)
+            media: filteredMedia
+          }
+        }),
         // Keep a structured settings object to persist miscellaneous settings (accessibility, proctoring, etc.)
         settings: {
           proctoringEnabled: sanitizedSettings.proctoringEnabled,
@@ -507,8 +636,10 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
 
       // Debugging: log payload before sending
       console.debug('Saving exam, payload:', examData)
-      const requestUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/api/admin/exams`
-      console.debug('Saving exam to URL:', requestUrl)
+      const requestUrl = examId 
+        ? `${typeof window !== 'undefined' ? window.location.origin : ''}/api/admin/exams/${examId}`
+        : `${typeof window !== 'undefined' ? window.location.origin : ''}/api/admin/exams`
+      console.debug('Saving exam to URL:', requestUrl, { examId, method: examId ? 'PUT' : 'POST' })
 
   const response = await fetch(requestUrl, {
         method: examId ? 'PUT' : 'POST',
@@ -533,9 +664,15 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
   // don't special-case 404 here; server may return useful error details for 404s (e.g., missing grade/course/class)
       if (response.ok) {
         console.info('Exam saved/published successfully', { publish, status: response.status, body: responseBody })
+        
+        // Different success messages for draft vs published
+        const successMessage = publish 
+          ? 'Exam published successfully' 
+          : 'Draft saved successfully. You can continue editing later.'
+        
         toast({
           title: 'Success',
-          description: `Exam ${publish ? 'published' : 'saved'} successfully`,
+          description: successMessage,
         })
         // Prefer to notify the caller with the created exam object when available
         try {
@@ -700,19 +837,34 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
       {/* Header */}
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-3xl font-bold">Comprehensive Exam Builder</h1>
-          <p className="text-muted-foreground">Create professional exams with advanced question types and settings</p>
+          <h1 className="text-3xl font-bold">
+            {examId ? 'Edit Exam' : 'Create New Exam'}
+          </h1>
+          <p className="text-muted-foreground">
+            {examId 
+              ? 'Continue editing your exam draft with the stepper wizard' 
+              : 'Create professional exams with advanced question types and settings'}
+          </p>
         </div>
         <div className="flex space-x-2">
-          <Button variant="outline" onClick={() => setPreviewMode(!previewMode)} onPointerDown={(e) => console.debug('Preview button pointerdown', { target: e.target })}>
+          <Button variant="outline" onClick={() => setPreviewMode(!previewMode)}>
             <Eye className="h-4 w-4 mr-2" />
             {previewMode ? 'Edit Mode' : 'Preview'}
           </Button>
-          <Button variant="outline" onPointerDown={(e) => console.debug('Save Draft pointerdown', { target: e.target })} onMouseDown={(e) => e.preventDefault?.()} onClick={() => handleSaveExam(false)} disabled={loading}>
-            <Save className="h-4 w-4 mr-2" />
-            Save Draft
+          <Button variant="outline" onClick={() => handleSaveExam(false)} disabled={loading}>
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4 mr-2" />
+                Save Draft
+              </>
+            )}
           </Button>
-          <Button onMouseDown={handlePublish} onPointerDown={handlePublish} onClick={handlePublish} disabled={loading}>
+          <Button onClick={handlePublish} disabled={loading}>
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />

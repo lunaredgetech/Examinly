@@ -6,6 +6,7 @@ import {
   AlertTriangle, Camera, Monitor, Copy, Edit, CheckCircle,
   FileText, Image, Video, Mic, Calculator
 } from 'lucide-react'
+import { Question, QuestionMedia } from '@/types/question-media'
 
 interface Grade {
   id: string
@@ -25,28 +26,6 @@ interface Class {
   id: string
   name: string
   level: string
-}
-
-interface Question {
-  id: string
-  type: string
-  question: string
-  marks: number
-  difficulty: 'EASY' | 'MEDIUM' | 'HARD'
-  order: number
-  settings: {
-    timeLimit?: number
-    required: boolean
-    partialCredit: boolean
-    showFeedback: boolean
-  }
-  media: {
-    type: 'IMAGE' | 'VIDEO' | 'AUDIO' | 'DOCUMENT'
-    url: string
-    filename: string
-    caption?: string
-  }[]
-  tags: string[]
 }
 
 interface ExamSettings {

@@ -790,13 +790,12 @@ export default function ExamsPage() {
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem 
-                              onClick={() => {
-                                setCurrentExam(exam)
-                                setActiveTab("builder")
-                              }}
+                              asChild
                             >
-                              <Edit3 className="h-4 w-4 mr-2" />
-                              Edit Questions
+                              <Link href={`/admin/exams/${exam.id}`}>
+                                <Edit3 className="h-4 w-4 mr-2" />
+                                Edit Exam
+                              </Link>
                             </DropdownMenuItem>
                             <DropdownMenuItem>
                               <Eye className="h-4 w-4 mr-2" />
@@ -855,6 +854,17 @@ export default function ExamsPage() {
                         </div>
                       </div>
                     </CardContent>
+                    
+                    {!exam.isPublished && (
+                      <CardFooter className="border-t pt-4">
+                        <Button asChild className="w-full">
+                          <Link href={`/admin/exams/${exam.id}`}>
+                            <Edit3 className="h-4 w-4 mr-2" />
+                            Continue Editing Draft
+                          </Link>
+                        </Button>
+                      </CardFooter>
+                    )}
                   </Card>
                 ))}
               </div>

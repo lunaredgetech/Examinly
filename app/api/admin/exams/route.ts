@@ -33,15 +33,15 @@ const questionSchema = z.object({
 const createExamSchema = z.object({
   title: z.string().min(1, "Exam title is required"),
   description: z.string().optional(),
-  subject: z.string().min(1, "Subject is required").optional(),
+  subject: z.string().optional(), // Made optional for drafts
   duration: z.number().int().positive("Duration must be a positive number").optional().default(60),
-  totalMarks: z.number().int().positive("Total marks must be a positive number").optional().default(0),
-  passMarks: z.number().int().min(0, "Pass marks cannot be negative").optional().default(0),
+  totalMarks: z.number().int().nonnegative("Total marks cannot be negative").optional().default(0),
+  passMarks: z.number().int().nonnegative("Pass marks cannot be negative").optional().default(0),
   isPublished: z.boolean().optional().default(false),
   // Frontend sometimes sends gradeId instead of classId; accept both and resolve server-side.
   // Frontend uses a single Grade/Class dropdown. Accept gradeId and require it.
-  gradeId: z.string().min(1, 'Grade is required'),
-  courseId: z.string().min(1, "Course ID is required"),
+  gradeId: z.string().optional(), // Made optional for drafts
+  courseId: z.string().optional(), // Made optional for drafts
   maxAttempts: z.number().int().optional().default(-1),
   instructions: z.string().optional(),
   timeWarnings: z.array(z.number()).optional(),
@@ -141,6 +141,8 @@ export async function POST(request: NextRequest) {
   console.debug('[api/admin/exams] request body:', body)
   const examData = createExamSchema.parse(body)
 
+    const isDraft = !examData.isPublished
+
     // Validate that pass marks don't exceed total marks
     if (examData.passMarks > examData.totalMarks) {
       return NextResponse.json({ 
@@ -148,45 +150,61 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    // Resolve class from gradeId (frontend sends gradeId only). If no class exists, create a default one.
-    const gradeEntity = await prisma.grade.findUnique({ where: { id: examData.gradeId } })
-    if (!gradeEntity) {
-      return NextResponse.json({ error: 'Grade not found' }, { status: 404 })
+    // For drafts, allow missing gradeId and courseId - use defaults or skip validation
+    let classIdToUse: string | undefined
+    let courseEntity: any = null
+    let subjectToUse: string = examData.subject || 'Untitled Subject'
+
+    // Only validate grade/course for published exams
+    if (examData.gradeId) {
+      // Resolve class from gradeId (frontend sends gradeId only). If no class exists, create a default one.
+      const gradeEntity = await prisma.grade.findUnique({ where: { id: examData.gradeId } })
+      if (!gradeEntity) {
+        if (!isDraft) {
+          return NextResponse.json({ error: 'Grade not found' }, { status: 404 })
+        }
+        console.warn('[api/admin/exams] Grade not found for draft, continuing without grade')
+      } else {
+        let classEntity = await prisma.class.findFirst({ where: { gradeId: gradeEntity.id } })
+        if (!classEntity) {
+          // Create a default class for this grade to satisfy FK (name/level derived from grade)
+          classEntity = await prisma.class.create({
+            data: {
+              name: gradeEntity.name,
+              level: String(gradeEntity.level),
+              curriculum: gradeEntity.curriculum,
+              gradeId: gradeEntity.id,
+            }
+          })
+        }
+        classIdToUse = classEntity.id
+      }
     }
 
-    let classEntity = await prisma.class.findFirst({ where: { gradeId: gradeEntity.id } })
-    if (!classEntity) {
-      // Create a default class for this grade to satisfy FK (name/level derived from grade)
-      classEntity = await prisma.class.create({
-        data: {
-          name: gradeEntity.name,
-          level: String(gradeEntity.level),
-          curriculum: gradeEntity.curriculum,
-          gradeId: gradeEntity.id,
+    // Validate course exists (if provided)
+    if (examData.courseId) {
+      courseEntity = await prisma.course.findUnique({ 
+        where: { id: examData.courseId },
+        include: {
+          grades: examData.gradeId ? {
+            where: {
+              gradeId: examData.gradeId
+            }
+          } : true
         }
       })
-    }
-
-    const classIdToUse = classEntity.id
-
-    // Validate course exists
-    const courseEntity = await prisma.course.findUnique({ 
-      where: { id: examData.courseId },
-      include: {
-        grades: {
-          where: {
-            gradeId: gradeEntity.id
-          }
+      if (!courseEntity) {
+        if (!isDraft) {
+          return NextResponse.json({ error: 'Course not found' }, { status: 404 })
+        }
+        console.warn('[api/admin/exams] Course not found for draft, continuing without course')
+      } else {
+        subjectToUse = examData.subject || courseEntity.name
+        // Ensure course belongs to same grade (check through junction table) - only for published exams
+        if (!isDraft && examData.gradeId && courseEntity.grades.length === 0) {
+          return NextResponse.json({ error: "Course not found for specified grade" }, { status: 404 })
         }
       }
-    })
-    if (!courseEntity) {
-      console.warn('[api/admin/exams] Course not found for id=', examData.courseId)
-      return NextResponse.json({ error: 'Course not found' }, { status: 404 })
-    }
-    // Ensure course belongs to same grade (check through junction table)
-    if (courseEntity.grades.length === 0) {
-      return NextResponse.json({ error: "Course not found for specified grade" }, { status: 404 })
     }
 
     // Build nested create for questions (if any)
@@ -204,16 +222,37 @@ export async function POST(request: NextRequest) {
       tags: q.tags ?? [],
       metadata: q.metadata ?? q.content?.metadata ?? null,
       questionMedia: q.media && q.media.length > 0 ? {
-        create: q.media.map((m: any, idx: number) => ({
-          type: m.type,
-          url: m.url,
-          filename: m.filename,
-          mimeType: m.mimeType ?? '',
-          size: m.size ?? null,
-          alt: m.caption ?? null,
-          caption: m.caption ?? null,
-          order: idx,
-        }))
+        create: q.media
+          .filter((m: any) => {
+            // Must have all required fields
+            const isValid = !!(m.url && m.filename && m.mimeType)
+            console.log('[exam/create] Validating media:', {
+              isValid,
+              hasUrl: !!m.url,
+              url: m.url,
+              hasFilename: !!m.filename,
+              filename: m.filename,
+              hasMimeType: !!m.mimeType,
+              mimeType: m.mimeType,
+              hasType: !!m.type,
+              type: m.type
+            })
+            return isValid
+          })
+          .map((m: any, idx: number) => {
+            const mediaData = {
+              type: m.type || 'IMAGE', // Default to IMAGE if not specified
+              url: m.url,
+              filename: m.filename,
+              mimeType: m.mimeType,
+              size: m.size ?? null,
+              alt: m.alt || null,  // Simplified: use alt if exists, otherwise null
+              caption: m.caption || null,
+              order: idx,
+            }
+            console.log('[exam/create] Creating QuestionMedia record:', mediaData)
+            return mediaData
+          })
       } : undefined,
     }))
 
@@ -221,7 +260,7 @@ export async function POST(request: NextRequest) {
       data: {
         title: examData.title,
         description: examData.description ?? undefined,
-        subject: examData.subject ?? courseEntity.name,
+        subject: subjectToUse,
         duration: examData.duration ?? 60,
         totalMarks: examData.totalMarks ?? 0,
         passMarks: examData.passMarks ?? 0,
@@ -232,11 +271,12 @@ export async function POST(request: NextRequest) {
           : false,
         maxAttempts: examData.maxAttempts ?? -1,
         creatorId: session.user.id,
-  classId: classIdToUse,
-        courseId: examData.courseId,
-  // persist questions and settings (json) with security defaults
-  questions: questionsData.length > 0 ? { create: questionsData } : undefined,
-  settings: ensureSecurityDefaults(examData.settings),
+        // For drafts, classId and courseId are optional
+        classId: classIdToUse ?? undefined,
+        courseId: examData.courseId ?? undefined,
+        // persist questions and settings (json) with security defaults
+        questions: questionsData.length > 0 ? { create: questionsData } : undefined,
+        settings: ensureSecurityDefaults(examData.settings),
       } as any,
       include: {
         creator: { select: { id: true, name: true, email: true } },
@@ -244,6 +284,10 @@ export async function POST(request: NextRequest) {
         class: { select: { id: true, name: true, level: true } },
         _count: { select: { questions: true, results: true } },
       },
+    }).catch((err) => {
+      console.error('[api/admin/exams] Prisma create error:', err)
+      console.error('[api/admin/exams] Questions data causing error:', JSON.stringify(questionsData, null, 2))
+      throw err
     })
 
     // Create notification if exam is published
