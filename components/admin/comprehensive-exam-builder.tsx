@@ -347,6 +347,11 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
       if (exam.class?.gradeId) {
         console.debug('Fetching courses for gradeId:', exam.class.gradeId)
         await fetchCoursesByGrade(exam.class.gradeId)
+        
+        // Add a small delay to ensure state is updated in production
+        // React's state batching can be aggressive in production builds
+        await new Promise(resolve => setTimeout(resolve, 100))
+        console.debug('Courses loaded, count:', courses.length, 'Setting courseId:', exam.courseId)
       }
 
       // Now pre-fill exam settings (after courses are loaded)
@@ -473,7 +478,7 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
     }
   }
 
-  const fetchCoursesByGrade = async (gradeId: string) => {
+  const fetchCoursesByGrade = async (gradeId: string): Promise<void> => {
     setCoursesLoading(true)
   console.log(`fetchCoursesByGrade called for gradeId=${gradeId}`)
     try {
@@ -492,6 +497,10 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
         try { coursesCache[gradeId] = items } catch (_) {}
         setCourses(items)
         console.debug(`fetchCoursesByGrade success for gradeId=${gradeId}, count=${items.length} in ${Math.round(t1 - t0)}ms`)
+        
+        // Wait for React to process the state update
+        // This is crucial for production builds where state batching is aggressive
+        await new Promise(resolve => setTimeout(resolve, 0))
       } else {
         console.error('Failed fetching courses', response.status, data)
         toast({ title: 'Error', description: data?.error || `Failed to fetch courses (status ${response.status})`, variant: 'destructive' })
