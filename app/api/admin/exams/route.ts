@@ -325,8 +325,8 @@ export async function POST(request: NextRequest) {
                 subject: exam.subject,
                 duration: exam.duration,
                 totalMarks: exam.totalMarks,
-                className: exam.class.name,
-                courseName: exam.course.name
+                className: exam.class?.name || 'N/A',
+                courseName: exam.course?.name || 'N/A'
               }
             }
           })
