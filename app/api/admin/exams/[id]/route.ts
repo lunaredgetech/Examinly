@@ -195,7 +195,19 @@ export async function PUT(
       }
     }
 
-    finalUpdateData.classId = classIdToUse
+    // Remove gradeId from finalUpdateData as it's not a direct field on Exam model
+    delete finalUpdateData.gradeId
+    
+    // Convert classId and courseId to Prisma relation format
+    if (updateData.classId) {
+      delete finalUpdateData.classId
+      finalUpdateData.class = { connect: { id: classIdToUse } }
+    }
+    
+    if (updateData.courseId) {
+      delete finalUpdateData.courseId
+      finalUpdateData.course = { connect: { id: updateData.courseId } }
+    }
 
     // Handle questions replacement if provided: for simplicity, delete existing questions and recreate
     const questionsPayload = updateData.questions ?? null
