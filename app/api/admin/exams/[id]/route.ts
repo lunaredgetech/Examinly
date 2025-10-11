@@ -285,19 +285,25 @@ export async function PUT(
         })
       }
 
-      // return updated exam with includes
-      return tx.exam.findUnique({
-        where: { id: params.id },
-        include: {
-          creator: { select: { id: true, name: true, email: true } },
-          course: { select: { id: true, name: true, code: true } },
-          class: { select: { id: true, name: true, level: true } },
-          _count: { select: { questions: true, results: true } },
-        }
-      })
+      // Return the base exam update result
+      return base
+    }, {
+      maxWait: 10000, // Maximum wait time to acquire a connection (10 seconds)
+      timeout: 15000, // Maximum time for the transaction to complete (15 seconds)
     })
 
-    return NextResponse.json({ exam: updatedExam })
+    // Fetch the complete exam with relations OUTSIDE the transaction
+    const completeExam = await prisma.exam.findUnique({
+      where: { id: params.id },
+      include: {
+        creator: { select: { id: true, name: true, email: true } },
+        course: { select: { id: true, name: true, code: true } },
+        class: { select: { id: true, name: true, level: true } },
+        _count: { select: { questions: true, results: true } },
+      }
+    })
+
+    return NextResponse.json({ exam: completeExam })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ 
