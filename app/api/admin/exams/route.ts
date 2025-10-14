@@ -10,7 +10,11 @@ const questionMediaSchema = z.object({
   type: z.string(),
   url: z.string(),
   filename: z.string(),
-  caption: z.string().optional(),
+  mimeType: z.string().optional(),
+  size: z.number().optional(),
+  alt: z.string().nullable(),
+  caption: z.string().nullable(),
+  order: z.number().nullable(),
 })
 
 const questionSchema = z.object({
@@ -139,7 +143,22 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json()
   console.debug('[api/admin/exams] request body:', body)
-  const examData = createExamSchema.parse(body)
+  
+  let examData
+  try {
+    examData = createExamSchema.parse(body)
+    console.debug('[api/admin/exams] Validation passed')
+  } catch (validationError: any) {
+    console.error('[api/admin/exams] Validation error:', validationError)
+    console.error('[api/admin/exams] Validation error details:', validationError.errors)
+    console.error('[api/admin/exams] Request body that failed validation:', JSON.stringify(body, null, 2))
+    
+    return NextResponse.json({ 
+      error: 'Validation error', 
+      details: validationError.errors || validationError.message,
+      receivedBody: body
+    }, { status: 400 })
+  }
 
     const isDraft = !examData.isPublished
 
@@ -208,53 +227,97 @@ export async function POST(request: NextRequest) {
     }
 
     // Build nested create for questions (if any)
-    const questionsData = (examData.questions ?? []).map((q: any) => ({
-      question: q.question,
-      type: q.type,
-      marks: q.marks ?? 1,
-      order: q.order ?? 0,
-      difficulty: q.difficulty ?? 'MEDIUM',
-      // Prioritize answers field over content field for options and correctAnswer
-      options: q.answers?.options ?? q.content?.options ?? null,
-      correctAnswer: q.answers?.correctAnswer ?? q.content?.correctAnswer ?? null,
-      explanation: q.explanation ?? null,
-      settings: q.settings ?? null,
-      tags: q.tags ?? [],
-      metadata: q.metadata ?? q.content?.metadata ?? null,
-      questionMedia: q.media && q.media.length > 0 ? {
-        create: q.media
-          .filter((m: any) => {
-            // Must have all required fields
-            const isValid = !!(m.url && m.filename && m.mimeType)
-            console.log('[exam/create] Validating media:', {
+    console.debug('[api/admin/exams] Processing questions:', examData.questions?.length || 0)
+    
+    let questionsData
+    try {
+      questionsData = (examData.questions ?? []).map((q: any, index: number) => {
+        console.debug(`[api/admin/exams] Processing question ${index}:`, {
+          type: q.type,
+          hasMedia: !!(q.media && q.media.length > 0),
+          mediaCount: q.media?.length || 0,
+          media: q.media
+        })
+        
+        // Validate question against schema
+        const validatedQuestion = questionSchema.parse(q)
+        console.debug(`[api/admin/exams] Question ${index} validation passed`)
+        
+        // Process media
+        let processedMedia
+        if (validatedQuestion.media && validatedQuestion.media.length > 0) {
+          const validMedia = validatedQuestion.media.filter((m: any) => {
+            // Must have all required fields (mimeType is optional, we provide default)
+            const isValid = !!(m.url && m.filename && m.type)
+            console.log(`[exam/create] Question ${index} media validation:`, {
               isValid,
               hasUrl: !!m.url,
-              url: m.url,
+              url: m.url?.substring(0, 50) + '...',
               hasFilename: !!m.filename,
               filename: m.filename,
               hasMimeType: !!m.mimeType,
               mimeType: m.mimeType,
               hasType: !!m.type,
-              type: m.type
+              type: m.type,
+              fullMediaKeys: Object.keys(m)
             })
             return isValid
           })
-          .map((m: any, idx: number) => {
-            const mediaData = {
-              type: m.type || 'IMAGE', // Default to IMAGE if not specified
-              url: m.url,
-              filename: m.filename,
-              mimeType: m.mimeType,
-              size: m.size ?? null,
-              alt: m.alt || null,  // Simplified: use alt if exists, otherwise null
-              caption: m.caption || null,
-              order: idx,
-            }
-            console.log('[exam/create] Creating QuestionMedia record:', mediaData)
-            return mediaData
-          })
-      } : undefined,
-    }))
+          
+          console.log(`[exam/create] Question ${index} media filtering: ${validatedQuestion.media.length} -> ${validMedia.length}`)
+          
+          processedMedia = validMedia.length > 0 ? {
+            create: validMedia.map((m: any, idx: number) => {
+              const mediaData = {
+                type: m.type || 'IMAGE', // Default to IMAGE if not specified
+                url: m.url,
+                filename: m.filename,
+                mimeType: m.mimeType || 'application/octet-stream', // Default mimeType if null
+                size: m.size ?? null,
+                alt: m.alt || null,  // Simplified: use alt if exists, otherwise null
+                caption: m.caption || null,
+                order: idx,
+              }
+              console.log(`[exam/create] Question ${index} creating media ${idx}:`, {
+                type: mediaData.type,
+                filename: mediaData.filename,
+                mimeType: mediaData.mimeType,
+                hasSize: !!mediaData.size,
+                size: mediaData.size
+              })
+              return mediaData
+            })
+          } : undefined
+        }
+        
+        return {
+          question: validatedQuestion.question,
+          type: validatedQuestion.type,
+          marks: validatedQuestion.marks ?? 1,
+          order: validatedQuestion.order ?? 0,
+          difficulty: validatedQuestion.difficulty ?? 'MEDIUM',
+          // Prioritize answers field over content field for options and correctAnswer
+          options: validatedQuestion.answers?.options ?? validatedQuestion.content?.options ?? null,
+          correctAnswer: validatedQuestion.answers?.correctAnswer ?? validatedQuestion.content?.correctAnswer ?? null,
+          explanation: validatedQuestion.explanation ?? null,
+          settings: validatedQuestion.settings ?? null,
+          tags: validatedQuestion.tags ?? [],
+          metadata: validatedQuestion.metadata ?? validatedQuestion.content?.metadata ?? null,
+          questionMedia: processedMedia,
+        }
+      })
+      console.debug('[api/admin/exams] All questions processed successfully')
+    } catch (questionError: any) {
+      console.error('[api/admin/exams] Question validation error:', questionError)
+      console.error('[api/admin/exams] Question validation error details:', questionError.errors)
+      console.error('[api/admin/exams] Questions that failed validation:', JSON.stringify(examData.questions, null, 2))
+      
+      return NextResponse.json({ 
+        error: 'Question validation error', 
+        details: questionError.errors || questionError.message,
+        questions: examData.questions
+      }, { status: 400 })
+    }
 
     const exam = await prisma.exam.create({
       data: {

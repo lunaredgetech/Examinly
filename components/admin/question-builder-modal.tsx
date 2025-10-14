@@ -101,8 +101,6 @@ interface QuestionBuilderModalProps {
 }
 
 const SIMPLE_CONTENTLESS_TYPES = new Set<Question['type']>([
-  'MULTIPLE_CHOICE',
-  'TRUE_FALSE',
   'SHORT_ANSWER',
   'FILL_IN_THE_BLANK',
   'MATCHING',
@@ -654,10 +652,151 @@ export function QuestionBuilderModal({
     )
   }
 
+  const MultipleChoiceContentBuilder = () => {
+    const [localExamples, setLocalExamples] = useState<string>(formData.content?.examples || '')
+    const [localHints, setLocalHints] = useState<string>(formData.content?.hints || '')
+    const [localContext, setLocalContext] = useState<string>(formData.content?.context || '')
+
+    useEffect(() => {
+      setLocalExamples(formData.content?.examples || '')
+      setLocalHints(formData.content?.hints || '')
+      setLocalContext(formData.content?.context || '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [formData.content])
+
+    const flush = () => {
+      updateContent({
+        examples: localExamples,
+        hints: localHints,
+        context: localContext
+      })
+    }
+
+    return (
+      <div className="space-y-4">
+        <div className="p-4 bg-muted rounded-lg">
+          <p className="text-sm text-muted-foreground">
+            Use the Content tab to add rich context, examples, or hints that help students understand the question better. 
+            The actual answer options are managed in the <strong>Answers</strong> tab.
+          </p>
+        </div>
+
+        <div>
+          <Label>Additional Context (Optional)</Label>
+          <Textarea
+            value={localContext}
+            onChange={(e) => setLocalContext(e.target.value)}
+            onBlur={flush}
+            placeholder="Add background information, scenario details, or context that helps frame the question..."
+            rows={4}
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            This appears before the question text and can include diagrams, scenarios, or background information.
+          </p>
+        </div>
+
+        <div>
+          <Label>Examples (Optional)</Label>
+          <Textarea
+            value={localExamples}
+            onChange={(e) => setLocalExamples(e.target.value)}
+            onBlur={flush}
+            placeholder="Add example scenarios, sample solutions, or reference material..."
+            rows={3}
+          />
+        </div>
+
+        <div>
+          <Label>Hints (Optional)</Label>
+          <Textarea
+            value={localHints}
+            onChange={(e) => setLocalHints(e.target.value)}
+            onBlur={flush}
+            placeholder="Add hints that guide students without giving away the answer..."
+            rows={3}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  const TrueFalseContentBuilder = () => {
+    const [localStatement, setLocalStatement] = useState<string>(formData.content?.statement || '')
+    const [localContext, setLocalContext] = useState<string>(formData.content?.context || '')
+    const [localExplanationPrompt, setLocalExplanationPrompt] = useState<string>(formData.content?.explanationPrompt || '')
+
+    useEffect(() => {
+      setLocalStatement(formData.content?.statement || '')
+      setLocalContext(formData.content?.context || '')
+      setLocalExplanationPrompt(formData.content?.explanationPrompt || '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [formData.content])
+
+    const flush = () => {
+      updateContent({
+        statement: localStatement,
+        context: localContext,
+        explanationPrompt: localExplanationPrompt
+      })
+    }
+
+    return (
+      <div className="space-y-4">
+        <div className="p-4 bg-muted rounded-lg">
+          <p className="text-sm text-muted-foreground">
+            Use the Content tab to add rich context or additional materials for the true/false question. 
+            The correct answer (True or False) is set in the <strong>Answers</strong> tab.
+          </p>
+        </div>
+
+        <div>
+          <Label>Statement Details (Optional)</Label>
+          <Textarea
+            value={localStatement}
+            onChange={(e) => setLocalStatement(e.target.value)}
+            onBlur={flush}
+            placeholder="Add elaboration or clarification of the true/false statement..."
+            rows={3}
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            Additional details about the statement being evaluated.
+          </p>
+        </div>
+
+        <div>
+          <Label>Background Context (Optional)</Label>
+          <Textarea
+            value={localContext}
+            onChange={(e) => setLocalContext(e.target.value)}
+            onBlur={flush}
+            placeholder="Add background information, definitions, or context that helps evaluate the statement..."
+            rows={4}
+          />
+        </div>
+
+        <div>
+          <Label>Explanation Prompt (Optional)</Label>
+          <Textarea
+            value={localExplanationPrompt}
+            onChange={(e) => setLocalExplanationPrompt(e.target.value)}
+            onBlur={flush}
+            placeholder="Ask students to explain their reasoning (e.g., 'Explain why this statement is true or false')..."
+            rows={3}
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            This can be used to ask students to justify their answer.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
   const renderQuestionBuilder = () => {
     switch (formData.type) {
       case 'MULTIPLE_CHOICE':
+        return <MultipleChoiceContentBuilder />
       case 'TRUE_FALSE':
+        return <TrueFalseContentBuilder />
       case 'SHORT_ANSWER':
       case 'FILL_IN_THE_BLANK':
       case 'MATCHING':

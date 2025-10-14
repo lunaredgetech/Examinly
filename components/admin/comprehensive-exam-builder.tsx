@@ -413,10 +413,15 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
           },
           metadata: q.metadata || {},
           media: q.questionMedia?.map((m: any) => ({
+            id: m.id,
             type: m.type,
             url: m.url,
             filename: m.filename,
+            mimeType: m.mimeType,
+            size: m.size,
+            alt: m.alt,
             caption: m.caption || '',
+            order: m.order,
           })) || [],
           tags: q.tags || [],
           explanation: q.explanation || '',
@@ -616,7 +621,9 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
     gradeId: sanitizedSettings.gradeId || undefined,
         isPublished: publish,
         questions: questions.map((q, index) => {
-          const filteredMedia = (q.media || []).filter(m => m.url && !m.url.startsWith('blob:'))
+          const filteredMedia = (q.media || [])
+            .filter(m => m.url && !m.url.startsWith('blob:'))
+            .filter(m => m.filename && m.type) // Ensure required fields are present
           console.log('[exam-builder] Question media:', {
             questionId: q.id,
             originalMedia: q.media,
@@ -626,7 +633,7 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
           return {
             ...q, 
             order: index + 1,
-            // Filter out blob URLs (local preview media that hasn't been uploaded to server yet)
+            // Filter out blob URLs and ensure required fields are present
             media: filteredMedia
           }
         }),

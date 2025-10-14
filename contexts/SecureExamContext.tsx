@@ -35,7 +35,8 @@ export interface ExamQuestion {
     id: string
     type: string
     url: string
-    caption?: string
+    caption?: string | null
+    alt?: string | null
   }>
   marks: number
   order: number

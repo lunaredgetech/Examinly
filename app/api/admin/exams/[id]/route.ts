@@ -69,6 +69,9 @@ export async function GET(
                 type: true,
                 url: true,
                 filename: true,
+                mimeType: true,
+                size: true,
+                alt: true,
                 caption: true,
                 order: true,
               }
