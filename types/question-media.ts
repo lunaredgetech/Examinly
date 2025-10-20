@@ -19,7 +19,7 @@ export interface Question {
   id: string
   type: 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'ESSAY' | 'FILL_IN_THE_BLANK' | 
         'MATCHING' | 'DRAG_AND_DROP' | 'DRAWING' | 'MATHEMATICAL_EXPRESSION' | 'FILE_UPLOAD' |
-        'AUDIO_RESPONSE' | 'VIDEO_RESPONSE' | 'ORDERING' | 'HOTSPOT' | 'CLOZE_TEST'
+        'AUDIO_RESPONSE' | 'VIDEO_RESPONSE' | 'ORDERING' | 'HOTSPOT' | 'CLOZE_TEST' | 'MUSIC_SYMBOLS'
   question: string
   marks: number
   difficulty: 'EASY' | 'MEDIUM' | 'HARD'

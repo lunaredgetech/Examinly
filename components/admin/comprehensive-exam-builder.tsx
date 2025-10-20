@@ -178,6 +178,13 @@ const questionTypes = [
     difficulty: 'Hard'
   },
   { 
+    type: 'MUSIC_SYMBOLS' as const, 
+    name: 'Music Symbols', 
+    description: 'Music notation and symbols',
+    icon: <BookOpen className="h-4 w-4" />,
+    difficulty: 'Hard'
+  },
+  { 
     type: 'FILE_UPLOAD' as const, 
     name: 'File Upload', 
     description: 'Document or media submission',

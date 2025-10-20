@@ -136,20 +136,32 @@ export const authOptions: NextAuthOptions = {
   ],
   session: {
     strategy: "jwt",
-    maxAge: 30 * 24 * 60 * 60, // 30 days
+    maxAge: 7 * 24 * 60 * 60, // 7 days (reduced from 30 days to minimize stale session issues)
+    updateAge: 24 * 60 * 60, // Update session every 24 hours to revalidate user
   },
   callbacks: {
     async session({ session, token }) {
       if (session.user && token.sub) {
-        const dbUser = await prisma.user.findUnique({
-          where: { id: token.sub },
-          include: {
-            institution: true,
-            parent: true,
-            class: true,
-          },
-        })
-        if (dbUser) {
+        try {
+          const dbUser = await prisma.user.findUnique({
+            where: { id: token.sub },
+            include: {
+              institution: true,
+              parent: true,
+              class: true,
+            },
+          })
+          
+          // If user no longer exists in database, invalidate session
+          if (!dbUser) {
+            console.error(`Session validation failed: User ${token.sub} not found in database`)
+            // Return session with undefined user to trigger re-authentication
+            return {
+              ...session,
+              user: undefined as any,
+            }
+          }
+          
           session.user.id = dbUser.id
           session.user.role = dbUser.role
           // Ensure non-nullable fields on the session match expected types
@@ -185,6 +197,13 @@ export const authOptions: NextAuthOptions = {
                 level: dbUser.class.level,
               }
             : null
+        } catch (error) {
+          console.error("Error loading user session from database:", error)
+          // Return session with undefined user on database errors
+          return {
+            ...session,
+            user: undefined as any,
+          }
         }
       }
       return session
@@ -208,8 +227,9 @@ export const authOptions: NextAuthOptions = {
           const dbUser = await prisma.user.findUnique({ where: { id: token.sub } })
           if (!dbUser) {
             // User no longer exists in the current database (or DB switched).
-            // Return an empty token-like object to signal unauthenticated session.
-            return { } as any
+            // Return null to properly invalidate the session and force re-authentication
+            console.error(`JWT validation failed: User ${token.sub} not found in database`)
+            return null as any
           }
 
           // Keep token in sync with DB values
@@ -220,8 +240,9 @@ export const authOptions: NextAuthOptions = {
           token.parentId = dbUser.parentId as any
           token.classId = dbUser.classId as any
         } catch (err) {
-          console.error("Error validating session token against DB:", err)
-          return {}
+          console.error("Error validating JWT token against database:", err)
+          // Return null on database errors to force re-authentication
+          return null as any
         }
       }
 

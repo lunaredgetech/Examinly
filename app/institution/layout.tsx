@@ -22,8 +22,14 @@ export default function InstitutionLayout({ children }: { children: React.ReactN
     setIsMounted(true)
   }, [])
 
-  // Redirect to login if not authenticated
+  // Redirect to login if not authenticated or session is invalid
   if (status === "unauthenticated") {
+    redirect("/auth/login?callbackUrl=/institution/dashboard")
+  }
+
+  // Check for invalid session data (user doesn't exist or session corrupted)
+  if (status === "authenticated" && (!session?.user || !session.user.id || !session.user.role)) {
+    console.error("Invalid session detected, redirecting to login")
     redirect("/auth/login?callbackUrl=/institution/dashboard")
   }
 

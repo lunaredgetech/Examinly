@@ -1,4 +1,20 @@
+
 import { QuestionType, MediaType } from "@prisma/client"
+
+export type CustomQuestionType =
+  | "MULTIPLE_CHOICE"
+  | "TRUE_FALSE"
+  | "SHORT_ANSWER"
+  | "ESSAY"
+  | "FILL_IN_THE_BLANK"
+  | "MATCHING"
+  | "ORDERING"
+  | "CLOZE_TEST"
+  | "DRAG_AND_DROP"
+  | "DRAWING"
+  | "MATHEMATICAL_EXPRESSION"
+  | "FILE_UPLOAD"
+  | "MUSIC_SYMBOLS";
 
 export interface QuestionMedia {
   id: string
@@ -33,7 +49,7 @@ export interface QuestionSettings {
 export interface BaseQuestion {
   id: string
   question: string
-  type: QuestionType
+  type: QuestionType | "MUSIC_SYMBOLS";
   marks: number
   order: number
   difficulty: "EASY" | "MEDIUM" | "HARD"
@@ -150,7 +166,17 @@ export interface FileUploadQuestion extends BaseQuestion {
   instructions?: string
 }
 
-export type Question = 
+
+export interface MusicSymbolsQuestion extends BaseQuestion {
+  type: "MUSIC_SYMBOLS";
+  musicNotation: string; // VexFlow note string, e.g. "c/4 d/4 e/4"
+  clef?: "treble" | "bass" | "alto" | "tenor";
+  timeSignature?: string;
+  keySignature?: string;
+  instructions?: string;
+}
+
+export type Question =
   | MultipleChoiceQuestion
   | TrueFalseQuestion
   | ShortAnswerQuestion
@@ -161,6 +187,7 @@ export type Question =
   | DrawingQuestion
   | MathematicalExpressionQuestion
   | FileUploadQuestion
+  | MusicSymbolsQuestion
 
 export interface AnswerMedia {
   id: string

@@ -63,6 +63,8 @@ enum QuestionType {
   ORDERING
   HOTSPOT
   CLOZE_TEST
+  MUSIC_NOTATION
+  MUSIC_SYMBOLS
 }
 
 enum MediaType {

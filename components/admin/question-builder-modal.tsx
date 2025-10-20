@@ -80,9 +80,226 @@ function DrawingBuilder({ value, onChange }: { value?: string; onChange: (val: s
     </div>
   );
 }
+
 import { toast } from '@/hooks/use-toast'
 import { ImageUpload } from '@/components/admin/image-upload'
 import { Question, QuestionMedia } from '@/types/question-media'
+import { Flow, Renderer, Stave, StaveNote, Voice, Formatter, Accidental, StaveConnector } from 'vexflow';
+// Music Symbols Builder
+function MusicSymbolsBuilder({ value, onChange, clef: propClef, timeSignature: propTimeSignature }: { 
+  value?: string; 
+  onChange: (val: string) => void;
+  clef?: string;
+  timeSignature?: string;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [notation, setNotation] = useState(value || '');
+  const [clef, setClef] = useState(propClef || 'treble');
+  const [timeSignature, setTimeSignature] = useState(propTimeSignature || '4/4');
+
+  // Update local state when props change
+  useEffect(() => {
+    if (propClef) setClef(propClef);
+    if (propTimeSignature) setTimeSignature(propTimeSignature);
+  }, [propClef, propTimeSignature]);
+
+  // Parse music notation string into VexFlow notes
+  const parseNotation = (notationString: string) => {
+    const notes = [];
+    const elements = notationString.trim().split(/\s+/);
+    
+    for (const element of elements) {
+      if (element.toLowerCase() === 'r' || element.toLowerCase().startsWith('r/')) {
+        // Rest - handle different rest durations
+        let duration = 'q'; // default quarter rest
+        if (element.includes('/')) {
+          const parts = element.split('/');
+          duration = parts[1] || 'q';
+        }
+        // Convert duration format
+        const durationMap: { [key: string]: string } = {
+          '1': 'w', '2': 'h', '4': 'q', '8': '8', '16': '16', '32': '32'
+        };
+        duration = durationMap[duration] || duration;
+        
+        notes.push({ type: 'rest', duration, keys: ['b/4'] }); // Rest on middle line
+      } else {
+        // Note - parse note name, accidental, octave, duration
+        let noteStr = element;
+        let duration = 'q'; // default quarter note
+        let accidental = '';
+        
+        // Check for duration
+        if (noteStr.includes('/')) {
+          const parts = noteStr.split('/');
+          noteStr = parts[0];
+          duration = parts[1] || 'q';
+        }
+        
+        // Convert duration format
+        const durationMap: { [key: string]: string } = {
+          '1': 'w', '2': 'h', '4': 'q', '8': '8', '16': '16', '32': '32'
+        };
+        duration = durationMap[duration] || duration;
+        
+        // Check for accidental
+        if (noteStr.includes('#')) {
+          accidental = '#';
+          noteStr = noteStr.replace('#', '');
+        } else if (noteStr.includes('b') && noteStr.length > 1) {
+          accidental = 'b';
+          noteStr = noteStr.replace('b', '');
+        } else if (noteStr.includes('n')) {
+          accidental = 'n';
+          noteStr = noteStr.replace('n', '');
+        }
+        
+        // Handle dotted notes
+        let dots = 0;
+        if (noteStr.includes('.')) {
+          dots = (noteStr.match(/\./g) || []).length;
+          noteStr = noteStr.replace(/\./g, '');
+        }
+        
+        // Ensure octave is specified
+        if (!noteStr.includes('/')) {
+          noteStr += '/4'; // default octave
+        }
+        
+        notes.push({ 
+          type: 'note', 
+          keys: [noteStr], 
+          duration, 
+          accidental,
+          dots 
+        });
+      }
+    }
+    
+    return notes;
+  };
+
+  useEffect(() => {
+    if (containerRef.current && Flow && Renderer) {
+      try {
+        containerRef.current.innerHTML = '';
+        const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
+        renderer.resize(400, 120);
+        const context = renderer.getContext();
+        const stave = new Stave(10, 40, 380);
+        stave.addClef(clef).addTimeSignature(timeSignature);
+        stave.setContext(context).draw();
+        
+        if (notation) {
+          const parsedNotes = parseNotation(notation);
+          const vexNotes = [];
+          
+          for (const note of parsedNotes) {
+            if (note.type === 'rest') {
+              // For rests, we'll use a note with rest glyph
+              const restNote = new StaveNote({ 
+                keys: note.keys, 
+                duration: note.duration + 'r' // Add 'r' for rest
+              });
+              vexNotes.push(restNote);
+            } else {
+              const staveNote = new StaveNote({ 
+                keys: note.keys, 
+                duration: note.duration 
+              });
+              
+              // Add accidental if present
+              if (note.accidental) {
+                staveNote.addAccidental(0, new Accidental(note.accidental));
+              }
+              
+              // Add dots if present
+              for (let i = 0; i < note.dots; i++) {
+                staveNote.addDot(0);
+              }
+              
+              vexNotes.push(staveNote);
+            }
+          }
+          
+          if (vexNotes.length > 0) {
+            const voice = new Voice({ num_beats: 4, beat_value: 4 });
+            voice.addTickables(vexNotes);
+            new Formatter().joinVoices([voice]).format([voice], 350);
+            voice.draw(context, stave);
+          }
+        }
+      } catch (error) {
+        console.error('Error rendering music notation:', error);
+        // Fallback: show text representation
+        containerRef.current.innerHTML = `<div class="text-sm text-muted-foreground p-2">Notation: ${notation}</div>`;
+      }
+    }
+  }, [notation, clef, timeSignature]);
+
+  return (
+    <div className="space-y-4">
+      {/* Only show clef and time signature controls if not provided as props */}
+      {!propClef && !propTimeSignature && (
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <Label>Clef</Label>
+            <Select value={clef} onValueChange={setClef}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="treble">Treble</SelectItem>
+                <SelectItem value="bass">Bass</SelectItem>
+                <SelectItem value="alto">Alto</SelectItem>
+                <SelectItem value="tenor">Tenor</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Time Signature</Label>
+            <Select value={timeSignature} onValueChange={setTimeSignature}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="4/4">4/4</SelectItem>
+                <SelectItem value="3/4">3/4</SelectItem>
+                <SelectItem value="2/4">2/4</SelectItem>
+                <SelectItem value="6/8">6/8</SelectItem>
+                <SelectItem value="2/2">2/2</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      )}
+      
+      <Label>Enter Music Notation</Label>
+      <Input
+        value={notation}
+        onChange={e => {
+          setNotation(e.target.value);
+          onChange(e.target.value);
+        }}
+        placeholder="e.g. c/4 d/4 e/4 f#/4 g/4 r/4"
+      />
+      
+      <div className="mt-2 p-4 border rounded bg-muted">
+        <span className="font-medium">Preview:</span>
+        <div ref={containerRef} className="mt-2 min-h-[60px]" />
+      </div>
+      
+      <div className="text-xs text-muted-foreground space-y-1">
+        <p><strong>Notes:</strong> c/4, d/4, e/4, f/4, g/4, a/4, b/4 (octave optional, defaults to 4)</p>
+        <p><strong>Accidentals:</strong> # (sharp), b (flat), n (natural) - e.g., f#/4, bb/4</p>
+        <p><strong>Durations:</strong> /1 (whole), /2 (half), /4 (quarter), /8 (eighth), /16 (sixteenth)</p>
+        <p><strong>Rests:</strong> r or r/4, r/8, etc.</p>
+        <p><strong>Dots:</strong> Add . after duration - e.g., c/4., d/8.</p>
+        <p><strong>Example:</strong> c/4 d/4 e/4 f#/4 g/4 r/4 a/4 b/4</p>
+      </div>
+    </div>
+  );
+}
 
 interface QuestionType {
   type: Question['type']
@@ -791,6 +1008,110 @@ export function QuestionBuilderModal({
     )
   }
 
+  const MusicSymbolsContentBuilder = () => {
+    const [localNotation, setLocalNotation] = useState<string>(formData.content?.musicNotation || '')
+    const [localClef, setLocalClef] = useState<string>(formData.content?.clef || 'treble')
+    const [localTimeSignature, setLocalTimeSignature] = useState<string>(formData.content?.timeSignature || '4/4')
+    const [localInstructions, setLocalInstructions] = useState<string>(formData.content?.instructions || '')
+
+    useEffect(() => {
+      setLocalNotation(formData.content?.musicNotation || '')
+      setLocalClef(formData.content?.clef || 'treble')
+      setLocalTimeSignature(formData.content?.timeSignature || '4/4')
+      setLocalInstructions(formData.content?.instructions || '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [formData.content])
+
+    const flush = () => {
+      updateContent({
+        musicNotation: localNotation,
+        clef: localClef,
+        timeSignature: localTimeSignature,
+        instructions: localInstructions
+      })
+    }
+
+    return (
+      <div className="space-y-4">
+        <div className="p-4 bg-muted rounded-lg">
+          <p className="text-sm text-muted-foreground">
+            Use the Content tab to set up the musical context and notation for the question.
+            The correct answer will be specified in the <strong>Answers</strong> tab.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <Label>Clef</Label>
+            <Select value={localClef} onValueChange={(value) => { setLocalClef(value); setTimeout(flush, 0); }}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="treble">Treble</SelectItem>
+                <SelectItem value="bass">Bass</SelectItem>
+                <SelectItem value="alto">Alto</SelectItem>
+                <SelectItem value="tenor">Tenor</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Time Signature</Label>
+            <Select value={localTimeSignature} onValueChange={(value) => { setLocalTimeSignature(value); setTimeout(flush, 0); }}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="4/4">4/4</SelectItem>
+                <SelectItem value="3/4">3/4</SelectItem>
+                <SelectItem value="2/4">2/4</SelectItem>
+                <SelectItem value="6/8">6/8</SelectItem>
+                <SelectItem value="2/2">2/2</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div>
+          <Label>Music Notation (Example/Question)</Label>
+          <Input
+            value={localNotation}
+            onChange={(e) => setLocalNotation(e.target.value)}
+            onBlur={flush}
+            placeholder="e.g. c/4 d/4 e/4 f#/4 g/4"
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            This shows an example or the musical passage for the question. The correct answer goes in the Answers tab.
+          </p>
+        </div>
+
+        {/* Preview of the music notation */}
+        {localNotation && (
+          <div className="mt-4 p-4 border rounded bg-muted">
+            <span className="font-medium">Preview:</span>
+            <MusicSymbolsBuilder
+              value={localNotation}
+              onChange={() => {}} // Read-only preview
+              clef={localClef}
+              timeSignature={localTimeSignature}
+            />
+          </div>
+        )}
+
+        <div>
+          <Label>Instructions (Optional)</Label>
+          <Textarea
+            value={localInstructions}
+            onChange={(e) => setLocalInstructions(e.target.value)}
+            onBlur={flush}
+            placeholder="Additional instructions for the music question..."
+            rows={3}
+          />
+        </div>
+      </div>
+    )
+  }
+
   const renderQuestionBuilder = () => {
     switch (formData.type) {
       case 'MULTIPLE_CHOICE':
@@ -828,6 +1149,10 @@ export function QuestionBuilderModal({
             value={formData.content?.drawing ?? ''}
             onChange={val => updateContent({ drawing: val })}
           />
+        );
+      case 'MUSIC_SYMBOLS':
+        return (
+          <MusicSymbolsContentBuilder />
         );
       default:
         return (
@@ -877,7 +1202,7 @@ export function QuestionBuilderModal({
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="max-h-60 overflow-y-auto">
                       {questionTypes.map((type) => (
                         <SelectItem key={type.type} value={type.type}>
                           <div className="flex items-center space-x-2">
@@ -1239,8 +1564,21 @@ export function QuestionBuilderModal({
                       </div>
                     )}
 
+                    {/* MUSIC_SYMBOLS answer input */}
+                    {formData.type === 'MUSIC_SYMBOLS' && (
+                      <div className="space-y-4">
+                        <Label>Correct Music Notation Answer</Label>
+                        <MusicSymbolsBuilder
+                          value={formData.answers?.musicNotation ?? ''}
+                          onChange={val => updateAnswers({ musicNotation: val })}
+                        />
+                        <div className="text-xs text-muted-foreground mt-1">
+                          Enter the correct musical answer that students should provide.
+                        </div>
+                      </div>
+                    )}
                     {/* Generic JSON editor fallback for other types */}
-                    {!['MULTIPLE_CHOICE','SHORT_ANSWER','TRUE_FALSE','MATHEMATICAL_EXPRESSION','DRAWING','FILL_IN_THE_BLANK','MATCHING','ORDERING','CLOZE_TEST','DRAG_AND_DROP','ESSAY','FILE_UPLOAD'].includes(formData.type as string) && (
+                    {!['MULTIPLE_CHOICE','SHORT_ANSWER','TRUE_FALSE','MATHEMATICAL_EXPRESSION','DRAWING','FILL_IN_THE_BLANK','MATCHING','ORDERING','CLOZE_TEST','DRAG_AND_DROP','ESSAY','FILE_UPLOAD','MUSIC_SYMBOLS'].includes(formData.type as string) && (
                       <div>
                         <Label>Answers (JSON)</Label>
                         <Textarea

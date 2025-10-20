@@ -23,15 +23,16 @@ export default withAuth(
 
     if (isPublicRoute) {
       // If already logged in and trying to access login/register pages, redirect to dashboard
-      if (token && (pathname.startsWith("/auth/login") || pathname.startsWith("/auth/register"))) {
+      if (token && token.role && (pathname.startsWith("/auth/login") || pathname.startsWith("/auth/register"))) {
         // Redirect to appropriate dashboard based on role
         return redirectToRoleDashboard(req, token.role as Role)
       }
       return NextResponse.next()
     }
 
-    // If no token, redirect to login
-    if (!token) {
+    // If no token or invalid token (missing required fields), redirect to login
+    if (!token || !token.sub || !token.role) {
+      console.warn('Invalid or missing token, redirecting to login')
       const loginUrl = new URL("/auth/login", req.url)
       loginUrl.searchParams.set("callbackUrl", pathname)
       return NextResponse.redirect(loginUrl)
@@ -98,7 +99,13 @@ export default withAuth(
           "/api/auth"
         ]
 
-        return publicRoutes.some((route) => pathname.startsWith(route)) || !!token
+        // Public routes are always accessible
+        if (publicRoutes.some((route) => pathname.startsWith(route))) {
+          return true
+        }
+
+        // For protected routes, ensure token exists and has required fields
+        return !!token && !!token.sub && !!token.role
       },
     },
   },

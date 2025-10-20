@@ -98,6 +98,18 @@ export function DashboardLayout({
     )
   }
 
+  // Additional safety check for invalid session data
+  if (status === "authenticated" && (!session?.user || !session.user.id)) {
+    console.error("Dashboard layout detected invalid session")
+    return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <div className="text-center">
+          <p className="text-muted-foreground">Session error. Please log in again.</p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
       {/* Mobile header */}
