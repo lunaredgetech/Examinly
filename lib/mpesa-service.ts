@@ -59,7 +59,7 @@ export interface MpesaCallback {
 }
 
 class MpesaService {
-  private mpesaApi: Mpesa;
+  private mpesaApi: Mpesa | null = null;
   private config: MpesaConfig;
 
   constructor() {
@@ -73,21 +73,29 @@ class MpesaService {
       lipaNaMpesaPassKey: process.env.MPESA_LIPA_NA_MPESA_PASSKEY || "",
       securityCredential: process.env.MPESA_SECURITY_CREDENTIAL || "",
     };
+  }
 
-    // Initialize mpesa-api instance with credentials
-    const credentials = {
-      clientKey: this.config.consumerKey,
-      clientSecret: this.config.consumerSecret,
-      initiatorPassword: this.config.securityCredential || "",
-      // Don't specify certificatePath to use default embedded certificates
-    };
+  /**
+   * Lazy initialization of M-Pesa API to avoid file system access during build
+   */
+  private initializeMpesaApi() {
+    if (!this.mpesaApi) {
+      // Initialize mpesa-api instance with credentials
+      const credentials = {
+        clientKey: this.config.consumerKey,
+        clientSecret: this.config.consumerSecret,
+        initiatorPassword: this.config.securityCredential || "",
+        // Don't specify certificatePath to use default embedded certificates
+      };
 
-    this.mpesaApi = new Mpesa(credentials, this.config.environment);
+      this.mpesaApi = new Mpesa(credentials, this.config.environment);
 
-    // Validate configuration on initialization
-    if (!this.validateConfig()) {
-      console.warn("M-Pesa service initialized with incomplete configuration. Some operations may fail.");
+      // Validate configuration on initialization
+      if (!this.validateConfig()) {
+        console.warn("M-Pesa service initialized with incomplete configuration. Some operations may fail.");
+      }
     }
+    return this.mpesaApi;
   }
 
   /**
@@ -100,6 +108,8 @@ class MpesaService {
     planName: string
   ): Promise<StkPushResponse> {
     try {
+      const mpesa = this.initializeMpesaApi();
+      
       // Format phone number (ensure it starts with 254)
       const formattedPhone = this.formatPhoneNumber(phoneNumber);
       
@@ -110,7 +120,7 @@ class MpesaService {
       const baseUrl = process.env.MPESA_CALLBACK_BASE_URL || process.env.NEXTAUTH_URL;
       const callbackUrl = `${baseUrl}/api/payments/mpesa/callback`;
       
-      const result = await this.mpesaApi.lipaNaMpesaOnline({
+      const result = await mpesa.lipaNaMpesaOnline({
         BusinessShortCode: parseInt(this.config.lipaNaMpesaShortCode),
         Amount: amount,
         PartyA: formattedPhone,
@@ -148,7 +158,9 @@ class MpesaService {
    */
   async queryPaymentStatus(checkoutRequestId: string): Promise<any> {
     try {
-      const result = await this.mpesaApi.lipaNaMpesaQuery({
+      const mpesa = this.initializeMpesaApi();
+      
+      const result = await mpesa.lipaNaMpesaQuery({
         BusinessShortCode: parseInt(this.config.lipaNaMpesaShortCode),
         CheckoutRequestID: checkoutRequestId,
         passKey: this.config.lipaNaMpesaPassKey,
@@ -290,11 +302,13 @@ class MpesaService {
    */
   async getAccountBalance(): Promise<any> {
     try {
+      const mpesa = this.initializeMpesaApi();
+      
       const baseUrl = process.env.MPESA_CALLBACK_BASE_URL || process.env.NEXTAUTH_URL;
       const callbackUrl = `${baseUrl}/api/payments/mpesa/balance/callback`;
       const queueUrl = `${baseUrl}/api/payments/mpesa/balance/queue`;
       
-      const result = await this.mpesaApi.accountBalance({
+      const result = await mpesa.accountBalance({
         Initiator: this.config.initiatorName,
         PartyA: this.config.shortCode,
         IdentifierType: "4", // 4 for shortcode
@@ -320,11 +334,13 @@ class MpesaService {
     remarks: string = "Subscription payment reversal"
   ): Promise<any> {
     try {
+      const mpesa = this.initializeMpesaApi();
+      
       const baseUrl = process.env.MPESA_CALLBACK_BASE_URL || process.env.NEXTAUTH_URL;
       const callbackUrl = `${baseUrl}/api/payments/mpesa/reversal/callback`;
       const queueUrl = `${baseUrl}/api/payments/mpesa/reversal/queue`;
       
-      const result = await this.mpesaApi.reversal({
+      const result = await mpesa.reversal({
         Initiator: this.config.initiatorName,
         TransactionID: transactionId,
         Amount: amount,
