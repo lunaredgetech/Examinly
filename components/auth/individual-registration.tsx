@@ -85,6 +85,10 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
   const [showStudentPassword, setShowStudentPassword] = useState<Record<string, boolean>>({})
   const [showStudentConfirmPassword, setShowStudentConfirmPassword] = useState<Record<string, boolean>>({})
 
+  // Username validation state
+  const [usernameStatus, setUsernameStatus] = useState<Record<string, { checking: boolean; available: boolean | null; message: string }>>({})
+  const [usernameCheckTimeout, setUsernameCheckTimeout] = useState<Record<string, NodeJS.Timeout>>({})
+
   // Fetch available grades from API
   useEffect(() => {
     const fetchGrades = async () => {
@@ -143,6 +147,57 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
     setStudents(students.map((student: any) => 
       student.id === id ? { ...student, [field]: value } : student
     ))
+
+    // Check username availability when username field is updated
+    if (field === 'username' && value.trim().length >= 3) {
+      // Clear existing timeout for this student
+      if (usernameCheckTimeout[id]) {
+        clearTimeout(usernameCheckTimeout[id])
+      }
+
+      // Set checking state
+      setUsernameStatus(prev => ({
+        ...prev,
+        [id]: { checking: true, available: null, message: '' }
+      }))
+
+      // Debounce username check
+      const timeout = setTimeout(async () => {
+        try {
+          const response = await fetch('/api/auth/check-username', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: value.trim().toLowerCase() })
+          })
+          const data = await response.json()
+          
+          setUsernameStatus(prev => ({
+            ...prev,
+            [id]: {
+              checking: false,
+              available: data.available,
+              message: data.message
+            }
+          }))
+        } catch (error) {
+          setUsernameStatus(prev => ({
+            ...prev,
+            [id]: {
+              checking: false,
+              available: null,
+              message: 'Failed to check username'
+            }
+          }))
+        }
+      }, 500)
+
+      setUsernameCheckTimeout(prev => ({ ...prev, [id]: timeout }))
+    } else if (field === 'username' && value.trim().length < 3) {
+      setUsernameStatus(prev => ({
+        ...prev,
+        [id]: { checking: false, available: null, message: '' }
+      }))
+    }
   }
 
   // Username is now entered manually by the parent; no auto-generation
@@ -171,8 +226,22 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
     
     if (currentStep === 1) {
       for (const student of students) {
-        if (!student.firstName || !student.lastName || !student.class || !student.password || !student.confirmPassword) {
-          toast.error("Please fill in all student details, including password and confirmation")
+        if (!student.firstName || !student.lastName || !student.class || !student.username || !student.password || !student.confirmPassword) {
+          toast.error("Please fill in all student details, including username and password")
+          return false
+        }
+        if (student.username.length < 3) {
+          toast.error("Each student username must be at least 3 characters")
+          return false
+        }
+        // Check if username is being checked
+        if (usernameStatus[student.id]?.checking) {
+          toast.error("Please wait while we check username availability")
+          return false
+        }
+        // Check if username is available
+        if (usernameStatus[student.id]?.available === false) {
+          toast.error(`Username "${student.username}" is already taken. Please choose another.`)
           return false
         }
         if (student.password.length < 6) {
@@ -540,13 +609,40 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
                   
                   <div>
                     <Label>Username</Label>
-                    <Input
-                      value={student.username}
-                      onChange={(e: any) => updateStudent(student.id, "username", e.target.value)}
-                      autoComplete="username"
-                      className="mt-1"
-                      placeholder="Choose a username"
-                    />
+                    <div className="relative">
+                      <Input
+                        value={student.username}
+                        onChange={(e: any) => updateStudent(student.id, "username", e.target.value)}
+                        autoComplete="username"
+                        className={`mt-1 ${
+                          usernameStatus[student.id]?.available === false 
+                            ? 'border-red-500 focus:ring-red-500' 
+                            : usernameStatus[student.id]?.available === true 
+                            ? 'border-green-500 focus:ring-green-500' 
+                            : ''
+                        }`}
+                        placeholder="Choose a username"
+                      />
+                      {usernameStatus[student.id]?.checking && (
+                        <div className="absolute inset-y-0 right-0 flex items-center pr-3">
+                          <div className="h-4 w-4 border-2 border-gray-300 border-t-emerald-600 rounded-full animate-spin" />
+                        </div>
+                      )}
+                      {!usernameStatus[student.id]?.checking && usernameStatus[student.id]?.available === true && (
+                        <div className="absolute inset-y-0 right-0 flex items-center pr-3">
+                          <Check className="h-4 w-4 text-green-500" />
+                        </div>
+                      )}
+                    </div>
+                    {usernameStatus[student.id]?.message && (
+                      <p className={`text-xs mt-1 ${
+                        usernameStatus[student.id]?.available 
+                          ? 'text-green-600' 
+                          : 'text-red-600'
+                      }`}>
+                        {usernameStatus[student.id]?.message}
+                      </p>
+                    )}
                   </div>
                   
                   <div className="space-y-2">

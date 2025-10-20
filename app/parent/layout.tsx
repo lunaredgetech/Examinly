@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout"
+import { SupportButton } from "@/components/common/support-button"
 
 export default function ParentLayout({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession()
@@ -91,12 +92,18 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
   const parentType = session?.user?.parentType || "Parent"
 
   return (
-    <DashboardLayout 
-      navItems={navItems} 
-      dashboardType="parent"
-      userRole={parentType}
-    >
-      {children}
-    </DashboardLayout>
+    <>
+      <DashboardLayout 
+        navItems={navItems} 
+        dashboardType="parent"
+        userRole={parentType}
+      >
+        {children}
+      </DashboardLayout>
+      <SupportButton 
+        whatsappNumber="254700000000"
+        whatsappMessage="Hello! I'm a parent on Examinly and need help."
+      />
+    </>
   )
 }

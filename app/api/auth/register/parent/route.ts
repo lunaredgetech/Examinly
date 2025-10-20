@@ -90,16 +90,15 @@ export async function POST(request: NextRequest) {
       // Create student users
       const createdStudents = []
       for (const student of students) {
-        // Check if username is unique within parent's students
-        const existingUsername = await tx.user.findFirst({
+        // Check if username is unique globally across all users
+        const existingUsername = await tx.user.findUnique({
           where: {
             username: student.username,
-            parentId: parentUser.id,
           },
         })
 
         if (existingUsername) {
-          throw new Error(`Username "${student.username}" already exists for this parent`)
+          throw new Error(`Username "${student.username}" is already taken. Please choose a different username.`)
         }
 
         // Find or create class based on the provided classId (which could be grade ID or class ID)

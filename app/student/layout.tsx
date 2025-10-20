@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout"
+import { SupportButton } from "@/components/common/support-button"
 
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession()
@@ -82,12 +83,18 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
   ]
 
   return (
-    <DashboardLayout 
-      navItems={navItems} 
-      dashboardType="student"
-      userRole="Student"
-    >
-      {children}
-    </DashboardLayout>
+    <>
+      <DashboardLayout 
+        navItems={navItems} 
+        dashboardType="student"
+        userRole="Student"
+      >
+        {children}
+      </DashboardLayout>
+      <SupportButton 
+        whatsappNumber="254700000000"
+        whatsappMessage="Hello! I'm a student on Examinly and need help."
+      />
+    </>
   )
 }

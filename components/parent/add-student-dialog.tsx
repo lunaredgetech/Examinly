@@ -38,6 +38,12 @@ export function AddStudentDialog({ trigger, onStudentAdded }: AddStudentDialogPr
   const [newStudent, setNewStudent] = useState<NewStudent | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   
+  // Username validation state
+  const [usernameChecking, setUsernameChecking] = useState(false)
+  const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null)
+  const [usernameMessage, setUsernameMessage] = useState("")
+  const [usernameCheckTimeout, setUsernameCheckTimeout] = useState<NodeJS.Timeout | null>(null)
+  
   // State for fetched grades
   const [availableGrades, setAvailableGrades] = useState<Grade[]>([])
   const [gradesLoading, setGradesLoading] = useState(true)
@@ -75,9 +81,65 @@ export function AddStudentDialog({ trigger, onStudentAdded }: AddStudentDialogPr
     fetchGrades()
   }, [])
 
+  // Check username availability
+  const checkUsername = async (username: string) => {
+    if (username.trim().length < 3) {
+      setUsernameAvailable(null)
+      setUsernameMessage("")
+      return
+    }
+
+    setUsernameChecking(true)
+    try {
+      const response = await fetch('/api/auth/check-username', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: username.trim().toLowerCase() })
+      })
+      const data = await response.json()
+      
+      setUsernameAvailable(data.available)
+      setUsernameMessage(data.message)
+    } catch (error) {
+      setUsernameAvailable(null)
+      setUsernameMessage('Failed to check username')
+    } finally {
+      setUsernameChecking(false)
+    }
+  }
+
+  // Handle username input change with debouncing
+  const handleUsernameChange = (value: string) => {
+    setFormData({ ...formData, username: value.toLowerCase().replace(/\s/g, '') })
+    
+    // Clear existing timeout
+    if (usernameCheckTimeout) {
+      clearTimeout(usernameCheckTimeout)
+    }
+
+    // Set new timeout
+    const timeout = setTimeout(() => {
+      checkUsername(value)
+    }, 500)
+    
+    setUsernameCheckTimeout(timeout)
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+
+    // Validate username availability
+    if (usernameChecking) {
+      setError("Please wait while we check username availability")
+      return
+    }
+
+    if (usernameAvailable === false) {
+      setError("This username is already taken. Please choose another one.")
+      return
+    }
+
     setLoading(true)
 
     try {
@@ -134,6 +196,12 @@ export function AddStudentDialog({ trigger, onStudentAdded }: AddStudentDialogPr
     setError(null)
     setSuccess(false)
     setNewStudent(null)
+    setUsernameAvailable(null)
+    setUsernameMessage("")
+    setUsernameChecking(false)
+    if (usernameCheckTimeout) {
+      clearTimeout(usernameCheckTimeout)
+    }
     setFormData({
       name: "",
       email: "",
@@ -231,18 +299,50 @@ export function AddStudentDialog({ trigger, onStudentAdded }: AddStudentDialogPr
 
               <div className="space-y-1.5">
                 <Label htmlFor="username" className="text-sm">Username *</Label>
-                <Input
-                  id="username"
-                  placeholder="johndoe"
-                  value={formData.username}
-                  onChange={(e) => setFormData({ ...formData, username: e.target.value.toLowerCase().replace(/\s/g, '') })}
-                  required
-                  disabled={loading}
-                  className="h-9"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Used for login
-                </p>
+                <div className="relative">
+                  <Input
+                    id="username"
+                    placeholder="johndoe"
+                    value={formData.username}
+                    onChange={(e) => handleUsernameChange(e.target.value)}
+                    required
+                    disabled={loading}
+                    className={`h-9 ${
+                      usernameAvailable === false 
+                        ? 'border-red-500 focus:ring-red-500' 
+                        : usernameAvailable === true 
+                        ? 'border-green-500 focus:ring-green-500' 
+                        : ''
+                    }`}
+                  />
+                  {usernameChecking && (
+                    <div className="absolute inset-y-0 right-0 flex items-center pr-3">
+                      <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+                    </div>
+                  )}
+                  {!usernameChecking && usernameAvailable === true && (
+                    <div className="absolute inset-y-0 right-0 flex items-center pr-3">
+                      <CheckCircle2 className="h-4 w-4 text-green-500" />
+                    </div>
+                  )}
+                  {!usernameChecking && usernameAvailable === false && (
+                    <div className="absolute inset-y-0 right-0 flex items-center pr-3">
+                      <AlertCircle className="h-4 w-4 text-red-500" />
+                    </div>
+                  )}
+                </div>
+                {usernameMessage && (
+                  <p className={`text-xs ${
+                    usernameAvailable ? 'text-green-600' : 'text-red-600'
+                  }`}>
+                    {usernameMessage}
+                  </p>
+                )}
+                {!usernameMessage && (
+                  <p className="text-xs text-muted-foreground">
+                    Used for login
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
