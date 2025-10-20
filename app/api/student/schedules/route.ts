@@ -3,6 +3,8 @@ import { getServerSession } from "next-auth"
 import { prisma } from "@/lib/prisma"
 import { authOptions } from "@/lib/auth"
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
@@ -57,9 +59,10 @@ export async function GET(request: NextRequest) {
       }
     })
 
-    // Get related data
+    // Get related data - filter out null classIds
+    const classIds = exams.map(e => e.classId).filter((id): id is string => id !== null)
     const classes = await prisma.class.findMany({
-      where: { id: { in: exams.map(e => e.classId) } },
+      where: { id: { in: classIds } },
       select: { id: true, name: true },
     })
 

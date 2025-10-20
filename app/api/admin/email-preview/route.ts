@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth";
 import { Role } from "@prisma/client";
 import { generateInvitationEmailTemplate } from "@/lib/email-templates/invitation-template";
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   try {
     // Get the current user session

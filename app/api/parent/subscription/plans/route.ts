@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     // Get all active and visible subscription plans
@@ -10,8 +12,8 @@ export async function GET() {
         isVisible: true
       },
       orderBy: [
-        { interval: "asc" },
-        { price: "asc" }
+        { sortOrder: "asc" },
+        { monthlyPrice: "asc" }
       ]
     })
 
