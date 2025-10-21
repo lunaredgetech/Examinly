@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if user is admin or has appropriate permissions
-    if (!['ADMIN', 'SUPER_ADMIN'].includes(session.user.role)) {
+    if (!['ADMIN', 'SUPER_ADMIN', 'EXAMINER'].includes(session.user.role)) {
       return NextResponse.json({ error: 'Permission denied' }, { status: 403 })
     }
 
@@ -284,7 +284,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    if (!['ADMIN', 'SUPER_ADMIN'].includes(session.user.role)) {
+    if (!['ADMIN', 'SUPER_ADMIN', 'EXAMINER'].includes(session.user.role)) {
       return NextResponse.json({ error: 'Permission denied' }, { status: 403 })
     }
 
@@ -344,7 +344,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    if (!['ADMIN', 'SUPER_ADMIN'].includes(session.user.role)) {
+    if (!['ADMIN', 'SUPER_ADMIN', 'EXAMINER'].includes(session.user.role)) {
       return NextResponse.json({ error: 'Permission denied' }, { status: 403 })
     }
 
