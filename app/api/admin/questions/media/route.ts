@@ -20,12 +20,14 @@ export async function POST(request: NextRequest) {
     const formData = await request.formData()
     const file = formData.get('file') as File | null
     const questionId = formData.get('questionId') as string | null
+    const answerId = formData.get('answerId') as string | null
     const alt = formData.get('alt') as string | null
     const caption = formData.get('caption') as string | null
 
     console.log('[media/upload] Request received:', {
       hasFile: !!file,
       questionId,
+      answerId,
       isTempId: questionId ? /^\d+$/.test(questionId) : null,
       isTemporaryUpload: !questionId || (questionId ? /^\d+$/.test(questionId) : false),
       fileName: file?.name,
@@ -37,12 +39,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 })
     }
 
-    // QuestionId is optional OR might be a temporary ID (numeric timestamp)
-    // Temporary IDs are created with Date.now().toString() which are pure numbers
-    // Real database IDs (UUIDs/CUIDs) contain letters
-    const isTemporaryUpload = !questionId || /^\d+$/.test(questionId)
+    // Determine upload type
+    const isAnswerMedia = !!answerId
+    const isQuestionMedia = !!questionId && !answerId
 
-    console.log('[media/upload] Upload mode:', isTemporaryUpload ? 'TEMPORARY (no DB record)' : 'PERSISTENT (with DB record)')
+    if (!isAnswerMedia && !isQuestionMedia) {
+      return NextResponse.json({ error: 'Either questionId or answerId must be provided' }, { status: 400 })
+    }
+
+    // For answer media, we allow uploads even without questionId (temporary)
+    // For question media, questionId is required
+    const isTemporaryUpload = !questionId || /^\d+$/.test(questionId) || (isAnswerMedia && !questionId)
+
+    console.log('[media/upload] Upload mode:', {
+      isAnswerMedia,
+      isQuestionMedia,
+      isTemporaryUpload: isTemporaryUpload ? 'TEMPORARY (no DB record)' : 'PERSISTENT (with DB record)'
+    })
 
     // Validate file type (only images)
     const validImageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
@@ -60,11 +73,11 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    // Only verify question exists if questionId is provided (not a temporary upload)
-    if (!isTemporaryUpload) {
+    // Only verify question exists if questionId is provided and not temporary, and not answer media
+    if (questionId && !isTemporaryUpload && !isAnswerMedia) {
       const question = await prisma.question.findFirst({
         where: { 
-          id: questionId!,
+          id: questionId,
           exam: {
             creatorId: session.user.id
           }
@@ -78,11 +91,44 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // For answer media with questionId, verify both question and answer exist
+    if (isAnswerMedia && questionId && !isTemporaryUpload) {
+      const question = await prisma.question.findFirst({
+        where: { 
+          id: questionId,
+          exam: {
+            creatorId: session.user.id
+          }
+        }
+      })
+
+      if (!question) {
+        return NextResponse.json({ 
+          error: 'Question not found or access denied' 
+        }, { status: 404 })
+      }
+
+      const answer = await prisma.answer.findFirst({
+        where: {
+          id: answerId!,
+          questionId: questionId
+        }
+      })
+
+      if (!answer) {
+        return NextResponse.json({
+          error: 'Answer not found or does not belong to the specified question'
+        }, { status: 404 })
+      }
+    }
+
     const arrayBuffer = await file.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
     const timestamp = Date.now()
     const sanitizedName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
-    const resolvedName = `question-${questionId}-${timestamp}-${sanitizedName}`
+    const resolvedName = isAnswerMedia 
+      ? `answer-${answerId}-${timestamp}-${sanitizedName}`
+      : `question-${questionId}-${timestamp}-${sanitizedName}`
     const mimeType = file.type || (mime.lookup(resolvedName) as string) || 'application/octet-stream'
 
     let imageUrl: string
@@ -192,33 +238,52 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    // Get the current highest order for this question's media
-    const highestOrder = await prisma.questionMedia.findFirst({
-      where: { questionId: questionId! },
-      orderBy: { order: 'desc' },
-      select: { order: true }
-    })
+    // Create appropriate media record based on upload type
+    let mediaRecord
 
-    const nextOrder = (highestOrder?.order || 0) + 1
+    if (isAnswerMedia) {
+      // Create AnswerMedia record (no ordering needed for answer media)
+      mediaRecord = await prisma.answerMedia.create({
+        data: {
+          type: 'IMAGE',
+          url: imageUrl,
+          filename: file.name,
+          mimeType: mimeType,
+          size: file.size,
+          alt: alt || null,
+          caption: caption || null,
+          answerId: answerId!
+        }
+      })
+    } else {
+      // Create QuestionMedia record (existing logic)
+      // Get the current highest order for this question's media
+      const highestOrder = await prisma.questionMedia.findFirst({
+        where: { questionId: questionId! },
+        orderBy: { order: 'desc' },
+        select: { order: true }
+      })
 
-    // Save media record to database
-    const questionMedia = await prisma.questionMedia.create({
-      data: {
-        type: 'IMAGE',
-        url: imageUrl,
-        filename: file.name,
-        mimeType: mimeType,
-        size: file.size,
-        alt: alt || null,
-        caption: caption || null,
-        order: nextOrder,
-        questionId: questionId!
-      }
-    })
+      const nextOrder = (highestOrder?.order || 0) + 1
+
+      mediaRecord = await prisma.questionMedia.create({
+        data: {
+          type: 'IMAGE',
+          url: imageUrl,
+          filename: file.name,
+          mimeType: mimeType,
+          size: file.size,
+          alt: alt || null,
+          caption: caption || null,
+          order: nextOrder,
+          questionId: questionId!
+        }
+      })
+    }
 
     return NextResponse.json({ 
       success: true,
-      media: questionMedia 
+      media: mediaRecord 
     })
 
   } catch (error: any) {

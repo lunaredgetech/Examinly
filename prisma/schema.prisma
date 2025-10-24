@@ -516,6 +516,9 @@ model AnswerMedia {
   filename    String
   mimeType    String
   size        Int?
+  alt         String?
+  caption     String?
+  order       Int       @default(0)
   createdAt   DateTime  @default(now())
   
   // Relations

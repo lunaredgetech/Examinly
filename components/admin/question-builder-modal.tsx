@@ -19,7 +19,8 @@ import {
   Settings, Eye, Save, X, Clock, Target, Tag, HelpCircle,
   Play, Pause, Volume2, Download, Trash2, Edit3, Copy,
   Move, MousePointer, Calculator, Pen, Circle, Square,
-  Triangle, Type, Layers, PaintBucket
+  Triangle, Type, Layers, PaintBucket, ChevronDown, ChevronUp,
+  Loader2, ImageIcon
 } from 'lucide-react'
 import 'katex/dist/katex.min.css';
 import { InlineMath } from 'react-katex';
@@ -83,7 +84,114 @@ function DrawingBuilder({ value, onChange }: { value?: string; onChange: (val: s
 
 import { toast } from '@/hooks/use-toast'
 import { ImageUpload } from '@/components/admin/image-upload'
-import { Question, QuestionMedia } from '@/types/question-media'
+import { Question, QuestionMedia, AnswerOption } from '@/types/question-media'
+
+// OptionWithMedia component for managing answer options with media support
+function OptionWithMedia({
+  option,
+  index,
+  onTextChange,
+  onMediaUpdate,
+  onRemove,
+  canRemove
+}: {
+  option: AnswerOption
+  index: number
+  onTextChange: (text: string) => void
+  onMediaUpdate: (media: QuestionMedia[]) => void
+  onRemove: () => void
+  canRemove: boolean
+}) {
+  const [isExpanded, setIsExpanded] = useState(false)
+
+  return (
+    <Card className="border-l-4 border-l-primary/20">
+      <CardContent className="p-4">
+        <div className="flex items-start space-x-3">
+          {/* Option Letter */}
+          <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-medium flex-shrink-0 mt-1">
+            {String.fromCharCode(65 + index)}
+          </div>
+
+          {/* Option Content */}
+          <div className="flex-1 space-y-3">
+            {/* Text Input */}
+            <Input
+              value={option.text}
+              onChange={(e) => onTextChange(e.target.value)}
+              placeholder={`Option ${String.fromCharCode(65 + index)} text (optional if media added)`}
+              className="text-sm"
+            />
+
+            {/* Media Section */}
+            <div className="space-y-2">
+              {/* Media Toggle Button */}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsExpanded(!isExpanded)}
+                className="w-full justify-between"
+              >
+                <div className="flex items-center space-x-2">
+                  <ImageIcon className="h-4 w-4" />
+                  <span>Media ({option.media.length})</span>
+                </div>
+                {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              </Button>
+
+              {/* Media Preview Thumbnails */}
+              {option.media.length > 0 && !isExpanded && (
+                <div className="flex flex-wrap gap-2">
+                  {option.media.slice(0, 3).map((media, mediaIndex) => (
+                    <div key={media.id} className="relative">
+                      <img
+                        src={media.url}
+                        alt={media.alt || `Media ${mediaIndex + 1}`}
+                        className="w-12 h-12 object-cover rounded border"
+                      />
+                      {option.media.length > 3 && mediaIndex === 2 && (
+                        <div className="absolute inset-0 bg-black/50 rounded flex items-center justify-center">
+                          <span className="text-white text-xs font-medium">+{option.media.length - 3}</span>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Expanded Media Upload Section */}
+              {isExpanded && (
+                <div className="border rounded-lg p-3 bg-muted/30">
+                  <ImageUpload
+                    answerId={option.id}
+                    existingMedia={option.media}
+                    onMediaUpdate={onMediaUpdate}
+                    maxFiles={3}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Remove Button */}
+          {canRemove && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onRemove}
+              className="text-destructive hover:text-destructive"
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 import { Renderer, Stave, StaveNote, Voice, Formatter, Accidental, StaveConnector } from 'vexflow';
 // Music Symbols Builder
 function MusicSymbolsBuilder({ value, onChange, clef: propClef, timeSignature: propTimeSignature }: { 
@@ -354,10 +462,11 @@ export function QuestionBuilderModal({
   })
 
   const [currentTab, setCurrentTab] = useState('basic')
+  const [questionMediaExpanded, setQuestionMediaExpanded] = useState(false)
   const [previewMode, setPreviewMode] = useState(false)
   const [selectOpen, setSelectOpen] = useState(false)
   // Local UI model for multiple choice options with stable ids to avoid input remounts
-  const [contentOptions, setContentOptions] = useState<{ id: string; text: string }[]>([])
+  const [contentOptions, setContentOptions] = useState<AnswerOption[]>([])
   const [contentCorrectId, setContentCorrectId] = useState<string | null>(null)
   const showContentTab = !SIMPLE_CONTENTLESS_TYPES.has((formData.type ?? 'MULTIPLE_CHOICE') as Question['type'])
 
@@ -407,16 +516,16 @@ export function QuestionBuilderModal({
       const rawOptions = rawOptionsSource
       const normalized = (Array.isArray(rawOptions) ? rawOptions : []).map((opt: any) => {
         if (opt && typeof opt === 'object' && opt.id && typeof opt.text === 'string') return opt
-        return { id: uid('opt_'), text: String(opt ?? '') }
+        return { id: uid('opt_'), text: String(opt ?? ''), media: [], isCorrect: false }
       })
-      while (normalized.length < 2) normalized.push({ id: uid('opt_'), text: '' })
+      while (normalized.length < 2) normalized.push({ id: uid('opt_'), text: '', media: [], isCorrect: false })
       setContentOptions(normalized)
       const correctText = question.answers?.correctAnswer ?? question.content?.correctAnswer ?? ''
       const matched = normalized.find(o => o.text === correctText)
       setContentCorrectId(matched ? matched.id : null)
     } else {
       // fresh new question or no options in question — prepare two empty options
-      setContentOptions([{ id: uid('opt_'), text: '' }, { id: uid('opt_'), text: '' }])
+      setContentOptions([{ id: uid('opt_'), text: '', media: [], isCorrect: false }, { id: uid('opt_'), text: '', media: [], isCorrect: false }])
       setContentCorrectId(null)
     }
 
@@ -427,10 +536,14 @@ export function QuestionBuilderModal({
   // Note: contentOptions is initialized once on open/question change to avoid regenerating ids
 
   const handleSave = () => {
-    if (!formData.question?.trim()) {
+    // Allow question to be text-only, image-only, or both
+    const hasQuestionText = formData.question?.trim()
+    const hasQuestionMedia = formData.media && formData.media.length > 0
+
+    if (!hasQuestionText && !hasQuestionMedia) {
       toast({
         title: 'Error',
-        description: 'Please enter a question',
+        description: 'Please enter question text or add question media',
         variant: 'destructive'
       })
       return
@@ -677,7 +790,7 @@ export function QuestionBuilderModal({
       setContentOptions(prev => prev.map(o => o.id === id ? { ...o, text } : o))
     }
 
-    const addOption = () => setContentOptions(prev => [...prev, { id: uid('opt_'), text: '' }])
+    const addOption = () => setContentOptions(prev => [...prev, { id: uid('opt_'), text: '', media: [], isCorrect: false }])
 
     const removeOptionById = (id: string) => {
       if (options.length > 2) {
@@ -1175,11 +1288,10 @@ export function QuestionBuilderModal({
           </DialogHeader>
 
           <Tabs value={currentTab} onValueChange={setCurrentTab} className="overflow-hidden">
-          <TabsList className={`grid w-full ${showContentTab ? 'grid-cols-6' : 'grid-cols-5'}`}>
+          <TabsList className={`grid w-full ${showContentTab ? 'grid-cols-5' : 'grid-cols-4'}`}>
             <TabsTrigger value="basic">Basic</TabsTrigger>
             {showContentTab && <TabsTrigger value="content">Content</TabsTrigger>}
             <TabsTrigger value="answers">Answers</TabsTrigger>
-            <TabsTrigger value="media">Media</TabsTrigger>
             <TabsTrigger value="feedback">Feedback</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
@@ -1223,13 +1335,62 @@ export function QuestionBuilderModal({
               </div>
 
               <div>
-                <Label>Question</Label>
+                <Label>Question Text {!formData.media?.length && '(Required)'}</Label>
                 <Textarea
                   value={formData.question}
                   onChange={(e) => updateFormData({ question: e.target.value })}
-                  placeholder="Enter your question here..."
+                  placeholder="Enter your question here... (optional if media is added)"
                   rows={3}
                 />
+              </div>
+
+              {/* Question Media Section */}
+              <div className="space-y-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setQuestionMediaExpanded(!questionMediaExpanded)}
+                  className="w-full justify-between"
+                >
+                  <div className="flex items-center space-x-2">
+                    <ImageIcon className="h-4 w-4" />
+                    <span>Question Media ({(formData.media || []).length})</span>
+                  </div>
+                  {questionMediaExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                </Button>
+
+                {/* Media Preview Thumbnails */}
+                {(formData.media || []).length > 0 && !questionMediaExpanded && (
+                  <div className="flex flex-wrap gap-2">
+                    {(formData.media || []).slice(0, 3).map((media, mediaIndex) => (
+                      <div key={media.id} className="relative">
+                        <img
+                          src={media.url}
+                          alt={media.alt || `Media ${mediaIndex + 1}`}
+                          className="w-12 h-12 object-cover rounded border"
+                        />
+                        {(formData.media || []).length > 3 && mediaIndex === 2 && (
+                          <div className="absolute inset-0 bg-black/50 rounded flex items-center justify-center">
+                            <span className="text-white text-xs font-medium">+{(formData.media || []).length - 3}</span>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Expanded Media Upload Section */}
+                {questionMediaExpanded && (
+                  <div className="border rounded-lg p-3 bg-muted/30">
+                    <ImageUpload
+                      questionId={formData.id || `temp-${Date.now()}`}
+                      existingMedia={formData.media || []}
+                      onMediaUpdate={(media) => updateFormData({ media })}
+                      maxFiles={5}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1294,26 +1455,35 @@ export function QuestionBuilderModal({
                       <div className="space-y-4">
                         <div>
                           <Label>Answer Options</Label>
-                          <div className="space-y-2 mt-2">
+                          <div className="space-y-3 mt-2">
                             {contentOptions.map((opt, index) => (
-                              <div key={opt.id} className="flex items-center space-x-2">
-                                <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-medium">
-                                  {String.fromCharCode(65 + index)}
-                                </div>
-                                <Input
-                                  value={opt.text}
-                                  onChange={(e) => {
-                                    const next = contentOptions.map(o => o.id === opt.id ? { ...o, text: e.target.value } : o)
+                              <OptionWithMedia
+                                key={opt.id}
+                                option={opt}
+                                index={index}
+                                onTextChange={(text) => {
+                                  const next = contentOptions.map(o => o.id === opt.id ? { ...o, text } : o)
+                                  setContentOptions(next)
+                                  updateAnswers({ options: next.map(o => o.text) })
+                                }}
+                                onMediaUpdate={(media) => {
+                                  const next = contentOptions.map(o => o.id === opt.id ? { ...o, media } : o)
+                                  setContentOptions(next)
+                                }}
+                                onRemove={() => {
+                                  if (contentOptions.length > 2) {
+                                    const next = contentOptions.filter(o => o.id !== opt.id)
                                     setContentOptions(next)
                                     updateAnswers({ options: next.map(o => o.text) })
-                                  }}
-                                  placeholder={`Option ${String.fromCharCode(65 + index)}`}
-                                />
-                              </div>
+                                    if (contentCorrectId === opt.id) setContentCorrectId(null)
+                                  }
+                                }}
+                                canRemove={contentOptions.length > 2}
+                              />
                             ))}
                             {contentOptions.length < 8 && (
                               <Button type="button" variant="outline" size="sm" onClick={() => {
-                                const next = [...contentOptions, { id: uid('opt_'), text: '' }]
+                                const next = [...contentOptions, { id: uid('opt_'), text: '', media: [], isCorrect: false }]
                                 setContentOptions(next)
                                 updateAnswers({ options: next.map(o => o.text) })
                               }} className="w-full">
@@ -1326,13 +1496,27 @@ export function QuestionBuilderModal({
 
                         <div>
                           <Label>Correct Answer</Label>
-                          <Select value={contentCorrectId ?? ''} onValueChange={(value) => { setContentCorrectId(value || null); updateAnswers({ correctAnswer: (contentOptions.find(o => o.id === value)?.text) ?? '' }) }}>
+                          <Select value={contentCorrectId ?? ''} onValueChange={(value) => { 
+                            setContentCorrectId(value || null); 
+                            const selectedOption = contentOptions.find(o => o.id === value);
+                            updateAnswers({ 
+                              correctAnswer: selectedOption?.text || (selectedOption?.media.length ? '[IMAGE_ANSWER]' : ''),
+                              correctAnswerIndex: contentOptions.findIndex(o => o.id === value)
+                            }) 
+                          }}>
                             <SelectTrigger>
                               <SelectValue placeholder="Select correct answer" />
                             </SelectTrigger>
                             <SelectContent>
-                              {contentOptions.map((opt, index) => opt.text.trim() && (
-                                <SelectItem key={opt.id} value={opt.id}>{String.fromCharCode(65 + index)}. {opt.text}</SelectItem>
+                              {contentOptions.map((opt, index) => (
+                                <SelectItem key={opt.id} value={opt.id}>
+                                  <div className="flex items-center space-x-2">
+                                    <span>{String.fromCharCode(65 + index)}.</span>
+                                    <span className="truncate max-w-32">
+                                      {opt.text || (opt.media.length > 0 ? `[Image${opt.media.length > 1 ? 's' : ''}]` : 'Empty')}
+                                    </span>
+                                  </div>
+                                </SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
@@ -1595,26 +1779,6 @@ export function QuestionBuilderModal({
                   </CardContent>
                 </Card>
               </TabsContent>
-
-            <TabsContent value="media" className="mt-0">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Rich Media</CardTitle>
-                  <DialogDescription>
-                    Add images to enhance your question
-                  </DialogDescription>
-                </CardHeader>
-                <CardContent>
-                  <ImageUpload
-                    questionId={formData.id!}
-                    existingMedia={formData.media || []}
-                    onMediaUpdate={(media) => updateFormData({ media })}
-                    maxFiles={5}
-                    disabled={false}
-                  />
-                </CardContent>
-              </Card>
-            </TabsContent>
 
             <TabsContent value="feedback" className="mt-0 space-y-4">
               <Card>

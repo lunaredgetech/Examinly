@@ -30,7 +30,7 @@ export const authOptions: NextAuthOptions = {
           if (loginType === "email") {
             console.log(`Looking for user with email: ${identifier}`)
             user = await prisma.user.findUnique({
-              where: { email: identifier },
+              where: { email: identifier.toLowerCase() },
               include: {
                 institution: true,
                 parent: true,

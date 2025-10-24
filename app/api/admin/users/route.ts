@@ -178,7 +178,7 @@ export async function POST(req: NextRequest) {
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({
-      where: { email }
+      where: { email: email.toLowerCase() }
     })
 
     if (existingUser) {
@@ -192,12 +192,12 @@ export async function POST(req: NextRequest) {
     const hashedPassword = await bcrypt.hash(password, 12)
 
     // Create user data
-    const userData: any = {
+    const userData = {
       name,
-      email,
+      email: email.toLowerCase(),
       password: hashedPassword,
       role: role as Role,
-      emailVerified: new Date() // Auto-verify for admin-created users
+      emailVerified: new Date(), // Auto-verify for admin-created users
     }
 
     // Add institution if provided and user has permission

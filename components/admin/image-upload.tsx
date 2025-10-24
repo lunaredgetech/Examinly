@@ -11,7 +11,8 @@ import { useToast } from '@/hooks/use-toast'
 import { QuestionMedia } from '@/types/question-media'
 
 interface ImageUploadProps {
-  questionId: string
+  questionId?: string
+  answerId?: string
   existingMedia?: QuestionMedia[]
   onMediaUpdate?: (media: QuestionMedia[]) => void
   maxFiles?: number
@@ -19,7 +20,8 @@ interface ImageUploadProps {
 }
 
 export function ImageUpload({ 
-  questionId, 
+  questionId,
+  answerId,
   existingMedia = [], 
   onMediaUpdate,
   maxFiles = 5,
@@ -62,48 +64,83 @@ export function ImageUpload({
     setUploading(true)
 
     try {
-      const uploadPromises = imageFiles.map(async (file) => {
-        // Upload to server (S3) - works even without questionId for new questions
-        const formData = new FormData()
-        formData.append('file', file)
-        // Always send questionId if available - server will determine if it's temporary
-        if (questionId) {
-          formData.append('questionId', questionId)
+      // Handle uploads with better error handling for partial failures
+      const uploadPromises = imageFiles.map(async (file, index) => {
+        try {
+          const formData = new FormData()
+          formData.append('file', file)
+          // Send questionId if available - server will determine if it's temporary
+          if (questionId) {
+            formData.append('questionId', questionId)
+          }
+          // Send answerId if this is for answer media
+          if (answerId) {
+            formData.append('answerId', answerId)
+          }
+
+          console.log(`[ImageUpload] Uploading file ${index + 1}/${imageFiles.length}:`, {
+            fileName: file.name,
+            fileSize: file.size,
+            questionId,
+            answerId
+          })
+
+          const response = await fetch('/api/admin/questions/media', {
+            method: 'POST',
+            body: formData
+          })
+
+          if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}))
+            console.error(`[ImageUpload] Upload failed for ${file.name}:`, errorData)
+            throw new Error(errorData.error || `Failed to upload ${file.name}`)
+          }
+
+          const result = await response.json()
+          console.log(`[ImageUpload] Upload successful for ${file.name}:`, result.media)
+          return result.media
+        } catch (error) {
+          console.error(`[ImageUpload] Error uploading ${file.name}:`, error)
+          throw error
         }
-
-        console.log('[ImageUpload] Uploading:', {
-          fileName: file.name,
-          fileSize: file.size,
-          questionId,
-          hasQuestionId: !!questionId
-        })
-
-        const response = await fetch('/api/admin/questions/media', {
-          method: 'POST',
-          body: formData
-        })
-
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({}))
-          console.error('[ImageUpload] Upload failed:', errorData)
-          throw new Error(errorData.error || 'Upload failed')
-        }
-
-        const result = await response.json()
-        console.log('[ImageUpload] Upload successful:', result.media)
-        return result.media
       })
 
-      const uploadedMedia = await Promise.all(uploadPromises)
-      const updatedMedia = [...media, ...uploadedMedia]
+      // Use Promise.allSettled to handle partial failures gracefully
+      const results = await Promise.allSettled(uploadPromises)
+      const successfulUploads = results
+        .filter((result): result is PromiseFulfilledResult<QuestionMedia> => result.status === 'fulfilled')
+        .map(result => result.value)
       
-      setMedia(updatedMedia)
-      onMediaUpdate?.(updatedMedia)
+      const failedUploads = results
+        .filter((result): result is PromiseRejectedResult => result.status === 'rejected')
+        .map(result => result.reason)
 
-      toast({
-        title: 'Success',
-        description: `${uploadedMedia.length} image(s) added successfully.`
-      })
+      // Update state with successful uploads only
+      if (successfulUploads.length > 0) {
+        const updatedMedia = [...media, ...successfulUploads]
+        setMedia(updatedMedia)
+        onMediaUpdate?.(updatedMedia)
+      }
+
+      // Show appropriate toast messages
+      if (successfulUploads.length > 0 && failedUploads.length === 0) {
+        toast({
+          title: 'Success',
+          description: `${successfulUploads.length} image(s) uploaded successfully.`
+        })
+      } else if (successfulUploads.length > 0 && failedUploads.length > 0) {
+        toast({
+          title: 'Partial Success',
+          description: `${successfulUploads.length} uploaded, ${failedUploads.length} failed. You can retry failed uploads.`,
+          variant: 'default'
+        })
+      } else if (failedUploads.length > 0) {
+        toast({
+          title: 'Upload Failed',
+          description: `Failed to upload ${failedUploads.length} image(s). Please try again.`,
+          variant: 'destructive'
+        })
+      }
     } catch (error: any) {
       console.error('Upload error:', error)
       toast({

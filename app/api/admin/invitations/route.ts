@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
     
     // Check if a user with this email already exists
     const existingUser = await prisma.user.findUnique({
-      where: { email },
+      where: { email: email.toLowerCase() },
     })
     
     if (existingUser) {

@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     
     // Check if a user with this email already exists
     const existingUser = await prisma.user.findUnique({
-      where: { email: invitation.email },
+      where: { email: invitation.email.toLowerCase() },
     })
     
     if (existingUser) {
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
       const newUser = await tx.user.create({
         data: {
           name,
-          email: invitation.email,
+          email: invitation.email.toLowerCase(),
           password: hashedPassword,
           role: invitation.role,
           emailVerified: new Date(), // Auto-verify email since it was invited

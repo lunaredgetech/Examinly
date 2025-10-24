@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
 
     // Check if email already exists
     const existingUser = await prisma.user.findUnique({
-      where: { email: parent.email },
+      where: { email: parent.email.toLowerCase() },
     })
 
     if (existingUser) {
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
       const parentUser = await tx.user.create({
         data: {
           name: parent.name,
-          email: parent.email,
+          email: parent.email.toLowerCase(),
           phone: parent.phone,
           password: hashedPassword,
           role: Role.PARENT,

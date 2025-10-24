@@ -14,10 +14,18 @@ export interface QuestionMedia {
 // Media type from Prisma schema
 export type MediaType = 'IMAGE' | 'AUDIO' | 'VIDEO' | 'DOCUMENT'
 
+// Answer option with media support
+export interface AnswerOption {
+  id: string
+  text: string
+  isCorrect: boolean
+  media: QuestionMedia[]
+}
+
 // Question interface for exam builder
 export interface Question {
   id: string
-  type: 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'ESSAY' | 'FILL_IN_THE_BLANK' | 
+  type: 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'ESSAY' | 'FILL_IN_THE_BLANK' |
         'MATCHING' | 'DRAG_AND_DROP' | 'DRAWING' | 'MATHEMATICAL_EXPRESSION' | 'FILE_UPLOAD' |
         'AUDIO_RESPONSE' | 'VIDEO_RESPONSE' | 'ORDERING' | 'HOTSPOT' | 'CLOZE_TEST' | 'MUSIC_SYMBOLS'
   question: string
