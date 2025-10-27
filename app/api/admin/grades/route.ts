@@ -53,8 +53,29 @@ export async function GET(request: NextRequest) {
       }
     })
 
+    // Get exam counts for each grade by counting exams in related classes
+    const gradesWithExamCounts = await Promise.all(
+      grades.map(async (grade) => {
+        const examCount = await prisma.exam.count({
+          where: {
+            class: {
+              gradeId: grade.id
+            }
+          }
+        })
+        
+        return {
+          ...grade,
+          _count: {
+            ...grade._count,
+            exams: examCount
+          }
+        }
+      })
+    )
+
     // Transform the response to flatten courses array
-    const transformedGrades = grades.map(grade => ({
+    const transformedGrades = gradesWithExamCounts.map(grade => ({
       ...grade,
       courses: grade.courses.map(cg => cg.course)
     }))
