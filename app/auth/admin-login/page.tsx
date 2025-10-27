@@ -212,6 +212,16 @@ export default function AdminLoginPage() {
                     </Button>
                   </form>
 
+                  {/* Forgot Password Link */}
+                  <div className="text-center mb-4">
+                    <Link
+                      href="/auth/forgot-password"
+                      className="text-sm text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 underline underline-offset-2 transition-colors duration-200"
+                    >
+                      Forgot your password?
+                    </Link>
+                  </div>
+
                   <div className="rounded-lg border border-emerald-200/70 dark:border-gray-700/70 bg-emerald-50/70 dark:bg-emerald-900/30 p-3 text-left">
                     <p className="text-xs text-emerald-700 dark:text-emerald-200">
                       Access is reserved for verified institution administrators and examiners. If you believe you should have access but can't sign in, contact your system owner or email <a className="underline" href="mailto:support@examinly.com">support@examinly.com</a> for assistance.

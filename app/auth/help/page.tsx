@@ -11,18 +11,17 @@ export default function AuthHelpPage() {
       title: "I forgot my password",
       content: (
         <div>
-          <p className="mb-2">Password reset functionality will be available soon. For now, please contact your administrator:</p>
-          <ul className="list-disc list-inside space-y-1">
-            <li>
-              <strong>Students:</strong> Contact your parent or institution administrator
-            </li>
-            <li>
-              <strong>Parents:</strong> Contact support at support@excellenta.co.ke
-            </li>
-            <li>
-              <strong>Institution Admins:</strong> Contact support at support@excellenta.co.ke
-            </li>
-          </ul>
+          <p className="mb-2">You can reset your password using our secure password reset feature:</p>
+          <ol className="list-decimal list-inside space-y-1 mb-4">
+            <li>Go to the <a href="/auth/login" className="text-emerald-600 hover:underline">login page</a></li>
+            <li>Click "Forgot your password?" below the login form</li>
+            <li>Enter your email address</li>
+            <li>Check your email for a reset link</li>
+            <li>Click the link and set a new password</li>
+          </ol>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Reset links expire in 24 hours for security. If you don't receive an email, check your spam folder.
+          </p>
         </div>
       ),
     },

@@ -356,6 +356,16 @@ export default function LoginPage() {
                       </Button>
                     </form>
 
+                    {/* Forgot Password Link */}
+                    <div className="text-center">
+                      <Link
+                        href="/auth/forgot-password"
+                        className="text-sm text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 underline underline-offset-2 transition-colors duration-200"
+                      >
+                        Forgot your password?
+                      </Link>
+                    </div>
+
                     {/* Helper Text */}
                     {loginData.userType === "student" && (
                       <div className="p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg border border-emerald-200 dark:border-emerald-800">
