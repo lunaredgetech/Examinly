@@ -402,13 +402,13 @@ export function generatePasswordResetEmailTemplate(name: string, resetLink: stri
     <body>
       <div class="header">
         <h1>🔐 Password Reset</h1>
-        <p>Examinly Examination Platform</p>
+        <p>Excellenta Examination Platform</p>
       </div>
 
       <div class="content">
         <h2>Hello ${name},</h2>
 
-        <p>We received a request to reset your password for your Examinly account. If you made this request, click the button below to set a new password:</p>
+        <p>We received a request to reset your password for your Excellenta account. If you made this request, click the button below to set a new password:</p>
 
         <div style="text-align: center;">
           <a href="${resetLink}" class="button">Reset My Password</a>
@@ -425,12 +425,12 @@ export function generatePasswordResetEmailTemplate(name: string, resetLink: stri
 
         <p>If you have any questions or need assistance, please contact our support team at <a href="mailto:support@excellenta.co.ke">support@excellenta.co.ke</a>.</p>
 
-        <p>Best regards,<br>The Examinly Team</p>
+        <p>Best regards,<br>The Excellenta Team</p>
       </div>
 
       <div class="footer">
-        <p>This is an automated message from Examinly. Please do not reply to this email.</p>
-        <p>&copy; 2025 Examinly. All rights reserved.</p>
+        <p>This is an automated message from Excellenta. Please do not reply to this email.</p>
+        <p>&copy; 2025 Excellenta. All rights reserved.</p>
       </div>
     </body>
     </html>

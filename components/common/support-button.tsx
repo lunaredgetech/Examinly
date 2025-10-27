@@ -15,7 +15,7 @@ interface SupportButtonProps {
 
 export function SupportButton({ 
   whatsappNumber = "254700000000", // Default WhatsApp number - replace with actual
-  whatsappMessage = "Hello! I need help with Examinly."
+  whatsappMessage = "Hello! I need help with Excellenta."
 }: SupportButtonProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [showChatbot, setShowChatbot] = useState(false)
@@ -147,7 +147,7 @@ export function SupportButton({
               Support Assistant
             </DialogTitle>
             <DialogDescription>
-              Ask me anything about Examinly
+              Ask me anything about Excellenta
             </DialogDescription>
           </DialogHeader>
 

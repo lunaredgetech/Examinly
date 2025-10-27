@@ -224,7 +224,7 @@ export default function AdminLoginPage() {
 
                   <div className="rounded-lg border border-emerald-200/70 dark:border-gray-700/70 bg-emerald-50/70 dark:bg-emerald-900/30 p-3 text-left">
                     <p className="text-xs text-emerald-700 dark:text-emerald-200">
-                      Access is reserved for verified institution administrators and examiners. If you believe you should have access but can't sign in, contact your system owner or email <a className="underline" href="mailto:support@examinly.com">support@examinly.com</a> for assistance.
+                      Access is reserved for verified institution administrators and examiners. If you believe you should have access but can't sign in, contact your system owner or email <a className="underline" href="mailto:support@excellenta.co.ke">support@excellenta.co.ke</a> for assistance.
                     </p>
                   </div>
                 </CardContent>

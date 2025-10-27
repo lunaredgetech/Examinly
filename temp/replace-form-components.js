@@ -13,7 +13,7 @@ function replaceFormComponents(content) {
 const fs = require('fs');
 const path = require('path');
 
-const filePath = 'd:/Projects/examinly/app/admin/settings/page.tsx';
+const filePath = 'd:/Projects/excellenta/app/admin/settings/page.tsx';
 
 fs.readFile(filePath, 'utf8', (err, data) => {
     if (err) {

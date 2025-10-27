@@ -102,7 +102,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
       </DashboardLayout>
       <SupportButton 
         whatsappNumber="254700000000"
-        whatsappMessage="Hello! I'm a parent on Examinly and need help."
+        whatsappMessage="Hello! I'm a parent on Excellenta and need help."
       />
     </>
   )

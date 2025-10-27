@@ -1,7 +1,7 @@
 import { Mpesa } from "mpesa-api";
 
 /**
- * M-Pesa configuration and utilities for Examinly
+ * M-Pesa configuration and utilities for Excellenta
  */
 
 // M-Pesa configuration interface

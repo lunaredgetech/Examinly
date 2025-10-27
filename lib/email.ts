@@ -13,7 +13,7 @@ const transporter = nodemailer.createTransport({
 export async function sendEmail(to: string, subject: string, html: string) {
   try {
     const info = await transporter.sendMail({
-      from: `"Examinly" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
+      from: `"Excellenta" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
       to,
       subject,
       html,
@@ -29,7 +29,7 @@ export async function sendEmail(to: string, subject: string, html: string) {
 
 export async function sendPasswordResetEmail(email: string, resetLink: string, userName?: string) {
   const name = userName || 'User'
-  const subject = 'Reset Your Examinly Password'
+  const subject = 'Reset Your Excellenta Password'
   const html = `
     <!DOCTYPE html>
     <html>
@@ -49,13 +49,13 @@ export async function sendPasswordResetEmail(email: string, resetLink: string, u
     <body>
       <div class="header">
         <h1>🔐 Password Reset</h1>
-        <p>Examinly Examination Platform</p>
+        <p>Excellenta Examination Platform</p>
       </div>
 
       <div class="content">
         <h2>Hello ${name},</h2>
 
-        <p>We received a request to reset your password for your Examinly account. If you made this request, click the button below to set a new password:</p>
+        <p>We received a request to reset your password for your Excellenta account. If you made this request, click the button below to set a new password:</p>
 
         <div style="text-align: center;">
           <a href="${resetLink}" class="button">Reset My Password</a>
@@ -72,12 +72,12 @@ export async function sendPasswordResetEmail(email: string, resetLink: string, u
 
         <p>If you have any questions or need assistance, please contact our support team at <a href="mailto:support@excellenta.co.ke">support@excellenta.co.ke</a>.</p>
 
-        <p>Best regards,<br>The Examinly Team</p>
+        <p>Best regards,<br>The Excellenta Team</p>
       </div>
 
       <div class="footer">
-        <p>This is an automated message from Examinly. Please do not reply to this email.</p>
-        <p>&copy; 2025 Examinly. All rights reserved.</p>
+        <p>This is an automated message from Excellenta. Please do not reply to this email.</p>
+        <p>&copy; 2025 Excellenta. All rights reserved.</p>
       </div>
     </body>
     </html>

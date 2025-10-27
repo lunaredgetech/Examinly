@@ -93,7 +93,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
       </DashboardLayout>
       <SupportButton 
         whatsappNumber="254700000000"
-        whatsappMessage="Hello! I'm a student on Examinly and need help."
+        whatsappMessage="Hello! I'm a student on Excellenta and need help."
       />
     </>
   )

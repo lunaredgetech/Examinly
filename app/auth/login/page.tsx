@@ -88,6 +88,8 @@ export default function LoginPage() {
           errorMessage = "Please select the correct account type"
         } else if (result.error.includes("must login with")) {
           errorMessage = "Please use the correct login method for your account type"
+        } else if (result.error.includes("Admin users must use the administrator login form")) {
+          errorMessage = "Administrator accounts must use the admin login form"
         } else {
           errorMessage = "Wrong email or password"
         }

@@ -362,7 +362,7 @@ export function InstitutionRegistration({ onBack }: InstitutionRegistrationProps
             <ArrowLeft className="h-4 w-4 mr-1" />
             Back to home
           </Link>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">Examinly</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">Excellenta</h1>
           <p className="text-gray-600 dark:text-gray-400">Institution Registration</p>
         </div>
 
@@ -451,7 +451,7 @@ export function InstitutionRegistration({ onBack }: InstitutionRegistrationProps
 
         <div className="text-center mt-6">
           <p className="text-sm text-gray-500">
-            © 2025 Examinly. All rights reserved.
+            © 2025 Excellenta. All rights reserved.
           </p>
         </div>
       </div>

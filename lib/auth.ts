@@ -76,7 +76,11 @@ export const authOptions: NextAuthOptions = {
           if (role && user.role !== role) {
             // Allow admin types to login with admin tab
             const adminRoles = ["SUPER_ADMIN", "EXAMINER", "INSTITUTION_ADMIN"]
-            if (!(role === "SUPER_ADMIN" && adminRoles.includes(user.role))) {
+            if (adminRoles.includes(user.role)) {
+              // Admin user trying to login through wrong form
+              throw new Error("Admin users must use the administrator login form")
+            } else {
+              // Non-admin user trying to login with wrong role
               throw new Error("Invalid role for this login method")
             }
           }

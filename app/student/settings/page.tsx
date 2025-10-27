@@ -807,7 +807,7 @@ export default function StudentSettings() {
               <Card>
                 <CardHeader>
                   <CardTitle>Theme Settings</CardTitle>
-                  <CardDescription>Customize how Examinly looks on your device</CardDescription>
+                  <CardDescription>Customize how Excellenta looks on your device</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                   <div className="space-y-4">
