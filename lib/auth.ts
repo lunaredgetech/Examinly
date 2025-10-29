@@ -72,11 +72,14 @@ export const authOptions: NextAuthOptions = {
             throw new Error("Invalid credentials")
           }
 
-          // Role-based validation - allow admin types to login regardless of specific role
+          // Role-based validation
           if (role && user.role !== role) {
-            // Allow admin types to login with admin tab
             const adminRoles = ["SUPER_ADMIN", "EXAMINER", "INSTITUTION_ADMIN"]
-            if (adminRoles.includes(user.role)) {
+
+            // Allow admin users to login through admin tab regardless of specific role
+            if (role === "SUPER_ADMIN" && adminRoles.includes(user.role)) {
+              // Admin user logging in through admin tab - allow it
+            } else if (adminRoles.includes(user.role)) {
               // Admin user trying to login through wrong form
               throw new Error("Admin users must use the administrator login form")
             } else {

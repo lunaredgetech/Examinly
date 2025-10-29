@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import React, { useState } from "react"
 import { useSession } from "next-auth/react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -13,11 +13,13 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
+import { Skeleton } from "@/components/ui/skeleton"
 import { 
-  User, Mail, Phone, Book, Award, GraduationCap, Calendar, Clock, 
-  Map, FileText, ShieldCheck, Globe, Smartphone, Bell, ChevronRight, 
-  Edit2, Camera, CheckCircle, Zap, Star, Trophy
+  User, Mail, Phone, Book, Award, GraduationCap, Calendar, 
+  Map, FileText, ShieldCheck, Bell, 
+  Edit2, Camera
 } from "lucide-react"
+import { useStudentProfile } from "@/hooks/use-student-data"
 
 interface AchievementBadge {
   id: string
@@ -30,95 +32,201 @@ interface AchievementBadge {
 
 export default function StudentProfile() {
   const { data: session } = useSession()
+  const { profile, isLoading, isError, mutate } = useStudentProfile()
   const [isEditing, setIsEditing] = useState(false)
   
-  // Mock student data
-  const studentData = {
-    name: session?.user?.name || "Alex Johnson",
-    email: session?.user?.email || "alex.johnson@example.com",
-    studentId: "ST20250089",
-    grade: "10th Grade",
-    school: "Greenfield Academy",
-    joinDate: "September 2023",
-    phone: "+1 (555) 123-4567",
-    address: "123 Student Lane, Learning City, ED 54321",
-    guardianName: "Sarah Johnson",
-    guardianPhone: "+1 (555) 987-6543",
-    guardianEmail: "sarah.johnson@example.com",
-    bio: "I'm passionate about mathematics and science. I enjoy solving complex problems and participating in academic competitions. In my free time, I like to read science fiction and play chess.",
-    subjects: [
-      { name: "Mathematics", grade: "A", progress: 92 },
-      { name: "Science", grade: "A-", progress: 88 },
-      { name: "English", grade: "B+", progress: 85 },
-      { name: "History", grade: "B", progress: 80 },
-      { name: "Computer Science", grade: "A+", progress: 96 },
-    ],
-    achievements: [
-      {
-        id: "1",
-        name: "Math Whiz",
-        description: "Completed 10 math exams with a score of 90% or higher",
-        icon: "Zap",
-        dateEarned: "May 15, 2025",
-        progress: 100
-      },
-      {
-        id: "2",
-        name: "Science Explorer",
-        description: "Completed all science course modules",
-        icon: "Star",
-        dateEarned: "June 2, 2025",
-        progress: 100
-      },
-      {
-        id: "3",
-        name: "Perfect Attendance",
-        description: "100% attendance for 3 consecutive months",
-        icon: "CheckCircle",
-        dateEarned: "April 30, 2025",
-        progress: 100
-      },
-      {
-        id: "4",
-        name: "Essay Master",
-        description: "Submit 5 essays with grades of A or higher",
-        icon: "FileText",
-        dateEarned: "",
-        progress: 80
-      }
-    ]
-  }
-  
   const [formData, setFormData] = useState({
-    name: studentData.name,
-    email: studentData.email,
-    phone: studentData.phone,
-    address: studentData.address,
-    bio: studentData.bio
+    name: profile?.name || "",
+    email: profile?.email || "",
+    phone: profile?.phone || "",
+    address: "",
+    bio: ""
   })
+
+  // Update formData when profile loads
+  React.useEffect(() => {
+    if (profile) {
+      setFormData({
+        name: profile.name || "",
+        email: profile.email || "",
+        phone: profile.phone || "",
+        address: "",
+        bio: ""
+      })
+    }
+  }, [profile])
   
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
     setFormData(prev => ({ ...prev, [name]: value }))
   }
   
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    // In a real app, this would send data to the server
-    console.log("Updated profile data:", formData)
-    setIsEditing(false)
-  }
-  
-  const getAchievementIcon = (iconName: string) => {
-    switch (iconName) {
-      case "Zap": return <Zap className="h-5 w-5" />
-      case "Star": return <Star className="h-5 w-5" />
-      case "CheckCircle": return <CheckCircle className="h-5 w-5" />
-      case "FileText": return <FileText className="h-5 w-5" />
-      default: return <Award className="h-5 w-5" />
+    try {
+      const response = await fetch('/api/student/profile', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: formData.name,
+          email: formData.email,
+          phone: formData.phone,
+        }),
+      })
+
+      if (response.ok) {
+        await mutate() // Refresh the profile data
+        setIsEditing(false)
+      } else {
+        console.error('Failed to update profile')
+      }
+    } catch (error) {
+      console.error('Error updating profile:', error)
     }
   }
   
+  if (isLoading) {
+    return (
+      <div className="p-6 space-y-6 md:p-8 bg-background">
+        {/* Header Skeleton */}
+        <Card className="border-none bg-gradient-to-r from-emerald-600 to-teal-600 text-white overflow-hidden">
+          <CardContent className="p-6 md:p-8">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <div className="space-y-2">
+                <Skeleton className="h-8 w-48 bg-white/20" />
+                <Skeleton className="h-4 w-96 bg-white/20" />
+              </div>
+              <Skeleton className="h-10 w-32 bg-white/20" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left column skeleton */}
+          <div className="space-y-6">
+            {/* Profile Card Skeleton */}
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex flex-col items-center text-center">
+                  <Skeleton className="h-24 w-24 rounded-full mb-4" />
+                  <Skeleton className="h-6 w-32 mb-2" />
+                  <Skeleton className="h-4 w-20 mb-2" />
+                  <Skeleton className="h-6 w-16" />
+                  <div className="flex items-center justify-center gap-2 mt-4">
+                    <Skeleton className="h-8 w-20" />
+                    <Skeleton className="h-8 w-20" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Academic Info Skeleton */}
+            <Card>
+              <CardHeader>
+                <Skeleton className="h-6 w-40" />
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-start gap-3">
+                  <Skeleton className="h-8 w-8 rounded-full mt-1" />
+                  <div>
+                    <Skeleton className="h-4 w-12 mb-1" />
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <Skeleton className="h-8 w-8 rounded-full mt-1" />
+                  <div>
+                    <Skeleton className="h-4 w-12 mb-1" />
+                    <Skeleton className="h-4 w-20" />
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <Skeleton className="h-8 w-8 rounded-full mt-1" />
+                  <div>
+                    <Skeleton className="h-4 w-20 mb-1" />
+                    <Skeleton className="h-4 w-28" />
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <Skeleton className="h-8 w-8 rounded-full mt-1" />
+                  <div>
+                    <Skeleton className="h-4 w-16 mb-1" />
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Right column skeleton */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Tabs Skeleton */}
+            <div className="space-y-6">
+              <Skeleton className="h-10 w-full max-w-md" />
+              <Card>
+                <CardHeader>
+                  <Skeleton className="h-6 w-48" />
+                  <Skeleton className="h-4 w-64" />
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-20" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-16" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-24" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-20" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (isError) {
+    return (
+      <div className="p-6 space-y-6 md:p-8 bg-background flex items-center justify-center min-h-[400px]">
+        <div className="flex flex-col items-center gap-4">
+          <div className="text-red-600 text-center">
+            <p className="font-medium">Failed to load profile</p>
+            <p className="text-sm text-muted-foreground mt-1">Please try refreshing the page</p>
+          </div>
+          <Button onClick={() => window.location.reload()} variant="outline">
+            Refresh Page
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  if (!profile) {
+    return (
+      <div className="p-6 space-y-6 md:p-8 bg-background flex items-center justify-center min-h-[400px]">
+        <div className="flex flex-col items-center gap-4">
+          <div className="text-muted-foreground text-center">
+            <p className="font-medium">No profile data found</p>
+            <p className="text-sm mt-1">Please contact your administrator</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="p-6 space-y-6 md:p-8 bg-background">
       <Card className="border-none bg-gradient-to-r from-emerald-600 to-teal-600 text-white overflow-hidden">
@@ -150,9 +258,9 @@ export default function StudentProfile() {
               <div className="flex flex-col items-center text-center">
                 <div className="relative mb-4">
                   <Avatar className="h-24 w-24 border-4 border-background">
-                    <AvatarImage src="/placeholder-user.jpg" alt={studentData.name} />
+                    <AvatarImage src={profile.image || "/placeholder-user.jpg"} alt={profile.name || "Student"} />
                     <AvatarFallback className="text-2xl bg-blue-100 text-blue-700">
-                      {studentData.name.charAt(0)}
+                      {profile.name?.charAt(0) || "S"}
                     </AvatarFallback>
                   </Avatar>
                   <Button size="icon" className="absolute bottom-0 right-0 h-8 w-8 rounded-full bg-blue-600 hover:bg-blue-700">
@@ -160,9 +268,9 @@ export default function StudentProfile() {
                     <span className="sr-only">Upload avatar</span>
                   </Button>
                 </div>
-                <h2 className="text-xl font-semibold">{studentData.name}</h2>
-                <p className="text-muted-foreground text-sm mt-1">{studentData.studentId}</p>
-                <Badge className="mt-2">{studentData.grade}</Badge>
+                <h2 className="text-xl font-semibold">{profile.name || "Student"}</h2>
+                <p className="text-muted-foreground text-sm mt-1">{profile.username || profile.id}</p>
+                <Badge className="mt-2">{profile.class?.grade?.name || profile.class?.name || "Not assigned"}</Badge>
                 <div className="flex items-center justify-center gap-2 mt-4">
                   <Button size="sm" variant="outline" className="h-8 gap-1">
                     <FileText className="h-3.5 w-3.5" />
@@ -188,7 +296,7 @@ export default function StudentProfile() {
                 </div>
                 <div>
                   <p className="text-sm font-medium">School</p>
-                  <p className="text-sm text-muted-foreground">{studentData.school}</p>
+                  <p className="text-sm text-muted-foreground">{profile.institution?.name || "Not assigned"}</p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
@@ -197,7 +305,12 @@ export default function StudentProfile() {
                 </div>
                 <div>
                   <p className="text-sm font-medium">Joined</p>
-                  <p className="text-sm text-muted-foreground">{studentData.joinDate}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {profile.createdAt ? new Date(profile.createdAt).toLocaleDateString('en-US', { 
+                      year: 'numeric', 
+                      month: 'long' 
+                    }) : "Unknown"}
+                  </p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
@@ -206,7 +319,7 @@ export default function StudentProfile() {
                 </div>
                 <div>
                   <p className="text-sm font-medium">Current Courses</p>
-                  <p className="text-sm text-muted-foreground">{studentData.subjects.length} Active Courses</p>
+                  <p className="text-sm text-muted-foreground">Data not available</p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
@@ -215,44 +328,7 @@ export default function StudentProfile() {
                 </div>
                 <div>
                   <p className="text-sm font-medium">Achievements</p>
-                  <p className="text-sm text-muted-foreground">
-                    {studentData.achievements.filter(a => a.progress === 100).length} Badges Earned
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardHeader>
-              <CardTitle>Guardian Information</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-start gap-3">
-                <div className="mt-1 h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
-                  <User className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium">Name</p>
-                  <p className="text-sm text-muted-foreground">{studentData.guardianName}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="mt-1 h-8 w-8 rounded-full bg-green-100 flex items-center justify-center text-green-600">
-                  <Phone className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium">Phone</p>
-                  <p className="text-sm text-muted-foreground">{studentData.guardianPhone}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="mt-1 h-8 w-8 rounded-full bg-amber-100 flex items-center justify-center text-amber-600">
-                  <Mail className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium">Email</p>
-                  <p className="text-sm text-muted-foreground">{studentData.guardianEmail}</p>
+                  <p className="text-sm text-muted-foreground">Data not available</p>
                 </div>
               </div>
             </CardContent>
@@ -262,10 +338,8 @@ export default function StudentProfile() {
         {/* Right column - Main content */}
         <div className="lg:col-span-2 space-y-6">
           <Tabs defaultValue="profile" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-1">
               <TabsTrigger value="profile">Profile</TabsTrigger>
-              <TabsTrigger value="subjects">Subjects</TabsTrigger>
-              <TabsTrigger value="achievements">Achievements</TabsTrigger>
             </TabsList>
             
             {/* Profile Tab */}
@@ -337,7 +411,7 @@ export default function StudentProfile() {
                         <Label htmlFor="studentId">Student ID</Label>
                         <div className="flex items-center border rounded-md pl-3 bg-muted/40">
                           <ShieldCheck className="h-4 w-4 text-muted-foreground mr-2" />
-                          <div className="py-2">{studentData.studentId}</div>
+                          <div className="py-2">{profile.username || profile.id}</div>
                         </div>
                       </div>
                       
@@ -453,207 +527,6 @@ export default function StudentProfile() {
               </Card>
             </TabsContent>
             
-            {/* Subjects Tab */}
-            <TabsContent value="subjects">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Academic Performance</CardTitle>
-                  <CardDescription>Your current subjects and grades</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-6">
-                    {studentData.subjects.map((subject, index) => (
-                      <div key={index} className="space-y-2">
-                        <div className="flex justify-between items-center">
-                          <div className="flex items-center gap-2">
-                            <Book className="h-4 w-4 text-blue-600" />
-                            <span className="font-medium">{subject.name}</span>
-                          </div>
-                          <Badge className={
-                            subject.grade.startsWith('A') ? "bg-green-100 text-green-700" : 
-                            subject.grade.startsWith('B') ? "bg-blue-100 text-blue-700" : 
-                            "bg-amber-100 text-amber-700"
-                          } variant="secondary">
-                            {subject.grade}
-                          </Badge>
-                        </div>
-                        <div className="flex justify-between text-sm mb-1">
-                          <span className="text-muted-foreground">Progress</span>
-                          <span>{subject.progress}%</span>
-                        </div>
-                        <Progress value={subject.progress} className="h-2" />
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-                <CardFooter className="flex justify-between">
-                  <div>
-                    <p className="text-sm font-medium">Current GPA</p>
-                    <p className="text-2xl font-bold">3.8/4.0</p>
-                  </div>
-                  <Button variant="outline">View Full Transcript</Button>
-                </CardFooter>
-              </Card>
-              
-              <Card className="mt-6">
-                <CardHeader>
-                  <CardTitle>Course Recommendations</CardTitle>
-                  <CardDescription>Based on your academic performance</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="p-4 border rounded-md hover:border-blue-200 transition-colors">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <Badge variant="outline" className="mb-2">Advanced</Badge>
-                          <h4 className="text-base font-medium">Advanced Placement Calculus</h4>
-                          <p className="text-sm text-muted-foreground mt-1">
-                            Based on your excellent performance in Mathematics
-                          </p>
-                        </div>
-                        <Button size="sm" variant="ghost">
-                          <ChevronRight className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                    
-                    <div className="p-4 border rounded-md hover:border-blue-200 transition-colors">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <Badge variant="outline" className="mb-2">Recommended</Badge>
-                          <h4 className="text-base font-medium">Computer Science: Algorithms</h4>
-                          <p className="text-sm text-muted-foreground mt-1">
-                            Complements your Computer Science studies
-                          </p>
-                        </div>
-                        <Button size="sm" variant="ghost">
-                          <ChevronRight className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-            
-            {/* Achievements Tab */}
-            <TabsContent value="achievements">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Your Achievements</CardTitle>
-                  <CardDescription>Badges and recognition for your accomplishments</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {studentData.achievements.map((badge) => (
-                      <div 
-                        key={badge.id} 
-                        className={`p-4 border rounded-md ${
-                          badge.progress === 100 
-                            ? "bg-blue-50 border-blue-200 dark:bg-blue-950 dark:border-blue-800" 
-                            : "bg-muted/30"
-                        }`}
-                      >
-                        <div className="flex gap-4">
-                          <div className={`h-12 w-12 rounded-full flex items-center justify-center ${
-                            badge.progress === 100 
-                              ? "bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300" 
-                              : "bg-muted text-muted-foreground"
-                          }`}>
-                            {getAchievementIcon(badge.icon)}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <h4 className="text-base font-medium">{badge.name}</h4>
-                              {badge.progress === 100 && (
-                                <CheckCircle className="h-4 w-4 text-green-600" />
-                              )}
-                            </div>
-                            <p className="text-sm text-muted-foreground mt-1">
-                              {badge.description}
-                            </p>
-                            {badge.progress === 100 ? (
-                              <p className="text-xs text-muted-foreground mt-2">
-                                Earned on {badge.dateEarned}
-                              </p>
-                            ) : (
-                              <div className="mt-2">
-                                <div className="flex justify-between text-xs mb-1">
-                                  <span className="text-muted-foreground">Progress</span>
-                                  <span>{badge.progress}%</span>
-                                </div>
-                                <Progress value={badge.progress} className="h-1.5" />
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-                <CardFooter className="flex justify-between">
-                  <div>
-                    <p className="text-sm font-medium">Total Achievements</p>
-                    <p className="text-2xl font-bold">
-                      {studentData.achievements.filter(a => a.progress === 100).length}/{studentData.achievements.length}
-                    </p>
-                  </div>
-                  <Button variant="outline">View All Achievements</Button>
-                </CardFooter>
-              </Card>
-              
-              <Card className="mt-6">
-                <CardHeader>
-                  <CardTitle>Upcoming Achievement Opportunities</CardTitle>
-                  <CardDescription>Complete these tasks to earn more badges</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="p-4 border rounded-md">
-                      <div className="flex items-start gap-3">
-                        <div className="mt-1 h-10 w-10 rounded-full bg-amber-100 flex items-center justify-center text-amber-600">
-                          <Trophy className="h-5 w-5" />
-                        </div>
-                        <div>
-                          <h4 className="text-base font-medium">Problem Solver</h4>
-                          <p className="text-sm text-muted-foreground mt-1">
-                            Complete 20 practice problems with correct answers
-                          </p>
-                          <div className="mt-2">
-                            <div className="flex justify-between text-xs mb-1">
-                              <span className="text-muted-foreground">Progress</span>
-                              <span>65%</span>
-                            </div>
-                            <Progress value={65} className="h-1.5" />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    
-                    <div className="p-4 border rounded-md">
-                      <div className="flex items-start gap-3">
-                        <div className="mt-1 h-10 w-10 rounded-full bg-purple-100 flex items-center justify-center text-purple-600">
-                          <Book className="h-5 w-5" />
-                        </div>
-                        <div>
-                          <h4 className="text-base font-medium">Bookworm</h4>
-                          <p className="text-sm text-muted-foreground mt-1">
-                            Read 10 assigned books and complete their reviews
-                          </p>
-                          <div className="mt-2">
-                            <div className="flex justify-between text-xs mb-1">
-                              <span className="text-muted-foreground">Progress</span>
-                              <span>30%</span>
-                            </div>
-                            <Progress value={30} className="h-1.5" />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
           </Tabs>
         </div>
       </div>

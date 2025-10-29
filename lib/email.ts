@@ -27,9 +27,10 @@ export async function sendEmail(to: string, subject: string, html: string) {
   }
 }
 
-export async function sendPasswordResetEmail(email: string, resetLink: string, userName?: string) {
+export async function sendPasswordResetEmail(email: string, resetLink: string, userName?: string, studentName?: string) {
   const name = userName || 'User'
-  const subject = 'Reset Your Excellenta Password'
+  const isStudentReset = !!studentName
+  const subject = isStudentReset ? `Reset Password for ${studentName}` : 'Reset Your Excellenta Password'
   const html = `
     <!DOCTYPE html>
     <html>
@@ -55,10 +56,10 @@ export async function sendPasswordResetEmail(email: string, resetLink: string, u
       <div class="content">
         <h2>Hello ${name},</h2>
 
-        <p>We received a request to reset your password for your Excellenta account. If you made this request, click the button below to set a new password:</p>
+        ${isStudentReset ? `<p>We received a request to reset the password for your student <strong>${studentName}</strong>. If you authorized this request, click the button below to set a new password for their account:</p>` : '<p>We received a request to reset your password for your Excellenta account. If you made this request, click the button below to set a new password:</p>'}
 
         <div style="text-align: center;">
-          <a href="${resetLink}" class="button">Reset My Password</a>
+          <a href="${resetLink}" class="button">Reset ${isStudentReset ? 'Student ' : ''}Password</a>
         </div>
 
         <div class="warning">
@@ -68,7 +69,7 @@ export async function sendPasswordResetEmail(email: string, resetLink: string, u
         <p>If the button doesn't work, you can copy and paste this link into your browser:</p>
         <p style="word-break: break-all; background: #e5e7eb; padding: 10px; border-radius: 5px;">${resetLink}</p>
 
-        <p>For security reasons, this link can only be used once. If you need to reset your password again, please request a new reset link.</p>
+        <p>For security reasons, this link can only be used once. If you need to reset ${isStudentReset ? 'your student\'s ' : 'your '}password again, please request a new reset link.</p>
 
         <p>If you have any questions or need assistance, please contact our support team at <a href="mailto:support@excellenta.co.ke">support@excellenta.co.ke</a>.</p>
 

@@ -11,9 +11,16 @@ import { Switch } from "@/components/ui/switch"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
-import { 
+import { Separator } from "@/components/ui/separator"
+import { Badge } from "@/components/ui/badge"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { SpotlightCard } from "@/components/ui/spotlight-card"
+import { MagneticButton } from "@/components/ui/magnetic-button"
+import {
   User, Lock, Bell, Moon, Sun, Laptop, Globe, Shield, Key, EyeOff, Eye,
-  Smartphone, LogOut, RefreshCw, AlertTriangle, Check, X, Loader2, CheckCircle, AlertCircle
+  Smartphone, LogOut, RefreshCw, AlertTriangle, Check, X, Loader2, CheckCircle, AlertCircle,
+  Settings, Palette, Volume2, Wifi, Battery, Monitor, ChevronRight, Sparkles,
+  Camera, Mail, Phone, MapPin, Calendar, Clock, Star, Heart, Zap, ShieldCheck, BookOpen
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -198,111 +205,194 @@ export default function StudentSettings() {
   }
   
   return (
-    <div className="p-6 space-y-6 md:p-8 bg-background">
-      <Card className="border-none bg-gradient-to-r from-emerald-600 to-teal-600 text-white overflow-hidden">
-        <CardContent className="p-6 md:p-8">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div className="space-y-2">
-              <h1 className="text-2xl md:text-3xl font-semibold font-heading">Account Settings</h1>
-              <p className="text-emerald-100 max-w-lg">
-                Manage your account settings, preferences, and security options.
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+    <div className="space-y-8">
 
-      <div className="grid grid-cols-1 md:grid-cols-[250px_1fr] gap-6">
-        {/* Settings sidebar */}
-        <div className="md:border-r pr-0 md:pr-6 space-y-1 md:space-y-2">
-          <Tabs defaultValue="general" orientation="vertical" className="w-full">
-            <TabsList className="flex flex-row md:flex-col h-auto bg-transparent p-0 md:p-1 md:space-y-1 space-x-2 md:space-x-0">
-              <TabsTrigger 
-                value="general" 
-                className="w-auto data-[state=active]:bg-muted data-[state=active]:shadow-none justify-start px-3 py-2 h-9"
-              >
-                <User className="h-4 w-4 mr-2" />
-                General
-              </TabsTrigger>
-              <TabsTrigger 
-                value="security" 
-                className="w-auto data-[state=active]:bg-muted data-[state=active]:shadow-none justify-start px-3 py-2 h-9"
-              >
-                <Lock className="h-4 w-4 mr-2" />
-                Security
-              </TabsTrigger>
-              <TabsTrigger 
-                value="notifications" 
-                className="w-auto data-[state=active]:bg-muted data-[state=active]:shadow-none justify-start px-3 py-2 h-9"
-              >
-                <Bell className="h-4 w-4 mr-2" />
-                Notifications
-              </TabsTrigger>
-              <TabsTrigger 
-                value="appearance" 
-                className="w-auto data-[state=active]:bg-muted data-[state=active]:shadow-none justify-start px-3 py-2 h-9"
-              >
-                <Laptop className="h-4 w-4 mr-2" />
-                Appearance
-              </TabsTrigger>
-              <TabsTrigger 
-                value="advanced" 
-                className="w-auto data-[state=active]:bg-muted data-[state=active]:shadow-none justify-start px-3 py-2 h-9"
-              >
-                <Shield className="h-4 w-4 mr-2" />
-                Advanced
-              </TabsTrigger>
-            </TabsList>
+      {/* Main Content */}
+      <div className="w-full">
+        <div className="flex flex-col lg:flex-row gap-8">
+            {/* Sidebar Navigation */}
+            <div className="lg:w-72 lg:flex-shrink-0">
+              <div className="sticky top-8 space-y-3">
+                <Tabs defaultValue="general" orientation="vertical" className="w-full">
+                  <TabsList className="flex flex-col h-auto bg-transparent p-0 space-y-2 w-full">
+                    <TabsTrigger
+                      value="general"
+                      className="w-full justify-start px-4 py-3 h-auto data-[state=active]:bg-white data-[state=active]:shadow-lg data-[state=active]:border-emerald-200 hover:bg-white/50 transition-all duration-200 rounded-xl border border-transparent"
+                    >
+                      <div className="flex items-center gap-3 w-full">
+                        <div className="p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900/30">
+                          <User className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                        </div>
+                        <div className="text-left">
+                          <div className="font-medium text-sm">General</div>
+                          <div className="text-xs text-muted-foreground">Profile & preferences</div>
+                        </div>
+                      </div>
+                    </TabsTrigger>
+
+                    <TabsTrigger
+                      value="security"
+                      className="w-full justify-start px-4 py-3 h-auto data-[state=active]:bg-white data-[state=active]:shadow-lg data-[state=active]:border-emerald-200 hover:bg-white/50 transition-all duration-200 rounded-xl border border-transparent"
+                    >
+                      <div className="flex items-center gap-3 w-full">
+                        <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/30">
+                          <Shield className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                        </div>
+                        <div className="text-left">
+                          <div className="font-medium text-sm">Security</div>
+                          <div className="text-xs text-muted-foreground">Password & access</div>
+                        </div>
+                      </div>
+                    </TabsTrigger>
+
+                    <TabsTrigger
+                      value="notifications"
+                      className="w-full justify-start px-4 py-3 h-auto data-[state=active]:bg-white data-[state=active]:shadow-lg data-[state=active]:border-emerald-200 hover:bg-white/50 transition-all duration-200 rounded-xl border border-transparent"
+                    >
+                      <div className="flex items-center gap-3 w-full">
+                        <div className="p-2 rounded-lg bg-purple-100 dark:bg-purple-900/30">
+                          <Bell className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                        </div>
+                        <div className="text-left">
+                          <div className="font-medium text-sm">Notifications</div>
+                          <div className="text-xs text-muted-foreground">Alerts & updates</div>
+                        </div>
+                      </div>
+                    </TabsTrigger>
+
+                    <TabsTrigger
+                      value="appearance"
+                      className="w-full justify-start px-4 py-3 h-auto data-[state=active]:bg-white data-[state=active]:shadow-lg data-[state=active]:border-emerald-200 hover:bg-white/50 transition-all duration-200 rounded-xl border border-transparent"
+                    >
+                      <div className="flex items-center gap-3 w-full">
+                        <div className="p-2 rounded-lg bg-pink-100 dark:bg-pink-900/30">
+                          <Palette className="h-4 w-4 text-pink-600 dark:text-pink-400" />
+                        </div>
+                        <div className="text-left">
+                          <div className="font-medium text-sm">Appearance</div>
+                          <div className="text-xs text-muted-foreground">Theme & display</div>
+                        </div>
+                      </div>
+                    </TabsTrigger>
+
+                    <TabsTrigger
+                      value="advanced"
+                      className="w-full justify-start px-4 py-3 h-auto data-[state=active]:bg-white data-[state=active]:shadow-lg data-[state=active]:border-emerald-200 hover:bg-white/50 transition-all duration-200 rounded-xl border border-transparent"
+                    >
+                      <div className="flex items-center gap-3 w-full">
+                        <div className="p-2 rounded-lg bg-orange-100 dark:bg-orange-900/30">
+                          <Zap className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+                        </div>
+                        <div className="text-left">
+                          <div className="font-medium text-sm">Advanced</div>
+                          <div className="text-xs text-muted-foreground">Data & privacy</div>
+                        </div>
+                      </div>
+                    </TabsTrigger>
+                  </TabsList>
             
-            {/* General Tab */}
-            <TabsContent value="general" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Account Information</CardTitle>
-                  <CardDescription>Update your account details</CardDescription>
-                </CardHeader>
-                <form onSubmit={handleUpdateProfile}>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="name">Full Name</Label>
-                      <Input 
-                        id="name" 
-                        value={profileForm.name}
-                        onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                        placeholder="Enter your full name"
-                        required
-                        disabled={savingProfile}
-                      />
+            {/* Content Area */}
+            <div className="flex-1">
+              {/* General Tab */}
+              <TabsContent value="general" className="space-y-8 mt-0 w-full">
+                {/* Profile Overview Card */}
+                <SpotlightCard className="p-6">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
+                    <Avatar className="h-20 w-20 ring-4 ring-emerald-100 dark:ring-emerald-900/30">
+                      <AvatarImage src={profile?.image || ""} alt={profile?.name || "User"} />
+                      <AvatarFallback className="bg-gradient-to-br from-emerald-400 to-teal-500 text-white text-xl font-semibold">
+                        {profile?.name?.charAt(0)?.toUpperCase() || "U"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 space-y-2">
+                      <h2 className="text-2xl font-bold text-foreground">{profile?.name || "Welcome!"}</h2>
+                      <p className="text-muted-foreground">{profile?.email}</p>
+                      <div className="flex flex-wrap gap-2">
+                        <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                          <Star className="h-3 w-3 mr-1" />
+                          Student
+                        </Badge>
+                        <Badge variant="outline">
+                          <ShieldCheck className="h-3 w-3 mr-1" />
+                          Verified
+                        </Badge>
+                      </div>
                     </div>
-                    
-                    <div className="space-y-2">
-                      <Label htmlFor="email">Email</Label>
-                      <Input 
-                        id="email" 
-                        type="email" 
-                        value={profileForm.email}
-                        onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
-                        placeholder="Enter your email"
-                        required
-                        disabled={savingProfile}
-                      />
-                    </div>
+                    <MagneticButton className="shrink-0">
+                      <Camera className="h-4 w-4 mr-2" />
+                      Change Photo
+                    </MagneticButton>
+                  </div>
+                </SpotlightCard>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="phone">Phone Number</Label>
-                      <Input 
-                        id="phone" 
-                        type="tel" 
-                        value={profileForm.phone}
-                        onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
-                        placeholder="Enter your phone number"
-                        disabled={savingProfile}
-                      />
+                {/* Account Information */}
+                <Card className="border-0 shadow-lg bg-card">
+                  <CardHeader className="pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900/30">
+                        <User className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-xl">Account Information</CardTitle>
+                        <CardDescription>Update your personal details and contact information</CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-2">
+                        <Label htmlFor="name" className="text-sm font-medium flex items-center gap-2">
+                          <User className="h-4 w-4" />
+                          Full Name
+                        </Label>
+                        <Input
+                          id="name"
+                          value={profileForm.name}
+                          onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                          placeholder="Enter your full name"
+                          className="h-11"
+                          required
+                          disabled={savingProfile}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="email" className="text-sm font-medium flex items-center gap-2">
+                          <Mail className="h-4 w-4" />
+                          Email Address
+                        </Label>
+                        <Input
+                          id="email"
+                          type="email"
+                          value={profileForm.email}
+                          onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                          placeholder="Enter your email"
+                          className="h-11"
+                          required
+                          disabled={savingProfile}
+                        />
+                      </div>
+
+                      <div className="space-y-2 md:col-span-2">
+                        <Label htmlFor="phone" className="text-sm font-medium flex items-center gap-2">
+                          <Phone className="h-4 w-4" />
+                          Phone Number
+                        </Label>
+                        <Input
+                          id="phone"
+                          type="tel"
+                          value={profileForm.phone}
+                          onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                          placeholder="Enter your phone number"
+                          className="h-11"
+                          disabled={savingProfile}
+                        />
+                      </div>
                     </div>
                   </CardContent>
-                  <CardFooter className="flex justify-end space-x-4">
-                    <Button 
-                      type="button" 
+                  <CardFooter className="flex justify-end gap-3 pt-6">
+                    <Button
+                      type="button"
                       variant="outline"
                       onClick={() => {
                         if (profile) {
@@ -314,293 +404,378 @@ export default function StudentSettings() {
                         }
                       }}
                       disabled={savingProfile}
+                      className="h-11"
                     >
-                      Cancel
+                      Reset
                     </Button>
-                    <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={savingProfile}>
-                      {savingProfile ? (
-                        <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Saving...
-                        </>
-                      ) : (
-                        "Save Changes"
-                      )}
-                    </Button>
+                    <MagneticButton>
+                      <Button
+                        type="submit"
+                        className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 h-11"
+                        disabled={savingProfile}
+                        onClick={handleUpdateProfile}
+                      >
+                        {savingProfile ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Check className="mr-2 h-4 w-4" />
+                            Save Changes
+                          </>
+                        )}
+                      </Button>
+                    </MagneticButton>
                   </CardFooter>
-                </form>
-              </Card>
-              
-              <Card>
-                <CardHeader>
-                  <CardTitle>Preferences</CardTitle>
-                  <CardDescription>Manage your preferences and settings</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  {/* Language */}
-                  <div className="space-y-2">
-                    <Label htmlFor="language">Language</Label>
-                    <Select defaultValue="english">
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select language" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="english">
-                          <div className="flex items-center">
-                            <Globe className="mr-2 h-4 w-4" />
-                            <span>English</span>
-                          </div>
-                        </SelectItem>
-                        <SelectItem value="spanish">
-                          <div className="flex items-center">
-                            <Globe className="mr-2 h-4 w-4" />
-                            <span>Español</span>
-                          </div>
-                        </SelectItem>
-                        <SelectItem value="french">
-                          <div className="flex items-center">
-                            <Globe className="mr-2 h-4 w-4" />
-                            <span>Français</span>
-                          </div>
-                        </SelectItem>
-                        <SelectItem value="german">
-                          <div className="flex items-center">
-                            <Globe className="mr-2 h-4 w-4" />
-                            <span>Deutsch</span>
-                          </div>
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  {/* Timezone */}
-                  <div className="space-y-2">
-                    <Label htmlFor="timezone">Timezone</Label>
-                    <Select defaultValue="eastern">
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select timezone" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="eastern">Eastern Time (ET)</SelectItem>
-                        <SelectItem value="central">Central Time (CT)</SelectItem>
-                        <SelectItem value="mountain">Mountain Time (MT)</SelectItem>
-                        <SelectItem value="pacific">Pacific Time (PT)</SelectItem>
-                        <SelectItem value="utc">UTC</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  {/* Date Format */}
-                  <div className="space-y-2">
-                    <Label>Date Format</Label>
-                    <RadioGroup defaultValue="mdy">
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="mdy" id="mdy" />
-                        <Label htmlFor="mdy">MM/DD/YYYY</Label>
+                </Card>
+                {/* Preferences */}
+                <Card className="border-0 shadow-lg bg-card">
+                  <CardHeader className="pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/30">
+                        <Settings className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="dmy" id="dmy" />
-                        <Label htmlFor="dmy">DD/MM/YYYY</Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="ymd" id="ymd" />
-                        <Label htmlFor="ymd">YYYY/MM/DD</Label>
-                      </div>
-                    </RadioGroup>
-                  </div>
-                  
-                  {/* Accessibility */}
-                  <div className="space-y-2">
-                    <h3 className="text-sm font-medium">Accessibility</h3>
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="dyslexic-font" className="flex-1 cursor-pointer">
-                          <div>Dyslexia-friendly font</div>
-                          <div className="text-xs text-muted-foreground">
-                            Use a font that's easier to read for users with dyslexia
-                          </div>
-                        </Label>
-                        <Switch id="dyslexic-font" />
-                      </div>
-                      
                       <div>
-                        <Label htmlFor="content-size" className="mb-2 block">Text Size</Label>
-                        <div className="flex items-center space-x-2">
-                          <span className="text-xs">A</span>
-                          <Slider defaultValue={[100]} max={200} step={10} className="w-full" />
-                          <span className="text-lg">A</span>
+                        <CardTitle className="text-xl">Preferences</CardTitle>
+                        <CardDescription>Customize your learning experience and interface settings</CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-8">
+                    {/* Language & Region */}
+                    <div className="space-y-4">
+                      <h3 className="text-lg font-semibold flex items-center gap-2">
+                        <Globe className="h-5 w-5 text-muted-foreground" />
+                        Language & Region
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-2">
+                          <Label className="text-sm font-medium">Language</Label>
+                          <Select defaultValue="english">
+                            <SelectTrigger className="h-11">
+                              <SelectValue placeholder="Select language" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="english">
+                                <div className="flex items-center gap-2">
+                                  <Globe className="h-4 w-4" />
+                                  <span>English</span>
+                                </div>
+                              </SelectItem>
+                              <SelectItem value="spanish">
+                                <div className="flex items-center gap-2">
+                                  <Globe className="h-4 w-4" />
+                                  <span>Español</span>
+                                </div>
+                              </SelectItem>
+                              <SelectItem value="french">
+                                <div className="flex items-center gap-2">
+                                  <Globe className="h-4 w-4" />
+                                  <span>Français</span>
+                                </div>
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label className="text-sm font-medium">Timezone</Label>
+                          <Select defaultValue="eastern">
+                            <SelectTrigger className="h-11">
+                              <SelectValue placeholder="Select timezone" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="eastern">Eastern Time (ET)</SelectItem>
+                              <SelectItem value="central">Central Time (CT)</SelectItem>
+                              <SelectItem value="mountain">Mountain Time (MT)</SelectItem>
+                              <SelectItem value="pacific">Pacific Time (PT)</SelectItem>
+                              <SelectItem value="utc">UTC</SelectItem>
+                            </SelectContent>
+                          </Select>
                         </div>
                       </div>
-                      
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="reduce-motion" className="flex-1 cursor-pointer">
-                          <div>Reduce motion</div>
-                          <div className="text-xs text-muted-foreground">
-                            Minimize animations and transitions
+                    </div>
+
+                    <Separator />
+
+                    {/* Date & Time Format */}
+                    <div className="space-y-4">
+                      <h3 className="text-lg font-semibold flex items-center gap-2">
+                        <Calendar className="h-5 w-5 text-muted-foreground" />
+                        Date & Time Format
+                      </h3>
+                      <div className="space-y-4">
+                        <div>
+                          <Label className="text-sm font-medium mb-3 block">Date Format</Label>
+                          <RadioGroup defaultValue="mdy" className="flex flex-col sm:flex-row gap-4">
+                            <div className="flex items-center space-x-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors">
+                              <RadioGroupItem value="mdy" id="mdy" />
+                              <Label htmlFor="mdy" className="cursor-pointer">MM/DD/YYYY</Label>
+                            </div>
+                            <div className="flex items-center space-x-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors">
+                              <RadioGroupItem value="dmy" id="dmy" />
+                              <Label htmlFor="dmy" className="cursor-pointer">DD/MM/YYYY</Label>
+                            </div>
+                            <div className="flex items-center space-x-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors">
+                              <RadioGroupItem value="ymd" id="ymd" />
+                              <Label htmlFor="ymd" className="cursor-pointer">YYYY/MM/DD</Label>
+                            </div>
+                          </RadioGroup>
+                        </div>
+                      </div>
+                    </div>
+
+                    <Separator />
+
+                    {/* Accessibility */}
+                    <div className="space-y-4">
+                      <h3 className="text-lg font-semibold flex items-center gap-2">
+                        <Heart className="h-5 w-5 text-muted-foreground" />
+                        Accessibility
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between p-4 rounded-lg border bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/20 dark:to-teal-950/20">
+                            <div className="space-y-1">
+                              <Label className="text-sm font-medium cursor-pointer">Dyslexia-friendly font</Label>
+                              <p className="text-xs text-muted-foreground">Use OpenDyslexic font for better readability</p>
+                            </div>
+                            <Switch id="dyslexic-font" />
                           </div>
-                        </Label>
-                        <Switch id="reduce-motion" defaultChecked />
+
+                          <div className="flex items-center justify-between p-4 rounded-lg border">
+                            <div className="space-y-1">
+                              <Label className="text-sm font-medium cursor-pointer">Reduce motion</Label>
+                              <p className="text-xs text-muted-foreground">Minimize animations and transitions</p>
+                            </div>
+                            <Switch id="reduce-motion" defaultChecked />
+                          </div>
+                        </div>
+
+                        <div className="space-y-4">
+                          <div className="p-4 rounded-lg border">
+                            <Label className="text-sm font-medium mb-3 block">Text Size</Label>
+                            <div className="flex items-center gap-4">
+                              <span className="text-xs text-muted-foreground">A</span>
+                              <Slider defaultValue={[100]} max={200} step={10} className="flex-1" />
+                              <span className="text-lg text-muted-foreground">A</span>
+                            </div>
+                            <div className="flex justify-between text-xs text-muted-foreground mt-2">
+                              <span>Small</span>
+                              <span>Large</span>
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </CardContent>
-                <CardFooter>
-                  <Button className="bg-emerald-600 hover:bg-emerald-700">Save Changes</Button>
-                </CardFooter>
-              </Card>
-              
-              <Card>
-                <CardHeader>
-                  <CardTitle>Connected Accounts</CardTitle>
-                  <CardDescription>Manage connected third-party services</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex items-center justify-between p-3 border rounded-md">
-                    <div className="flex items-center gap-4">
-                      <div className="h-10 w-10 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600">
-                        <Globe className="h-6 w-6" />
+                  </CardContent>
+                  <CardFooter className="pt-6">
+                    <MagneticButton>
+                      <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700">
+                        <Check className="mr-2 h-4 w-4" />
+                        Save Preferences
+                      </Button>
+                    </MagneticButton>
+                  </CardFooter>
+                </Card>
+                {/* Connected Accounts */}
+                <Card className="border-0 shadow-lg bg-card">
+                  <CardHeader className="pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-purple-100 dark:bg-purple-900/30">
+                        <Shield className="h-5 w-5 text-purple-600 dark:text-purple-400" />
                       </div>
                       <div>
-                        <p className="font-medium">Google</p>
-                        <p className="text-sm text-muted-foreground">Connected on Aug 12, 2025</p>
+                        <CardTitle className="text-xl">Connected Accounts</CardTitle>
+                        <CardDescription>Manage third-party services connected to your account</CardDescription>
                       </div>
                     </div>
-                    <Button variant="outline" size="sm">Disconnect</Button>
-                  </div>
-                  
-                  <div className="flex items-center justify-between p-3 border rounded-md">
-                    <div className="flex items-center gap-4">
-                      <div className="h-10 w-10 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600">
-                        <Globe className="h-6 w-6" />
-                      </div>
-                      <div>
-                        <p className="font-medium">Microsoft</p>
-                        <p className="text-sm text-muted-foreground">Not connected</p>
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm">Connect</Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-            
-            {/* Security Tab */}
-            <TabsContent value="security" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Change Password</CardTitle>
-                  <CardDescription>Update your account password to keep it secure</CardDescription>
-                </CardHeader>
-                <form onSubmit={handlePasswordSubmit}>
+                  </CardHeader>
                   <CardContent className="space-y-4">
+                    <div className="grid gap-4">
+                      <div className="flex items-center justify-between p-4 rounded-xl border bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/20 dark:to-indigo-950/20 hover:shadow-md transition-all duration-200">
+                        <div className="flex items-center gap-4">
+                          <div className="p-3 rounded-full bg-blue-100 dark:bg-blue-900/30">
+                            <Globe className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                          </div>
+                          <div>
+                            <p className="font-semibold text-foreground">Google</p>
+                            <p className="text-sm text-muted-foreground flex items-center gap-1">
+                              <CheckCircle className="h-3 w-3 text-green-500" />
+                              Connected on Oct 27, 2025
+                            </p>
+                          </div>
+                        </div>
+                        <Button variant="outline" size="sm" className="hover:bg-red-50 hover:border-red-200 hover:text-red-600 transition-colors">
+                          Disconnect
+                        </Button>
+                      </div>
+
+                      <div className="flex items-center justify-between p-4 rounded-xl border hover:bg-muted/30 hover:shadow-md transition-all duration-200">
+                        <div className="flex items-center gap-4">
+                          <div className="p-3 rounded-full bg-slate-100 dark:bg-slate-800">
+                            <Globe className="h-5 w-5 text-slate-500" />
+                          </div>
+                          <div>
+                            <p className="font-semibold text-foreground">Microsoft</p>
+                            <p className="text-sm text-muted-foreground">Not connected</p>
+                          </div>
+                        </div>
+                        <Button variant="outline" size="sm" className="hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 transition-colors">
+                          Connect
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            
+              {/* Security Tab */}
+              <TabsContent value="security" className="space-y-8 mt-0 w-full">
+                {/* Password Change */}
+                <Card className="border-0 shadow-lg bg-card">
+                  <CardHeader className="pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-red-100 dark:bg-red-900/30">
+                        <Lock className="h-5 w-5 text-red-600 dark:text-red-400" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-xl">Change Password</CardTitle>
+                        <CardDescription>Update your password to keep your account secure</CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
                     {passwordMessage && (
-                      <Alert variant={passwordMessage.type === 'error' ? 'destructive' : 'default'}>
+                      <Alert variant={passwordMessage.type === 'error' ? 'destructive' : 'default'} className="border-l-4">
                         {passwordMessage.type === 'success' ? (
                           <CheckCircle className="h-4 w-4" />
                         ) : (
                           <AlertCircle className="h-4 w-4" />
                         )}
-                        <AlertDescription>{passwordMessage.text}</AlertDescription>
+                        <AlertDescription className="font-medium">{passwordMessage.text}</AlertDescription>
                       </Alert>
                     )}
-                    
-                    <div className="space-y-2">
-                      <Label htmlFor="currentPassword">Current Password</Label>
-                      <div className="relative">
-                        <Input
-                          id="currentPassword"
-                          name="currentPassword"
-                          type={showCurrentPassword ? "text" : "password"}
-                          value={passwordForm.currentPassword}
-                          onChange={handlePasswordChange}
-                          className="pr-10"
-                          required
-                          disabled={savingPassword}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                          onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                          disabled={savingPassword}
-                        >
-                          {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </Button>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-2 md:col-span-2">
+                        <Label htmlFor="currentPassword" className="text-sm font-medium flex items-center gap-2">
+                          <Key className="h-4 w-4" />
+                          Current Password
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id="currentPassword"
+                            name="currentPassword"
+                            type={showCurrentPassword ? "text" : "password"}
+                            value={passwordForm.currentPassword}
+                            onChange={handlePasswordChange}
+                            className="h-11 pr-10"
+                            required
+                            disabled={savingPassword}
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
+                            onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                            disabled={savingPassword}
+                          >
+                            {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <Label htmlFor="newPassword">New Password</Label>
-                      <div className="relative">
-                        <Input
-                          id="newPassword"
-                          name="newPassword"
-                          type={showNewPassword ? "text" : "password"}
-                          value={passwordForm.newPassword}
-                          onChange={handlePasswordChange}
-                          className="pr-10"
-                          required
-                          disabled={savingPassword}
-                          minLength={8}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                          onClick={() => setShowNewPassword(!showNewPassword)}
-                          disabled={savingPassword}
-                        >
-                          {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </Button>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="newPassword" className="text-sm font-medium flex items-center gap-2">
+                          <Shield className="h-4 w-4" />
+                          New Password
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id="newPassword"
+                            name="newPassword"
+                            type={showNewPassword ? "text" : "password"}
+                            value={passwordForm.newPassword}
+                            onChange={handlePasswordChange}
+                            className="h-11 pr-10"
+                            required
+                            disabled={savingPassword}
+                            minLength={8}
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
+                            onClick={() => setShowNewPassword(!showNewPassword)}
+                            disabled={savingPassword}
+                          >
+                            {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </Button>
+                        </div>
+                        <p className="text-xs text-muted-foreground flex items-center gap-1">
+                          <ShieldCheck className="h-3 w-3" />
+                          Must be at least 8 characters
+                        </p>
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        Must be at least 8 characters
-                      </p>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <Label htmlFor="confirmPassword">Confirm New Password</Label>
-                      <div className="relative">
-                        <Input
-                          id="confirmPassword"
-                          name="confirmPassword"
-                          type={showConfirmPassword ? "text" : "password"}
-                          value={passwordForm.confirmPassword}
-                          onChange={handlePasswordChange}
-                          className="pr-10"
-                          required
-                          disabled={savingPassword}
-                          minLength={8}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                          disabled={savingPassword}
-                        >
-                          {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </Button>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="confirmPassword" className="text-sm font-medium flex items-center gap-2">
+                          <Check className="h-4 w-4" />
+                          Confirm Password
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id="confirmPassword"
+                            name="confirmPassword"
+                            type={showConfirmPassword ? "text" : "password"}
+                            value={passwordForm.confirmPassword}
+                            onChange={handlePasswordChange}
+                            className="h-11 pr-10"
+                            required
+                            disabled={savingPassword}
+                            minLength={8}
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
+                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                            disabled={savingPassword}
+                          >
+                            {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   </CardContent>
-                  <CardFooter className="flex justify-end">
-                    <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={savingPassword}>
-                      {savingPassword ? (
-                        <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Updating...
-                        </>
-                      ) : (
-                        "Update Password"
-                      )}
-                    </Button>
+                  <CardFooter className="pt-6">
+                    <MagneticButton>
+                      <Button
+                        onClick={handlePasswordSubmit}
+                        className="bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 h-11"
+                        disabled={savingPassword}
+                      >
+                        {savingPassword ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Updating...
+                          </>
+                        ) : (
+                          <>
+                            <Key className="mr-2 h-4 w-4" />
+                            Update Password
+                          </>
+                        )}
+                      </Button>
+                    </MagneticButton>
                   </CardFooter>
-                </form>
-              </Card>
+                </Card>
               
               <Card>
                 <CardHeader>
@@ -683,281 +858,420 @@ export default function StudentSettings() {
                 </CardFooter>
               </Card>
             </TabsContent>
+            </div>
             
-            {/* Notifications Tab */}
-            <TabsContent value="notifications" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Notification Preferences</CardTitle>
-                  <CardDescription>Control what notifications you receive</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div className="space-y-4">
-                    <h3 className="text-sm font-medium">Exam Notifications</h3>
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="exam-reminders" className="flex-1 cursor-pointer">
-                          Exam reminders
-                        </Label>
-                        <Switch id="exam-reminders" defaultChecked />
+              {/* Notifications Tab */}
+              <TabsContent value="notifications" className="space-y-8 mt-0 w-full">
+                {/* Exam Notifications */}
+                <Card className="border-0 shadow-lg bg-card">
+                  <CardHeader className="pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-purple-100 dark:bg-purple-900/30">
+                        <Bell className="h-5 w-5 text-purple-600 dark:text-purple-400" />
                       </div>
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="exam-results" className="flex-1 cursor-pointer">
-                          Exam results
-                        </Label>
-                        <Switch id="exam-results" defaultChecked />
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="new-exams" className="flex-1 cursor-pointer">
-                          New available exams
-                        </Label>
-                        <Switch id="new-exams" defaultChecked />
+                      <div>
+                        <CardTitle className="text-xl">Exam Notifications</CardTitle>
+                        <CardDescription>Control when and how you receive exam-related alerts</CardDescription>
                       </div>
                     </div>
-                  </div>
-                  
-                  <div className="space-y-4">
-                    <h3 className="text-sm font-medium">Course Notifications</h3>
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="assignment-due" className="flex-1 cursor-pointer">
-                          Assignment due dates
-                        </Label>
-                        <Switch id="assignment-due" defaultChecked />
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="grid gap-4">
+                      <div className="flex items-center justify-between p-4 rounded-xl border bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/20 dark:to-indigo-950/20 hover:shadow-md transition-all duration-200">
+                        <div className="space-y-1">
+                          <Label className="text-sm font-medium cursor-pointer flex items-center gap-2">
+                            <Clock className="h-4 w-4" />
+                            Exam reminders
+                          </Label>
+                          <p className="text-xs text-muted-foreground">Get notified before your exams start</p>
+                        </div>
+                        <Switch defaultChecked />
                       </div>
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="course-updates" className="flex-1 cursor-pointer">
-                          Course updates
-                        </Label>
-                        <Switch id="course-updates" defaultChecked />
+
+                      <div className="flex items-center justify-between p-4 rounded-xl border hover:bg-muted/30 hover:shadow-md transition-all duration-200">
+                        <div className="space-y-1">
+                          <Label className="text-sm font-medium cursor-pointer flex items-center gap-2">
+                            <CheckCircle className="h-4 w-4" />
+                            Exam results
+                          </Label>
+                          <p className="text-xs text-muted-foreground">Receive notifications when results are available</p>
+                        </div>
+                        <Switch defaultChecked />
                       </div>
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="new-courses" className="flex-1 cursor-pointer">
-                          New course offerings
-                        </Label>
-                        <Switch id="new-courses" />
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-4">
-                    <h3 className="text-sm font-medium">System Notifications</h3>
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="system-updates" className="flex-1 cursor-pointer">
-                          System updates
-                        </Label>
-                        <Switch id="system-updates" defaultChecked />
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="security-alerts" className="flex-1 cursor-pointer">
-                          Security alerts
-                        </Label>
-                        <Switch id="security-alerts" defaultChecked />
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="marketing" className="flex-1 cursor-pointer">
-                          Marketing communications
-                        </Label>
-                        <Switch id="marketing" />
+
+                      <div className="flex items-center justify-between p-4 rounded-xl border hover:bg-muted/30 hover:shadow-md transition-all duration-200">
+                        <div className="space-y-1">
+                          <Label className="text-sm font-medium cursor-pointer flex items-center gap-2">
+                            <Sparkles className="h-4 w-4" />
+                            New available exams
+                          </Label>
+                          <p className="text-xs text-muted-foreground">Be notified when new exams are published</p>
+                        </div>
+                        <Switch defaultChecked />
                       </div>
                     </div>
-                  </div>
-                </CardContent>
-                <CardFooter className="flex flex-col space-y-4">
-                  <div className="w-full">
-                    <h3 className="text-sm font-medium mb-2">Notification Methods</h3>
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="flex items-center space-x-2">
+                  </CardContent>
+                </Card>
+
+                {/* Course Notifications */}
+                <Card className="border-0 shadow-lg bg-card">
+                  <CardHeader className="pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-green-100 dark:bg-green-900/30">
+                        <BookOpen className="h-5 w-5 text-green-600 dark:text-green-400" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-xl">Course Notifications</CardTitle>
+                        <CardDescription>Manage notifications for course activities and deadlines</CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="grid gap-4">
+                      <div className="flex items-center justify-between p-4 rounded-xl border hover:bg-muted/30 hover:shadow-md transition-all duration-200">
+                        <div className="space-y-1">
+                          <Label className="text-sm font-medium cursor-pointer flex items-center gap-2">
+                            <Calendar className="h-4 w-4" />
+                            Assignment due dates
+                          </Label>
+                          <p className="text-xs text-muted-foreground">Reminders for upcoming assignment deadlines</p>
+                        </div>
+                        <Switch defaultChecked />
+                      </div>
+
+                      <div className="flex items-center justify-between p-4 rounded-xl border hover:bg-muted/30 hover:shadow-md transition-all duration-200">
+                        <div className="space-y-1">
+                          <Label className="text-sm font-medium cursor-pointer flex items-center gap-2">
+                            <RefreshCw className="h-4 w-4" />
+                            Course updates
+                          </Label>
+                          <p className="text-xs text-muted-foreground">New materials, announcements, and changes</p>
+                        </div>
+                        <Switch defaultChecked />
+                      </div>
+
+                      <div className="flex items-center justify-between p-4 rounded-xl border hover:bg-muted/30 hover:shadow-md transition-all duration-200">
+                        <div className="space-y-1">
+                          <Label className="text-sm font-medium cursor-pointer flex items-center gap-2">
+                            <Star className="h-4 w-4" />
+                            New course offerings
+                          </Label>
+                          <p className="text-xs text-muted-foreground">Discover new courses available to you</p>
+                        </div>
+                        <Switch />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Notification Methods */}
+                <Card className="border-0 shadow-lg bg-card">
+                  <CardHeader className="pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-indigo-100 dark:bg-indigo-900/30">
+                        <Volume2 className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-xl">Delivery Methods</CardTitle>
+                        <CardDescription>Choose how you want to receive notifications</CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="flex items-center space-x-3 p-4 rounded-xl border bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/20 dark:to-teal-950/20">
                         <input
                           id="email-notifications"
                           type="checkbox"
-                          className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
+                          className="h-5 w-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
                           defaultChecked
                         />
-                        <Label htmlFor="email-notifications" className="text-sm">Email</Label>
+                        <div className="flex items-center gap-2">
+                          <Mail className="h-4 w-4 text-emerald-600" />
+                          <Label htmlFor="email-notifications" className="text-sm font-medium cursor-pointer">Email</Label>
+                        </div>
                       </div>
-                      <div className="flex items-center space-x-2">
+
+                      <div className="flex items-center space-x-3 p-4 rounded-xl border hover:bg-muted/30 transition-colors">
                         <input
                           id="sms-notifications"
                           type="checkbox"
-                          className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
+                          className="h-5 w-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
                           defaultChecked
                         />
-                        <Label htmlFor="sms-notifications" className="text-sm">SMS</Label>
+                        <div className="flex items-center gap-2">
+                          <Smartphone className="h-4 w-4 text-muted-foreground" />
+                          <Label htmlFor="sms-notifications" className="text-sm font-medium cursor-pointer">SMS</Label>
+                        </div>
                       </div>
-                      <div className="flex items-center space-x-2">
+
+                      <div className="flex items-center space-x-3 p-4 rounded-xl border hover:bg-muted/30 transition-colors">
                         <input
                           id="push-notifications"
                           type="checkbox"
-                          className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
+                          className="h-5 w-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
                           defaultChecked
                         />
-                        <Label htmlFor="push-notifications" className="text-sm">Push</Label>
+                        <div className="flex items-center gap-2">
+                          <Bell className="h-4 w-4 text-muted-foreground" />
+                          <Label htmlFor="push-notifications" className="text-sm font-medium cursor-pointer">Push</Label>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <Button className="bg-emerald-600 hover:bg-emerald-700">Save Preferences</Button>
-                </CardFooter>
-              </Card>
-            </TabsContent>
+                  </CardContent>
+                  <CardFooter className="pt-6">
+                    <MagneticButton>
+                      <Button className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700">
+                        <Check className="mr-2 h-4 w-4" />
+                        Save Notification Settings
+                      </Button>
+                    </MagneticButton>
+                  </CardFooter>
+                </Card>
+              </TabsContent>
             
-            {/* Appearance Tab */}
-            <TabsContent value="appearance" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Theme Settings</CardTitle>
-                  <CardDescription>Customize how Excellenta looks on your device</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div className="space-y-4">
-                    <h3 className="text-sm font-medium">Color Theme</h3>
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="flex flex-col items-center gap-2">
-                        <button
-                          className="w-full h-20 rounded-md border-2 border-primary bg-white flex items-center justify-center"
-                          aria-label="Light mode"
-                        >
-                          <Sun className="h-8 w-8 text-amber-500" />
-                        </button>
-                        <span className="text-xs">Light</span>
+              {/* Appearance Tab */}
+              <TabsContent value="appearance" className="space-y-8 mt-0 w-full">
+                {/* Theme Selection */}
+                <Card className="border-0 shadow-lg bg-card">
+                  <CardHeader className="pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-pink-100 dark:bg-pink-900/30">
+                        <Palette className="h-5 w-5 text-pink-600 dark:text-pink-400" />
                       </div>
-                      <div className="flex flex-col items-center gap-2">
-                        <button
-                          className="w-full h-20 rounded-md border border-border bg-background flex items-center justify-center"
-                          aria-label="Dark mode"
-                        >
-                          <Moon className="h-8 w-8 text-slate-700" />
-                        </button>
-                        <span className="text-xs">Dark</span>
-                      </div>
-                      <div className="flex flex-col items-center gap-2">
-                        <button
-                          className="w-full h-20 rounded-md border border-border bg-background flex items-center justify-center"
-                          aria-label="System default"
-                        >
-                          <Laptop className="h-8 w-8 text-emerald-500" />
-                        </button>
-                        <span className="text-xs">System</span>
+                      <div>
+                        <CardTitle className="text-xl">Theme Settings</CardTitle>
+                        <CardDescription>Customize the look and feel of your Excellenta experience</CardDescription>
                       </div>
                     </div>
-                  </div>
-                  
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="animations" className="flex-1 cursor-pointer">
-                        <div>Enable animations</div>
-                        <div className="text-xs text-muted-foreground">
-                          Show animations and transitions in the interface
+                  </CardHeader>
+                  <CardContent className="space-y-8">
+                    {/* Color Theme */}
+                    <div className="space-y-4">
+                      <h3 className="text-lg font-semibold flex items-center gap-2">
+                        <Sun className="h-5 w-5 text-muted-foreground" />
+                        Color Theme
+                      </h3>
+                      <div className="grid grid-cols-3 gap-4">
+                        <div className="group cursor-pointer">
+                          <div className="relative p-4 rounded-xl border-2 border-emerald-200 bg-gradient-to-br from-white to-gray-50 dark:from-slate-800 dark:to-slate-900 hover:shadow-lg transition-all duration-200">
+                            <div className="flex items-center justify-center h-16 mb-3">
+                              <Sun className="h-8 w-8 text-amber-500" />
+                            </div>
+                            <div className="text-center">
+                              <div className="font-medium text-sm mb-1">Light</div>
+                              <div className="text-xs text-muted-foreground">Clean and bright</div>
+                            </div>
+                            <div className="absolute top-2 right-2 w-3 h-3 bg-emerald-500 rounded-full opacity-0 group-hover:opacity-100 transition-opacity" />
+                          </div>
                         </div>
-                      </Label>
-                      <Switch id="animations" defaultChecked />
-                    </div>
-                    
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="rounded-corners" className="flex-1 cursor-pointer">
-                        <div>Rounded corners</div>
-                        <div className="text-xs text-muted-foreground">
-                          Use rounded corners for UI elements
+
+                        <div className="group cursor-pointer">
+                          <div className="relative p-4 rounded-xl border border-border bg-gradient-to-br from-slate-900 to-slate-800 hover:shadow-lg transition-all duration-200">
+                            <div className="flex items-center justify-center h-16 mb-3">
+                              <Moon className="h-8 w-8 text-slate-300" />
+                            </div>
+                            <div className="text-center">
+                              <div className="font-medium text-sm mb-1 text-slate-300">Dark</div>
+                              <div className="text-xs text-slate-400">Easy on the eyes</div>
+                            </div>
+                          </div>
                         </div>
-                      </Label>
-                      <Switch id="rounded-corners" defaultChecked />
-                    </div>
-                    
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="compact-mode" className="flex-1 cursor-pointer">
-                        <div>Compact mode</div>
-                        <div className="text-xs text-muted-foreground">
-                          Reduce spacing between elements
+
+                        <div className="group cursor-pointer">
+                          <div className="relative p-4 rounded-xl border border-border bg-gradient-to-br from-slate-100 to-emerald-50 dark:from-slate-800 dark:to-emerald-950/20 hover:shadow-lg transition-all duration-200">
+                            <div className="flex items-center justify-center h-16 mb-3">
+                              <Laptop className="h-8 w-8 text-emerald-500" />
+                            </div>
+                            <div className="text-center">
+                              <div className="font-medium text-sm mb-1">System</div>
+                              <div className="text-xs text-muted-foreground">Auto-detect</div>
+                            </div>
+                          </div>
                         </div>
-                      </Label>
-                      <Switch id="compact-mode" />
+                      </div>
                     </div>
-                  </div>
-                  
-                  <div className="space-y-4">
-                    <h3 className="text-sm font-medium">Font Size</h3>
-                    <div className="flex items-center space-x-2">
-                      <span className="text-xs">A</span>
-                      <Slider defaultValue={[100]} max={150} step={10} className="w-full" />
-                      <span className="text-lg">A</span>
+
+                    <Separator />
+
+                    {/* Interface Preferences */}
+                    <div className="space-y-6">
+                      <h3 className="text-lg font-semibold flex items-center gap-2">
+                        <Monitor className="h-5 w-5 text-muted-foreground" />
+                        Interface Preferences
+                      </h3>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="flex items-center justify-between p-4 rounded-lg border bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950/20 dark:to-purple-950/20">
+                          <div className="space-y-1">
+                            <Label className="text-sm font-medium cursor-pointer flex items-center gap-2">
+                              <Sparkles className="h-4 w-4" />
+                              Enable animations
+                            </Label>
+                            <p className="text-xs text-muted-foreground">Smooth transitions and effects</p>
+                          </div>
+                          <Switch defaultChecked />
+                        </div>
+
+                        <div className="flex items-center justify-between p-4 rounded-lg border hover:bg-muted/30 transition-colors">
+                          <div className="space-y-1">
+                            <Label className="text-sm font-medium cursor-pointer flex items-center gap-2">
+                              <Heart className="h-4 w-4" />
+                              Rounded corners
+                            </Label>
+                            <p className="text-xs text-muted-foreground">Modern rounded UI elements</p>
+                          </div>
+                          <Switch defaultChecked />
+                        </div>
+
+                        <div className="flex items-center justify-between p-4 rounded-lg border hover:bg-muted/30 transition-colors md:col-span-2">
+                          <div className="space-y-1">
+                            <Label className="text-sm font-medium cursor-pointer flex items-center gap-2">
+                              <Zap className="h-4 w-4" />
+                              Compact mode
+                            </Label>
+                            <p className="text-xs text-muted-foreground">Reduce spacing for more content</p>
+                          </div>
+                          <Switch />
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </CardContent>
-                <CardFooter>
-                  <Button className="bg-emerald-600 hover:bg-emerald-700">Save Appearance</Button>
-                </CardFooter>
-              </Card>
-            </TabsContent>
+
+                    <Separator />
+
+                    {/* Typography */}
+                    <div className="space-y-4">
+                      <h3 className="text-lg font-semibold flex items-center gap-2">
+                        <Settings className="h-5 w-5 text-muted-foreground" />
+                        Typography
+                      </h3>
+                      <div className="p-4 rounded-lg border bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950/20 dark:to-purple-950/20">
+                        <Label className="text-sm font-medium mb-3 block">Font Size</Label>
+                        <div className="flex items-center gap-4 mb-3">
+                          <span className="text-xs text-muted-foreground">A</span>
+                          <Slider defaultValue={[100]} max={150} step={10} className="flex-1" />
+                          <span className="text-lg text-muted-foreground">A</span>
+                        </div>
+                        <div className="flex justify-between text-xs text-muted-foreground">
+                          <span>Small</span>
+                          <span>Medium</span>
+                          <span>Large</span>
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                  <CardFooter className="pt-6">
+                    <MagneticButton>
+                      <Button className="bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700">
+                        <Palette className="mr-2 h-4 w-4" />
+                        Apply Theme Settings
+                      </Button>
+                    </MagneticButton>
+                  </CardFooter>
+                </Card>
+              </TabsContent>
             
-            {/* Advanced Tab */}
-            <TabsContent value="advanced" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Data Management</CardTitle>
-                  <CardDescription>Manage your data and privacy settings</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="tracking" className="flex-1 cursor-pointer">
-                        <div>Allow usage tracking</div>
-                        <div className="text-xs text-muted-foreground">
-                          Help us improve by allowing anonymous usage data collection
-                        </div>
-                      </Label>
-                      <Switch id="tracking" defaultChecked />
+              {/* Advanced Tab */}
+              <TabsContent value="advanced" className="space-y-8 mt-0 w-full">
+                {/* Data Management */}
+                <Card className="border-0 shadow-lg bg-card">
+                  <CardHeader className="pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-orange-100 dark:bg-orange-900/30">
+                        <Shield className="h-5 w-5 text-orange-600 dark:text-orange-400" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-xl">Data Management</CardTitle>
+                        <CardDescription>Control your data privacy and application behavior</CardDescription>
+                      </div>
                     </div>
-                    
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="cookies" className="flex-1 cursor-pointer">
-                        <div>Accept all cookies</div>
-                        <div className="text-xs text-muted-foreground">
-                          Allow all cookies, including third-party cookies
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="flex items-center justify-between p-4 rounded-xl border bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20">
+                        <div className="space-y-1">
+                          <Label className="text-sm font-medium cursor-pointer flex items-center gap-2">
+                            <Wifi className="h-4 w-4" />
+                            Usage tracking
+                          </Label>
+                          <p className="text-xs text-muted-foreground">Help improve Excellenta with anonymous data</p>
                         </div>
-                      </Label>
-                      <Switch id="cookies" defaultChecked />
+                        <Switch defaultChecked />
+                      </div>
+
+                      <div className="flex items-center justify-between p-4 rounded-xl border hover:bg-muted/30 transition-colors">
+                        <div className="space-y-1">
+                          <Label className="text-sm font-medium cursor-pointer flex items-center gap-2">
+                            <Battery className="h-4 w-4" />
+                            Accept all cookies
+                          </Label>
+                          <p className="text-xs text-muted-foreground">Allow third-party cookies for better experience</p>
+                        </div>
+                        <Switch defaultChecked />
+                      </div>
                     </div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Button variant="outline" className="w-full">
-                      <RefreshCw className="mr-2 h-4 w-4" /> Clear Cache
-                    </Button>
-                    <Button variant="outline" className="w-full">
-                      <EyeOff className="mr-2 h-4 w-4" /> Download My Data
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader>
-                  <CardTitle>Danger Zone</CardTitle>
-                  <CardDescription>Irreversible account actions</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <Alert variant="destructive">
-                    <AlertTriangle className="h-4 w-4" />
-                    <AlertTitle>Warning</AlertTitle>
-                    <AlertDescription>
-                      The following actions are permanent and cannot be undone.
-                    </AlertDescription>
-                  </Alert>
-                  
-                  <div className="space-y-4 pt-2">
-                    <Button
-                      variant="destructive"
-                      className="w-full"
-                      onClick={handleDeleteAccount}
-                    >
-                      <AlertTriangle className="mr-2 h-4 w-4" /> Delete My Account
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-          </Tabs>
+
+                    <Separator />
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <Button variant="outline" className="h-12 hover:bg-blue-50 hover:border-blue-200 transition-colors">
+                        <RefreshCw className="mr-2 h-4 w-4" />
+                        Clear Cache
+                      </Button>
+                      <Button variant="outline" className="h-12 hover:bg-purple-50 hover:border-purple-200 transition-colors">
+                        <EyeOff className="mr-2 h-4 w-4" />
+                        Download My Data
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Danger Zone */}
+                <Card className="border-0 shadow-lg bg-card border-l-4 border-l-red-500">
+                  <CardHeader className="pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-red-100 dark:bg-red-900/30">
+                        <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-xl text-red-600 dark:text-red-400">Danger Zone</CardTitle>
+                        <CardDescription>Irreversible actions that will permanently affect your account</CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <Alert className="border-red-200 bg-red-50 dark:bg-red-950/20 dark:border-red-900">
+                      <AlertTriangle className="h-4 w-4 text-red-600" />
+                      <AlertTitle className="text-red-800 dark:text-red-200">Warning</AlertTitle>
+                      <AlertDescription className="text-red-700 dark:text-red-300">
+                        The following actions are permanent and cannot be undone. Please proceed with caution.
+                      </AlertDescription>
+                    </Alert>
+
+                    <div className="p-4 rounded-xl border border-red-200 bg-red-50/50 dark:bg-red-950/10 dark:border-red-900">
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-1">
+                          <h4 className="font-semibold text-red-800 dark:text-red-200">Delete Account</h4>
+                          <p className="text-sm text-red-600 dark:text-red-300">
+                            Permanently delete your account and all associated data
+                          </p>
+                        </div>
+                        <Button
+                          variant="destructive"
+                          onClick={handleDeleteAccount}
+                          className="bg-red-600 hover:bg-red-700"
+                        >
+                          <AlertTriangle className="mr-2 h-4 w-4" />
+                          Delete Account
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+                </Tabs>
+              </div>
+            </div>
         </div>
       </div>
     </div>

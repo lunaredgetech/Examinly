@@ -13,6 +13,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("")
+  const [username, setUsername] = useState("")
+  const [resetMode, setResetMode] = useState<"email" | "username">("email")
   const [loading, setLoading] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const router = useRouter()
@@ -22,12 +24,16 @@ export default function ForgotPasswordPage() {
     setLoading(true)
 
     try {
+      const requestBody = resetMode === "email" 
+        ? { email } 
+        : { username }
+
       const response = await fetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(requestBody),
       })
 
       const data = await response.json()
@@ -35,12 +41,24 @@ export default function ForgotPasswordPage() {
       if (response.ok) {
         setSubmitted(true)
         toast.success("Reset link sent", {
-          description: "Check your email for password reset instructions",
+          description: resetMode === "username" 
+            ? "Check your parent's email for password reset instructions" 
+            : "Check your email for password reset instructions",
         })
       } else {
-        toast.error("Error", {
-          description: data.error || "Something went wrong",
-        })
+        if (resetMode === "username" && response.status === 404) {
+          toast.error("Username not found", {
+            description: "No student account found with this username. Please check your username and try again.",
+          })
+        } else if (resetMode === "username" && response.status === 400) {
+          toast.error("Unable to send reset email", {
+            description: data.error || "Unable to send reset email to your parent's address.",
+          })
+        } else {
+          toast.error("Error", {
+            description: data.error || "Something went wrong",
+          })
+        }
       }
     } catch (error) {
       console.error('Forgot password error:', error)
@@ -110,7 +128,7 @@ export default function ForgotPasswordPage() {
                         Reset Link Sent
                       </h3>
                       <p className="text-gray-600 dark:text-gray-400 mb-4">
-                        If an account with <strong>{email}</strong> exists, we've sent a password reset link to that email address.
+                        If an account with <strong>{resetMode === "email" ? email : username}</strong> exists, we've sent a password reset link {resetMode === "username" ? "to your parent's email address" : "to that email address"}.
                       </p>
                       <p className="text-sm text-gray-500 dark:text-gray-500">
                         The link will expire in 24 hours. Check your spam folder if you don't see it in your inbox.
@@ -178,7 +196,9 @@ export default function ForgotPasswordPage() {
                 <BookOpen className="h-8 w-8 text-white" />
               </div>
               <h2 className="text-2xl font-bold text-white mb-2 drop-shadow-lg">Forgot Password</h2>
-              <p className="text-emerald-100 dark:text-emerald-200">Enter your email to reset your password</p>
+              <p className="text-emerald-100 dark:text-emerald-200">
+                {resetMode === "username" ? "Enter your username to reset your password" : "Enter your email to reset your password"}
+              </p>
             </motion.div>
 
             {/* Form Card */}
@@ -197,19 +217,61 @@ export default function ForgotPasswordPage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-8">
+                  {/* Reset Mode Toggle */}
+                  <div className="mb-6">
+                    <div className="flex items-center justify-center space-x-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetMode("email")
+                          setEmail("")
+                          setUsername("")
+                        }}
+                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                          resetMode === "email"
+                            ? "bg-emerald-600 text-white"
+                            : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
+                        }`}
+                      >
+                        Reset with Email
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetMode("username")
+                          setEmail("")
+                          setUsername("")
+                        }}
+                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                          resetMode === "username"
+                            ? "bg-emerald-600 text-white"
+                            : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
+                        }`}
+                      >
+                        Reset with Username
+                      </button>
+                    </div>
+                  </div>
+
                   <form onSubmit={handleSubmit} className="space-y-6">
                     <div className="space-y-2">
-                      <Label htmlFor="email">Email Address</Label>
+                      <Label htmlFor={resetMode === "email" ? "email" : "username"}>
+                        {resetMode === "email" ? "Email Address" : "Username"}
+                      </Label>
                       <div className="relative">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                          <Mail className="h-4 w-4" />
+                          {resetMode === "email" ? (
+                            <Mail className="h-4 w-4" />
+                          ) : (
+                            <span className="text-sm">@</span>
+                          )}
                         </div>
                         <Input
-                          id="email"
-                          type="email"
-                          placeholder="Enter your email address"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
+                          id={resetMode === "email" ? "email" : "username"}
+                          type={resetMode === "email" ? "email" : "text"}
+                          placeholder={resetMode === "email" ? "Enter your email address" : "Enter your username"}
+                          value={resetMode === "email" ? email : username}
+                          onChange={(e) => resetMode === "email" ? setEmail(e.target.value) : setUsername(e.target.value)}
                           className="pl-10"
                           required
                         />
@@ -228,7 +290,10 @@ export default function ForgotPasswordPage() {
                   {/* Helper Text */}
                   <div className="mt-6 p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg border border-emerald-200 dark:border-emerald-800">
                     <p className="text-sm text-emerald-700 dark:text-emerald-300">
-                      <strong>Note:</strong> If you don't receive an email within a few minutes, check your spam folder or try again.
+                      <strong>Note:</strong> {resetMode === "username" 
+                        ? "For students: We'll check if your username exists and send a reset link to your parent's email address."
+                        : "If you don't receive an email within a few minutes, check your spam folder or try again."
+                      }
                     </p>
                   </div>
                 </CardContent>
