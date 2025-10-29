@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -73,6 +74,7 @@ const courseColors = [
 ]
 
 export function CoursesList() {
+  const router = useRouter()
   const [courses, setCourses] = useState<Course[]>([])
   const [grades, setGrades] = useState<Grade[]>([])
   const [loading, setLoading] = useState(true)
@@ -694,7 +696,7 @@ export function CoursesList() {
                   variant="outline"
                   className="border-emerald-200 text-emerald-700 hover:bg-emerald-50"
                   aria-label="View course"
-                  // TODO: Add navigation logic here
+                  onClick={() => router.push(`/admin/courses/${course.id}`)}
                 >
                   View
                 </Button>

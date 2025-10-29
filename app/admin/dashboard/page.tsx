@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { Role } from "@prisma/client"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"
@@ -130,6 +131,7 @@ interface DashboardStats {
 
 export default function AdminDashboard() {
   const { data: session } = useSession()
+  const router = useRouter()
   const [stats, setStats] = useState<DashboardStats>({
     totalUsers: 0,
     totalInstitutions: 0,
@@ -375,7 +377,7 @@ export default function AdminDashboard() {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Button className="bg-white text-emerald-700 hover:bg-emerald-50">
+              <Button className="bg-white text-emerald-700 hover:bg-emerald-50" onClick={() => router.push('/admin/exams')}>
                 <Plus className="mr-2 h-4 w-4" /> Create New Exam
               </Button>
               <Button className="bg-white/80 text-emerald-700 hover:bg-emerald-50">
