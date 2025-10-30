@@ -13,7 +13,8 @@ import {
   CreditCard,
   FileText,
   GraduationCap,
-  Bell
+  Bell,
+  BarChart3
 } from "lucide-react"
 import { Role } from "@prisma/client"
 
@@ -107,6 +108,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   // Super admin only items - schedules, invitations, billing
   const superAdminOnlyItems = [
+    {
+      href: "/admin/examiners",
+      icon: BarChart3,
+      label: "Examiner Analytics",
+    },
     {
       href: "/admin/schedules",
       icon: Calendar,

@@ -17,7 +17,8 @@ import {
   CheckCircle,
   AlertCircle,
   Loader2,
-  Plus
+  Plus,
+  BarChart3
 } from "lucide-react"
 import { useSession } from "next-auth/react"
 import { Role } from "@prisma/client"
@@ -126,8 +127,11 @@ export default function UsersPage() {
       </div>
     )
   }
+
   const [users, setUsers] = useState<UserData[]>([])
+  const [examinerStats, setExaminerStats] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [examinerLoading, setExaminerLoading] = useState(false)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState("all")
   const [searchQuery, setSearchQuery] = useState("")
@@ -137,6 +141,41 @@ export default function UsersPage() {
   const [deleteUserId, setDeleteUserId] = useState<string | null>(null)
   const [userToDelete, setUserToDelete] = useState<UserData | null>(null)
   const [showAddUser, setShowAddUser] = useState(false)
+  const [examinerDateRange, setExaminerDateRange] = useState({
+    startDate: "",
+    endDate: ""
+  })
+
+  // Fetch examiner statistics
+  const fetchExaminerStats = async () => {
+    if (!isSuper) return
+
+    try {
+      setExaminerLoading(true)
+      const params = new URLSearchParams()
+      
+      if (examinerDateRange.startDate) params.append('startDate', examinerDateRange.startDate)
+      if (examinerDateRange.endDate) params.append('endDate', examinerDateRange.endDate)
+      
+      const url = `/api/admin/examiners/stats${params.toString() ? `?${params.toString()}` : ''}`
+      const response = await fetch(url)
+      
+      if (!response.ok) {
+        throw new Error("Failed to fetch examiner statistics")
+      }
+      const data = await response.json()
+      setExaminerStats(data.examiners)
+    } catch (error) {
+      console.error("Error fetching examiner stats:", error)
+      toast({
+        title: "Error",
+        description: "Failed to load examiner statistics",
+        variant: "destructive",
+      })
+    } finally {
+      setExaminerLoading(false)
+    }
+  }
 
   // Fetch users from API
   const fetchUsers = async () => {
@@ -169,6 +208,13 @@ export default function UsersPage() {
       setLoading(false)
     }
   }
+
+  // Load examiner stats when examiners tab is selected or date range changes
+  useEffect(() => {
+    if (activeTab === "examiners" && isSuper) {
+      fetchExaminerStats()
+    }
+  }, [activeTab, isSuper, examinerDateRange])
 
   // Load users on component mount and when filters change
   useEffect(() => {
@@ -297,6 +343,79 @@ export default function UsersPage() {
     })
   }
 
+  // Helper to get activity status
+  const getActivityStatus = (lastActivity: Date) => {
+    const daysSince = Math.floor((Date.now() - new Date(lastActivity).getTime()) / (1000 * 60 * 60 * 24))
+    if (daysSince <= 7) return { status: "Active", color: "bg-green-500" }
+    if (daysSince <= 30) return { status: "Recent", color: "bg-yellow-500" }
+    return { status: "Inactive", color: "bg-red-500" }
+  }
+
+  // Export examiner data to CSV
+  const exportExaminerData = () => {
+    if (examinerStats.length === 0) return
+
+    const headers = [
+      'Name',
+      'Email',
+      'Phone',
+      'Join Date',
+      'Last Activity',
+      'Total Exams',
+      'Published Exams',
+      'Draft Exams',
+      'Visible Exams',
+      'Hidden Exams',
+      'Recent Exams (30d)',
+      'Weekly Exams (7d)',
+      'Avg Duration (min)',
+      'Avg Marks',
+      'Avg Questions',
+      'Publication Rate (%)',
+      'Visibility Rate (%)',
+      'Students Reached'
+    ]
+
+    const csvContent = [
+      headers.join(','),
+      ...examinerStats.map(examiner => [
+        `"${examiner.name || 'Unnamed'}"`,
+        `"${examiner.email || ''}"`,
+        `"${examiner.phone || ''}"`,
+        formatDate(examiner.joinDate),
+        formatDate(examiner.lastActivity),
+        examiner.totalExams,
+        examiner.publishedExams,
+        examiner.draftExams,
+        examiner.visibleExams,
+        examiner.hiddenExams,
+        examiner.recentExams,
+        examiner.weeklyExams,
+        examiner.avgDuration,
+        examiner.avgMarks,
+        examiner.avgQuestions,
+        examiner.publicationRate,
+        examiner.visibilityRate,
+        examiner.totalStudentsReached
+      ].join(','))
+    ].join('\n')
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const link = document.createElement('a')
+    const url = URL.createObjectURL(blob)
+    link.setAttribute('href', url)
+    link.setAttribute('download', `examiner-analytics-${new Date().toISOString().split('T')[0]}.csv`)
+    link.style.visibility = 'hidden'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+
+    toast({
+      title: "Export Successful",
+      description: "Examiner data has been exported to CSV",
+    })
+  }
+
   return (
     <div className="p-6 space-y-6 md:p-8">
       <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-6">
@@ -308,7 +427,7 @@ export default function UsersPage() {
         </div>
         <div className="flex flex-wrap gap-3">
           <Button 
-            className="bg-blue-600 hover:bg-blue-700"
+            className="bg-emerald-600 hover:bg-emerald-700"
             onClick={() => setShowAddUser(true)}
           >
             <UserPlus className="mr-2 h-4 w-4" /> Add New User
@@ -369,6 +488,46 @@ export default function UsersPage() {
                 </Select>
               </div>
             </div>
+            {activeTab === "examiners" && isSuper && (
+              <div className="flex flex-col sm:flex-row gap-4 mb-4">
+                <div className="flex gap-2">
+                  <div className="flex flex-col">
+                    <label className="text-sm font-medium text-gray-700 mb-1">Start Date</label>
+                    <Input
+                      type="date"
+                      value={examinerDateRange.startDate}
+                      onChange={(e) => setExaminerDateRange(prev => ({ ...prev, startDate: e.target.value }))}
+                      className="w-40"
+                    />
+                  </div>
+                  <div className="flex flex-col">
+                    <label className="text-sm font-medium text-gray-700 mb-1">End Date</label>
+                    <Input
+                      type="date"
+                      value={examinerDateRange.endDate}
+                      onChange={(e) => setExaminerDateRange(prev => ({ ...prev, endDate: e.target.value }))}
+                      className="w-40"
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2 self-end">
+                  <Button
+                    variant="outline"
+                    onClick={() => setExaminerDateRange({ startDate: "", endDate: "" })}
+                  >
+                    Clear Dates
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={exportExaminerData}
+                    disabled={examinerLoading || examinerStats.length === 0}
+                  >
+                    <Download className="mr-2 h-4 w-4" />
+                    Export Examiner Data
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -395,11 +554,18 @@ export default function UsersPage() {
                   <span className="hidden xs:inline">Inactive</span>
                   <span className="inline xs:hidden">Inactive</span>
                 </TabsTrigger>
+                {isSuper && (
+                  <TabsTrigger value="examiners" className="flex items-center whitespace-nowrap">
+                    <BarChart3 className="mr-1 h-4 w-4 sm:mr-2" />
+                    <span className="hidden xs:inline">Examiner Analytics</span>
+                    <span className="inline xs:hidden">Examiners</span>
+                  </TabsTrigger>
+                )}
               </TabsList>
             </div>
 
             {/* All Tabs share the same content, just filtered differently */}
-            {["all", "active", "pending", "inactive"].map((tab) => (
+            {["all", "active", "pending", "inactive", "examiners"].map((tab) => (
               <TabsContent key={tab} value={tab} className="m-0">
                 {loading ? (
                   <div className="flex items-center justify-center py-8">
@@ -411,30 +577,121 @@ export default function UsersPage() {
                     <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead className="w-[250px]">Name</TableHead>
-                        <TableHead>Email</TableHead>
-                        <TableHead>Role</TableHead>
-                        <TableHead>Institution</TableHead>
-                        <TableHead>Join Date</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        {activeTab === "examiners" ? (
+                          <>
+                            <TableHead className="w-[200px]">Name</TableHead>
+                            <TableHead>Email</TableHead>
+                            <TableHead className="text-right">Total Exams</TableHead>
+                            <TableHead className="text-right">Published</TableHead>
+                            <TableHead className="text-right">Publication Rate</TableHead>
+                            <TableHead>Last Activity</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                          </>
+                        ) : (
+                          <>
+                            <TableHead className="w-[250px]">Name</TableHead>
+                            <TableHead>Email</TableHead>
+                            <TableHead>Role</TableHead>
+                            <TableHead>Institution</TableHead>
+                            <TableHead>Join Date</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                          </>
+                        )}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredUsers
-                        .filter(user => tab === "all" || user.status === tab)
-                        .map((user) => (
-                          <TableRow key={user.id}>
-                            <TableCell className="font-medium">
-                              <div>
-                                <div className="font-medium">{user.name}</div>
-                                {user._count && user._count.students > 0 && (
-                                  <div className="text-xs text-muted-foreground">
-                                    {user._count.students} students
-                                  </div>
-                                )}
-                              </div>
+                      {activeTab === "examiners" ? (
+                        // Render examiner statistics
+                        examinerLoading ? (
+                          // Skeleton loading rows
+                          Array.from({ length: 5 }).map((_, index) => (
+                            <TableRow key={`skeleton-${index}`}>
+                              <TableCell>
+                                <div className="space-y-2">
+                                  <div className="h-4 bg-gray-200 rounded animate-pulse w-32"></div>
+                                  <div className="h-3 bg-gray-200 rounded animate-pulse w-48"></div>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="h-4 bg-gray-200 rounded animate-pulse w-40"></div>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="h-4 bg-gray-200 rounded animate-pulse w-12 ml-auto"></div>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="h-4 bg-gray-200 rounded animate-pulse w-12 ml-auto"></div>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="h-4 bg-gray-200 rounded animate-pulse w-12 ml-auto"></div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="h-4 bg-gray-200 rounded animate-pulse w-20"></div>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="h-8 bg-gray-200 rounded animate-pulse w-24 ml-auto"></div>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        ) : examinerStats.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                              No examiners found.
                             </TableCell>
+                          </TableRow>
+                        ) : (
+                          examinerStats.map((examiner) => {
+                            const activityStatus = getActivityStatus(examiner.lastActivity)
+                            return (
+                              <TableRow key={examiner.id}>
+                                <TableCell className="font-medium">
+                                  <div>
+                                    <div className="font-medium">{examiner.name || "Unnamed"}</div>
+                                    <div className="text-sm text-gray-500">{examiner.email}</div>
+                                  </div>
+                                </TableCell>
+                                <TableCell>{examiner.email}</TableCell>
+                                <TableCell className="text-right font-medium">
+                                  {examiner.totalExams}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  {examiner.publishedExams}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  {examiner.publicationRate}%
+                                </TableCell>
+                                <TableCell className="text-sm text-gray-500">
+                                  {formatDate(examiner.lastActivity)}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => window.open(`/admin/examiners`, '_blank')}
+                                  >
+                                    View Analytics
+                                  </Button>
+                                </TableCell>
+                              </TableRow>
+                            )
+                          })
+                        )
+                      ) : (
+                        // Render regular user data
+                        filteredUsers
+                          .filter(user => tab === "all" || user.status === tab)
+                          .map((user) => (
+                            <TableRow key={user.id}>
+                              <TableCell className="font-medium">
+                                <div>
+                                  <div className="font-medium">{user.name}</div>
+                                  {user._count && user._count.students > 0 && (
+                                    <div className="text-xs text-muted-foreground">
+                                      {user._count.students} students
+                                    </div>
+                                  )}
+                                </div>
+                              </TableCell>
                             <TableCell>{user.email}</TableCell>
                             <TableCell>{formatRole(user.role)}</TableCell>
                             <TableCell>
@@ -496,8 +753,9 @@ export default function UsersPage() {
                               </DropdownMenu>
                             </TableCell>
                           </TableRow>
-                        ))}
-                      {filteredUsers.filter(user => tab === "all" || user.status === tab).length === 0 && !loading && (
+                        ))
+                      )}
+                      {activeTab !== "examiners" && filteredUsers.filter(user => tab === "all" || user.status === tab).length === 0 && !loading && (
                         <TableRow>
                           <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                             No users found matching your criteria
