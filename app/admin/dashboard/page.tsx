@@ -390,39 +390,43 @@ export default function AdminDashboard() {
 
       {/* Statistics Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-        <Card className="shadow-sm">
-          <CardHeader className="pb-2 px-4 pt-4">
-            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Users</CardTitle>
-          </CardHeader>
-          <CardContent className="pb-4 px-4">
-            <div className="flex items-center justify-between">
-              <div className="text-2xl font-bold">
-                {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.totalUsers.toLocaleString()}
+        {isSuper && (
+          <Card className="shadow-sm">
+            <CardHeader className="pb-2 px-4 pt-4">
+              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Users</CardTitle>
+            </CardHeader>
+            <CardContent className="pb-4 px-4">
+              <div className="flex items-center justify-between">
+                <div className="text-2xl font-bold">
+                  {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.totalUsers.toLocaleString()}
+                </div>
+                <Users className="h-4 w-4 text-blue-600 flex-shrink-0" />
               </div>
-              <Users className="h-4 w-4 text-blue-600 flex-shrink-0" />
-            </div>
-            <p className="text-xs text-muted-foreground mt-1 truncate">
-              {!loading && <><span className="text-green-600">+{stats.newUsersThisWeek}</span> this week</>}
-            </p>
-          </CardContent>
-        </Card>
+              <p className="text-xs text-muted-foreground mt-1 truncate">
+                {!loading && <><span className="text-green-600">+{stats.newUsersThisWeek}</span> this week</>}
+              </p>
+            </CardContent>
+          </Card>
+        )}
         
-        <Card className="shadow-sm">
-          <CardHeader className="pb-2 px-4 pt-4">
-            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Institutions</CardTitle>
-          </CardHeader>
-          <CardContent className="pb-4 px-4">
-            <div className="flex items-center justify-between">
-              <div className="text-2xl font-bold">
-                {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.totalInstitutions.toLocaleString()}
+        {isSuper && (
+          <Card className="shadow-sm">
+            <CardHeader className="pb-2 px-4 pt-4">
+              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Institutions</CardTitle>
+            </CardHeader>
+            <CardContent className="pb-4 px-4">
+              <div className="flex items-center justify-between">
+                <div className="text-2xl font-bold">
+                  {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.totalInstitutions.toLocaleString()}
+                </div>
+                <Building2 className="h-4 w-4 text-emerald-600 flex-shrink-0" />
               </div>
-              <Building2 className="h-4 w-4 text-emerald-600 flex-shrink-0" />
-            </div>
-            <p className="text-xs text-muted-foreground mt-1 truncate">
-              {!loading && <><span className="text-green-600">+{stats.recentInstitutions}</span> this month</>}
-            </p>
-          </CardContent>
-        </Card>
+              <p className="text-xs text-muted-foreground mt-1 truncate">
+                {!loading && <><span className="text-green-600">+{stats.recentInstitutions}</span> this month</>}
+              </p>
+            </CardContent>
+          </Card>
+        )}
         
         <Card className="shadow-sm">
           <CardHeader className="pb-2 px-4 pt-4">
@@ -441,39 +445,43 @@ export default function AdminDashboard() {
           </CardContent>
         </Card>
         
-        <Card className="shadow-sm">
-          <CardHeader className="pb-2 px-4 pt-4">
-            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Active Students</CardTitle>
-          </CardHeader>
-          <CardContent className="pb-4 px-4">
-            <div className="flex items-center justify-between">
-              <div className="text-2xl font-bold">
-                {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.activeStudents.toLocaleString()}
+        {isSuper && (
+          <Card className="shadow-sm">
+            <CardHeader className="pb-2 px-4 pt-4">
+              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Active Students</CardTitle>
+            </CardHeader>
+            <CardContent className="pb-4 px-4">
+              <div className="flex items-center justify-between">
+                <div className="text-2xl font-bold">
+                  {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.activeStudents.toLocaleString()}
+                </div>
+                <School className="h-4 w-4 text-orange-600 flex-shrink-0" />
               </div>
-              <School className="h-4 w-4 text-orange-600 flex-shrink-0" />
-            </div>
-            <p className="text-xs text-muted-foreground mt-1 truncate">
-              {!loading && <><span className="text-green-600">+{stats.newStudentsThisMonth}</span> this month</>}
-            </p>
-          </CardContent>
-        </Card>
+              <p className="text-xs text-muted-foreground mt-1 truncate">
+                {!loading && <><span className="text-green-600">+{stats.newStudentsThisMonth}</span> this month</>}
+              </p>
+            </CardContent>
+          </Card>
+        )}
         
-        <Card className="shadow-sm">
-          <CardHeader className="pb-2 px-4 pt-4">
-            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Pending Approvals</CardTitle>
-          </CardHeader>
-          <CardContent className="pb-4 px-4">
-            <div className="flex items-center justify-between">
-              <div className="text-2xl font-bold">
-                {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.pendingApprovals.toLocaleString()}
+        {isSuper && (
+          <Card className="shadow-sm">
+            <CardHeader className="pb-2 px-4 pt-4">
+              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Pending Approvals</CardTitle>
+            </CardHeader>
+            <CardContent className="pb-4 px-4">
+              <div className="flex items-center justify-between">
+                <div className="text-2xl font-bold">
+                  {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.pendingApprovals.toLocaleString()}
+                </div>
+                <AlertCircle className="h-4 w-4 text-amber-600 flex-shrink-0" />
               </div>
-              <AlertCircle className="h-4 w-4 text-amber-600 flex-shrink-0" />
-            </div>
-            <p className="text-xs text-muted-foreground mt-1 truncate">
-              {!loading && (stats.pendingApprovals > 0 ? 'Requires your attention' : 'All caught up!')}
-            </p>
-          </CardContent>
-        </Card>
+              <p className="text-xs text-muted-foreground mt-1 truncate">
+                {!loading && (stats.pendingApprovals > 0 ? 'Requires your attention' : 'All caught up!')}
+              </p>
+            </CardContent>
+          </Card>
+        )}
         
         {isSuper && (
           <Card className="shadow-sm">
@@ -553,20 +561,22 @@ export default function AdminDashboard() {
           </CardContent>
         </Card>
         
-        <Card className="shadow-sm">
-          <CardHeader className="pb-2 px-4 pt-4">
-            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Revenue</CardTitle>
-          </CardHeader>
-          <CardContent className="pb-4 px-4">
-            <div className="flex items-center justify-between">
-              <div className="text-2xl font-bold">{formatCurrency(stats.totalRevenue)}</div>
-              <DollarSign className="h-4 w-4 text-green-600 flex-shrink-0" />
-            </div>
-            <p className="text-xs text-muted-foreground mt-1 truncate">
-              <span className="text-green-600">+{stats.revenueGrowth}%</span> from last month
-            </p>
-          </CardContent>
-        </Card>
+        {isSuper && (
+          <Card className="shadow-sm">
+            <CardHeader className="pb-2 px-4 pt-4">
+              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Revenue</CardTitle>
+            </CardHeader>
+            <CardContent className="pb-4 px-4">
+              <div className="flex items-center justify-between">
+                <div className="text-2xl font-bold">{formatCurrency(stats.totalRevenue)}</div>
+                <DollarSign className="h-4 w-4 text-green-600 flex-shrink-0" />
+              </div>
+              <p className="text-xs text-muted-foreground mt-1 truncate">
+                <span className="text-green-600">+{stats.revenueGrowth}%</span> from last month
+              </p>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Quick Actions */}
@@ -598,36 +608,38 @@ export default function AdminDashboard() {
       </Card>
       
       {/* Admin Actions */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Administration</CardTitle>
-          <CardDescription>Manage users and institutions</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Button variant="outline">
-            <UserPlus className="mr-2 h-4 w-4 text-emerald-700" /> Add Institution
-          </Button>
-          <Button variant="outline">
-            <Users className="mr-2 h-4 w-4 text-emerald-700" /> Manage Users
-          </Button>
-          <Button variant="outline">
-            <Building2 className="mr-2 h-4 w-4 text-emerald-700" /> View Institutions
-          </Button>
-          <Button variant="outline">
-            <Database className="mr-2 h-4 w-4 text-emerald-700" /> View Logs
-          </Button>
-          <Button variant="outline">
-            <Settings className="mr-2 h-4 w-4 text-emerald-700" /> System Settings
-          </Button>
-        </CardContent>
-      </Card>
+      {isSuper && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Administration</CardTitle>
+            <CardDescription>Manage users and institutions</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            <Button variant="outline">
+              <UserPlus className="mr-2 h-4 w-4 text-emerald-700" /> Add Institution
+            </Button>
+            <Button variant="outline">
+              <Users className="mr-2 h-4 w-4 text-emerald-700" /> Manage Users
+            </Button>
+            <Button variant="outline">
+              <Building2 className="mr-2 h-4 w-4 text-emerald-700" /> View Institutions
+            </Button>
+            <Button variant="outline">
+              <Database className="mr-2 h-4 w-4 text-emerald-700" /> View Logs
+            </Button>
+            <Button variant="outline">
+              <Settings className="mr-2 h-4 w-4 text-emerald-700" /> System Settings
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       <Tabs defaultValue="exams" className="space-y-6">
         <TabsList>
           <TabsTrigger value="exams">Recent Exams</TabsTrigger>
-          <TabsTrigger value="activities">System Activities</TabsTrigger>
-          <TabsTrigger value="payments">Payment History</TabsTrigger>
-          <TabsTrigger value="users">Recent Users</TabsTrigger>
+          {isSuper && <TabsTrigger value="activities">System Activities</TabsTrigger>}
+          {isSuper && <TabsTrigger value="payments">Payment History</TabsTrigger>}
+          {isSuper && <TabsTrigger value="users">Recent Users</TabsTrigger>}
         </TabsList>
         
         {/* Recent Exams Tab */}
@@ -745,7 +757,8 @@ export default function AdminDashboard() {
         </TabsContent>
         
         {/* System Activities Tab */}
-        <TabsContent value="activities" className="space-y-6">
+        {isSuper && (
+          <TabsContent value="activities" className="space-y-6">
           <Card>
             <CardHeader className="pb-3">
               <CardTitle>Recent System Activities</CardTitle>
@@ -862,9 +875,11 @@ export default function AdminDashboard() {
             </Card>
           </div>
         </TabsContent>
+        )}
         
         {/* Payments Tab */}
-        <TabsContent value="payments" className="space-y-6">
+        {isSuper && (
+          <TabsContent value="payments" className="space-y-6">
           <Card>
             <CardHeader className="pb-3">
               <CardTitle>Recent Payments</CardTitle>
@@ -922,9 +937,11 @@ export default function AdminDashboard() {
             </CardContent>
           </Card>
         </TabsContent>
+        )}
         
         {/* Users Tab */}
-        <TabsContent value="users" className="space-y-6">
+        {isSuper && (
+          <TabsContent value="users" className="space-y-6">
           <Card>
             <CardHeader className="pb-3">
               <CardTitle>Recent Users</CardTitle>
@@ -1034,6 +1051,7 @@ export default function AdminDashboard() {
             </Card>
           </div>
         </TabsContent>
+        )}
       </Tabs>
     </div>
   )

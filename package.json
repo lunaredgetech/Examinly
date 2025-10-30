@@ -9,7 +9,14 @@
     "create:admin": "node create_admin.cjs",
     "lint": "next lint",
     "start": "next start",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "db:backup": "node scripts/backup.js backup",
+    "db:backup:compressed": "node scripts/backup.js backup:compressed",
+    "db:backup:custom": "node scripts/backup.js backup:custom",
+    "db:restore": "node scripts/backup.js restore",
+    "db:list": "node scripts/backup.js list",
+    "db:cleanup": "node scripts/backup.js cleanup",
+    "db:full": "node scripts/backup.js full"
   },
   "dependencies": {
     "@ant-design/cssinjs": "^1.24.0",
@@ -58,6 +65,7 @@
     "clsx": "^2.1.1",
     "cmdk": "1.0.4",
     "date-fns": "4.1.0",
+    "dotenv": "^17.2.3",
     "embla-carousel-react": "8.5.1",
     "framer-motion": "latest",
     "geist": "^1.3.1",

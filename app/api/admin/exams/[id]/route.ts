@@ -35,7 +35,11 @@ export async function GET(
     }
 
     const exam = await prisma.exam.findUnique({
-      where: { id: params.id },
+      where: { 
+        id: params.id,
+        // Filter by creator for examiners - they can only access exams they created
+        ...(session.user.role === "EXAMINER" && { creatorId: session.user.id })
+      },
       include: {
         creator: {
           select: {
@@ -146,13 +150,17 @@ export async function PUT(
       sampleQuestion: updateData.questions?.[0] ?? null,
     })
 
-    // Check if exam exists
+    // Check if exam exists and user has permission to access it
     const existingExam = await prisma.exam.findUnique({
-      where: { id: params.id },
+      where: { 
+        id: params.id,
+        // Filter by creator for examiners - they can only access exams they created
+        ...(session.user.role === "EXAMINER" && { creatorId: session.user.id })
+      },
     })
 
     if (!existingExam) {
-      return NextResponse.json({ error: "Exam not found" }, { status: 404 })
+      return NextResponse.json({ error: "Exam not found or access denied" }, { status: 404 })
     }
 
     // Validate that pass marks don't exceed total marks
@@ -337,9 +345,13 @@ export async function DELETE(
       return NextResponse.json({ error: "Permission denied. Only administrators and examiners can delete exams." }, { status: 403 })
     }
 
-    // Check if exam exists
+    // Check if exam exists and user has permission to access it
     const existingExam = await prisma.exam.findUnique({
-      where: { id: params.id },
+      where: { 
+        id: params.id,
+        // Filter by creator for examiners - they can only access exams they created
+        ...(session.user.role === "EXAMINER" && { creatorId: session.user.id })
+      },
       include: {
         _count: {
           select: {

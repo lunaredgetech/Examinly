@@ -79,6 +79,11 @@ export async function GET(request: NextRequest) {
     if (courseId) where.courseId = courseId
     if (classId) where.classId = classId
     if (isPublished !== null) where.isPublished = isPublished === 'true'
+    
+    // Filter exams by creator for examiners - they should only see exams they created
+    if (session.user.role === "EXAMINER") {
+      where.creatorId = session.user.id
+    }
 
     const exams = await prisma.exam.findMany({
       where,

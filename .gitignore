@@ -19,6 +19,13 @@ yarn-error.log*
 # env files
 .env*
 
+# database backups (SECURITY: Never commit database dumps!)
+backups/
+*.backup
+*.sql
+*.sql.gz
+*.dump
+
 # vercel
 .vercel
 
