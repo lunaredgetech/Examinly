@@ -31,7 +31,10 @@ export async function GET(
       where: { id: params.id },
       include: {
         courses: {
-          orderBy: { name: 'asc' }
+          orderBy: { course: { name: 'asc' } },
+          include: {
+            course: true
+          }
         },
         classes: {
           select: {
@@ -43,7 +46,6 @@ export async function GET(
           select: {
             courses: true,
             classes: true,
-            exams: true,
           }
         }
       }
@@ -119,13 +121,15 @@ export async function PUT(
       data: updateData,
       include: {
         courses: {
-          orderBy: { name: 'asc' }
+          orderBy: { course: { name: 'asc' } },
+          include: {
+            course: true
+          }
         },
         _count: {
           select: {
             courses: true,
             classes: true,
-            exams: true,
           }
         }
       }
@@ -169,7 +173,6 @@ export async function DELETE(
           select: {
             courses: true,
             classes: true,
-            exams: true,
           }
         }
       }
@@ -180,9 +183,9 @@ export async function DELETE(
     }
 
     // Check if grade has associated data
-    if (existingGrade._count.courses > 0 || existingGrade._count.classes > 0 || existingGrade._count.exams > 0) {
+    if (existingGrade._count.courses > 0 || existingGrade._count.classes > 0) {
       return NextResponse.json({ 
-        error: "Cannot delete grade that has associated courses, classes, or exams" 
+        error: "Cannot delete grade that has associated courses or classes" 
       }, { status: 400 })
     }
 

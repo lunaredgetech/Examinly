@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react"
 import { useRouter } from 'next/navigation'
+import { useSession } from "next-auth/react"
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -230,6 +231,7 @@ const questionTypes = [
 
 export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExamBuilderProps) {
   const router = useRouter()
+  const { data: session } = useSession()
   const [currentStep, setCurrentStep] = useState(1)
   const [grades, setGrades] = useState<Grade[]>([])
   const [courses, setCourses] = useState<Course[]>([])
@@ -891,12 +893,12 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Publishing...
+                {session?.user?.role === "EXAMINER" ? "Submitting..." : "Publishing..."}
               </>
             ) : (
               <>
                 <Check className="h-4 w-4 mr-2" />
-                Publish Exam
+                {session?.user?.role === "EXAMINER" ? "Submit Exam" : "Publish Exam"}
               </>
             )}
           </Button>
@@ -1012,7 +1014,7 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
         {currentStep === totalSteps ? (
           <Button onClick={handlePublish} disabled={loading}>
             <Check className="h-4 w-4 mr-2" />
-            Publish
+            {session?.user?.role === "EXAMINER" ? "Submit" : "Publish"}
           </Button>
         ) : (
           <Button onClick={() => setCurrentStep(Math.min(totalSteps, currentStep + 1))}>

@@ -591,27 +591,85 @@ export default function ExamsPage() {
   const ExamsSkeleton = () => (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
       {[...Array(6)].map((_, i) => (
-        <Card key={i} className="p-6">
-          <div className="flex justify-between items-start mb-4">
-            <div className="space-y-2 flex-1">
-              <Skeleton className="h-6 w-3/4" />
-              <div className="flex items-center space-x-2">
-                <Skeleton className="h-4 w-16" />
-                <Skeleton className="h-4 w-20" />
+        <Card key={i} className="relative hover:shadow-md transition-shadow">
+          <CardHeader className="pb-4">
+            <div className="flex justify-between items-start">
+              <div className="space-y-2 flex-1 mr-2">
+                <Skeleton className="h-6 w-3/4" />
+                <div className="flex items-center space-x-2 flex-wrap gap-1">
+                  <Skeleton className="h-5 w-12" />
+                  <Skeleton className="h-5 w-16" />
+                </div>
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm">
+                    <Settings className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem>
+                    <Edit3 className="h-4 w-4 mr-2" />
+                    Edit Exam
+                  </DropdownMenuItem>
+                  <DropdownMenuItem>
+                    <Eye className="h-4 w-4 mr-2" />
+                    Preview
+                  </DropdownMenuItem>
+                  <DropdownMenuItem>
+                    <Copy className="h-4 w-4 mr-2" />
+                    Duplicate
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-destructive">
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </CardHeader>
+
+          <CardContent className="space-y-4">
+            <div className="space-y-2 text-sm">
+              <div className="flex items-center text-muted-foreground">
+                <BookOpen className="h-4 w-4 mr-2" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+              <div className="flex items-center text-muted-foreground">
+                <Users className="h-4 w-4 mr-2" />
+                <Skeleton className="h-4 w-24" />
+              </div>
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-2/3" />
+            </div>
+
+            <div className="grid grid-cols-3 gap-4 pt-4 border-t text-center">
+              <div className="space-y-2">
+                <Clock className="h-4 w-4 mx-auto text-muted-foreground" />
+                <Skeleton className="h-4 w-8 mx-auto" />
+                <div className="text-xs text-muted-foreground">Duration</div>
+              </div>
+              <div className="space-y-2">
+                <Target className="h-4 w-4 mx-auto text-muted-foreground" />
+                <Skeleton className="h-4 w-12 mx-auto" />
+                <div className="text-xs text-muted-foreground">Pass/Total</div>
+              </div>
+              <div className="space-y-2">
+                <FileText className="h-4 w-4 mx-auto text-muted-foreground" />
+                <Skeleton className="h-4 w-6 mx-auto" />
+                <div className="text-xs text-muted-foreground">Questions</div>
               </div>
             </div>
-            <Skeleton className="h-8 w-8" />
-          </div>
-          <Skeleton className="h-4 w-full mb-2" />
-          <Skeleton className="h-4 w-2/3 mb-4" />
-          <div className="grid grid-cols-3 gap-4 pt-4 border-t">
-            {[...Array(3)].map((_, j) => (
-              <div key={j} className="text-center space-y-2">
-                <Skeleton className="h-4 w-4 mx-auto" />
-                <Skeleton className="h-4 w-8 mx-auto" />
-              </div>
-            ))}
-          </div>
+          </CardContent>
+
+          {i % 3 === 0 && ( // Show draft button on some cards to match real structure
+            <CardFooter className="border-t pt-4">
+              <Skeleton className="h-10 w-full" />
+            </CardFooter>
+          )}
         </Card>
       ))}
     </div>
@@ -619,22 +677,36 @@ export default function ExamsPage() {
 
   const LoadingSkeleton = () => (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <Skeleton className="h-8 w-48 mb-2" />
-          <Skeleton className="h-4 w-64" />
+      <div className="flex flex-col space-y-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
+          <div>
+            <Skeleton className="h-8 w-48 mb-2" />
+            <Skeleton className="h-4 w-64" />
+          </div>
+          <div className="flex space-x-2">
+            <Skeleton className="h-10 w-48" />
+            <Skeleton className="h-10 w-32" />
+          </div>
         </div>
-        <Skeleton className="h-10 w-32" />
+
+        {/* Tabs */}
+        <div className="flex space-x-1">
+          <Skeleton className="h-10 w-32" />
+          <Skeleton className="h-10 w-36" />
+          <Skeleton className="h-10 w-28" />
+        </div>
+
+        {/* Filters */}
+        <div className="flex flex-col sm:flex-row gap-4">
+          <Skeleton className="h-10 flex-1" />
+          <Skeleton className="h-10 w-48" />
+          <Skeleton className="h-10 w-48" />
+          <Skeleton className="h-10 w-32" />
+        </div>
+
+        <ExamsSkeleton />
       </div>
-      
-      <div className="flex flex-col sm:flex-row gap-4">
-        <Skeleton className="h-10 flex-1" />
-        <Skeleton className="h-10 w-48" />
-        <Skeleton className="h-10 w-48" />
-        <Skeleton className="h-10 w-32" />
-      </div>
-      
-      <ExamsSkeleton />
     </div>
   )
 

@@ -28,17 +28,27 @@ export async function GET(
       return NextResponse.json({ error: "Grade not found" }, { status: 404 })
     }
 
-    const courses = await prisma.course.findMany({
+    const courses = await prisma.courseGrade.findMany({
       where: { gradeId: params.id },
-      orderBy: { name: 'asc' },
+      orderBy: { course: { name: 'asc' } },
       include: {
-        _count: {
-          select: {
-            exams: true,
+        course: {
+          include: {
+            _count: {
+              select: {
+                exams: true,
+              }
+            }
           }
         }
       }
     })
+
+    // Transform the response to match expected format
+    const transformedCourses = courses.map(cg => ({
+      ...cg.course,
+      _count: cg.course._count
+    }))
 
     return NextResponse.json({ 
       grade: {
@@ -47,7 +57,7 @@ export async function GET(
         level: grade.level,
         curriculum: grade.curriculum,
       },
-      courses 
+      courses: transformedCourses
     })
   } catch (error) {
     console.error("Error fetching courses for grade:", error)

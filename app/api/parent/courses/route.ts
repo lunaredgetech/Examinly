@@ -33,22 +33,37 @@ export async function GET(request: NextRequest) {
     const gradeIds = childrenWithResolved.map(c => c.resolvedGradeId).filter(Boolean) as string[]
 
     // Fetch courses that belong to any of the resolved grades
-    const courses = await prisma.course.findMany({
+    const courseGrades = await prisma.courseGrade.findMany({
       where: {
         gradeId: { in: gradeIds }
       },
-      orderBy: { name: 'asc' },
-      select: {
-        id: true,
-        name: true,
-        code: true,
-        description: true,
-        color: true,
-        gradeId: true,
-        grade: { select: { id: true, name: true } },
-        createdAt: true,
+      orderBy: { course: { name: 'asc' } },
+      include: {
+        course: {
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            description: true,
+            color: true,
+            createdAt: true,
+          }
+        },
+        grade: {
+          select: {
+            id: true,
+            name: true
+          }
+        }
       }
     })
+
+    // Transform to match expected format
+    const courses = courseGrades.map(cg => ({
+      ...cg.course,
+      gradeId: cg.gradeId,
+      grade: cg.grade
+    }))
 
     return NextResponse.json({ children: childrenWithResolved, courses })
   } catch (err) {
