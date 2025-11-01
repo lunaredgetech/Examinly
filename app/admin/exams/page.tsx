@@ -22,6 +22,7 @@ import {
   Target,
   BookOpen,
   Users,
+  User,
   GraduationCap,
   PlusCircle,
   MinusCircle,
@@ -901,6 +902,10 @@ export default function ExamsPage() {
                             {exam.class.name} ({exam.class.level})
                           </div>
                         )}
+                        <div className="flex items-center text-muted-foreground">
+                          <User className="h-4 w-4 mr-2" />
+                          Author: {exam.creator.name}
+                        </div>
                         {exam.description && (
                           <p className="text-muted-foreground line-clamp-2">
                             {exam.description}

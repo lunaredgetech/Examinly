@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Plus, Edit, Trash2, BookOpen, Users, FileText, GraduationCap } from 'lucide-react'
+import { Plus, Edit, Trash2, BookOpen, Users, FileText, GraduationCap, Eye } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -32,6 +32,8 @@ interface Grade {
   curriculum: string
   description?: string
   courses: { id: string; name: string; code: string }[]
+  classes: { id: string; name: string }[]
+  exams: { id: string; title: string; subject: string; createdAt: string }[]
   _count: {
     courses: number
     classes: number
@@ -51,7 +53,10 @@ export function GradesList() {
   const [loading, setLoading] = useState(true)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
+  const [isViewModalOpen, setIsViewModalOpen] = useState(false)
   const [selectedGrade, setSelectedGrade] = useState<Grade | null>(null)
+  const [viewGradeDetails, setViewGradeDetails] = useState<Grade | null>(null)
+  const [loadingDetails, setLoadingDetails] = useState(false)
   const [formData, setFormData] = useState<GradeFormData>({
     name: '',
     curriculum: 'CBC',
@@ -165,6 +170,34 @@ export function GradesList() {
       description: '',
     })
     setSelectedGrade(null)
+  }
+
+  const openViewModal = async (grade: Grade) => {
+    setSelectedGrade(grade)
+    setLoadingDetails(true)
+    setIsViewModalOpen(true)
+    
+    try {
+      const response = await fetch(`/api/admin/grades/${grade.id}`)
+      if (response.ok) {
+        const data = await response.json()
+        setViewGradeDetails(data.grade)
+      } else {
+        toast({
+          title: 'Error',
+          description: 'Failed to fetch grade details',
+          variant: 'destructive',
+        })
+      }
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to fetch grade details',
+        variant: 'destructive',
+      })
+    } finally {
+      setLoadingDetails(false)
+    }
   }
 
   const openEditModal = (grade: Grade) => {
@@ -362,6 +395,115 @@ export function GradesList() {
         </DialogContent>
       </Dialog>
 
+      {/* View Details Modal */}
+      <Dialog open={isViewModalOpen} onOpenChange={setIsViewModalOpen}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center">
+                <GraduationCap className="h-5 w-5 text-white" />
+              </div>
+              {selectedGrade?.name} - Details
+            </DialogTitle>
+          </DialogHeader>
+          
+          {loadingDetails ? (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {[...Array(3)].map((_, i) => (
+                  <div key={i} className="space-y-3">
+                    <Skeleton className="h-6 w-24" />
+                    <div className="space-y-2">
+                      {[...Array(3)].map((_, j) => (
+                        <Skeleton key={j} className="h-4 w-full" />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : viewGradeDetails ? (
+            <div className="space-y-6">
+              {/* Courses Section */}
+              <div>
+                <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                  <BookOpen className="h-5 w-5 text-blue-600" />
+                  Courses ({viewGradeDetails.courses.length})
+                </h3>
+                {viewGradeDetails.courses.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {viewGradeDetails.courses.map((course) => (
+                      <div
+                        key={course.id}
+                        className="p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-950/30 cursor-pointer transition-colors"
+                        onClick={() => window.open(`/admin/courses`, '_blank')}
+                      >
+                        <div className="font-medium text-blue-900 dark:text-blue-100">{course.name}</div>
+                        <div className="text-sm text-blue-700 dark:text-blue-300">{course.code}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">No courses assigned to this grade.</p>
+                )}
+              </div>
+
+              {/* Classes Section */}
+              <div>
+                <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                  <Users className="h-5 w-5 text-green-600" />
+                  Classes ({viewGradeDetails.classes.length})
+                </h3>
+                {viewGradeDetails.classes.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {viewGradeDetails.classes.map((classItem) => (
+                      <div
+                        key={classItem.id}
+                        className="p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg hover:bg-green-100 dark:hover:bg-green-950/30 cursor-pointer transition-colors"
+                        onClick={() => window.open(`/admin/classes`, '_blank')}
+                      >
+                        <div className="font-medium text-green-900 dark:text-green-100">{classItem.name}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">No classes in this grade.</p>
+                )}
+              </div>
+
+              {/* Exams Section */}
+              <div>
+                <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                  <FileText className="h-5 w-5 text-purple-600" />
+                  Exams ({viewGradeDetails.exams.length})
+                </h3>
+                {viewGradeDetails.exams.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {viewGradeDetails.exams.map((exam) => (
+                      <div
+                        key={exam.id}
+                        className="p-3 bg-purple-50 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-800 rounded-lg hover:bg-purple-100 dark:hover:bg-purple-950/30 cursor-pointer transition-colors"
+                        onClick={() => window.open(`/admin/exams`, '_blank')}
+                      >
+                        <div className="font-medium text-purple-900 dark:text-purple-100">{exam.title}</div>
+                        <div className="text-sm text-purple-700 dark:text-purple-300">{exam.subject}</div>
+                        <div className="text-xs text-purple-600 dark:text-purple-400 mt-1">
+                          {new Date(exam.createdAt).toLocaleDateString()}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">No exams in this grade.</p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="text-muted-foreground">Failed to load grade details.</p>
+          )}
+        </DialogContent>
+      </Dialog>
+
       {/* Grades Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 scroll-smooth overflow-y-auto">
         {grades.map((grade) => (
@@ -384,6 +526,15 @@ export function GradesList() {
                   </div>
                 </div>
                 <div className="flex space-x-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openViewModal(grade)}
+                    className="h-8 w-8 p-0"
+                    aria-label={`View details for ${grade.name}`}
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="sm"

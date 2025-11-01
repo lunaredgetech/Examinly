@@ -55,7 +55,30 @@ export async function GET(
       return NextResponse.json({ error: "Grade not found" }, { status: 404 })
     }
 
-    return NextResponse.json({ grade })
+    // Get exams for this grade (exams are associated with classes)
+    const exams = await prisma.exam.findMany({
+      where: {
+        class: {
+          gradeId: params.id
+        }
+      },
+      select: {
+        id: true,
+        title: true,
+        subject: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'desc' }
+    })
+
+    // Transform the response to flatten courses array and include exams
+    const transformedGrade = {
+      ...grade,
+      courses: grade.courses.map(cg => cg.course),
+      exams: exams
+    }
+
+    return NextResponse.json({ grade: transformedGrade })
   } catch (error) {
     console.error("Error fetching grade:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
