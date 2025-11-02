@@ -10,10 +10,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Slider } from '@/components/ui/slider'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Separator } from '@/components/ui/separator'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { 
   Plus, Minus, Upload, Image, Video, Mic, FileText, 
   Settings, Eye, Save, X, Clock, Target, Tag, HelpCircle,
@@ -461,10 +461,13 @@ export function QuestionBuilderModal({
     explanation: ''
   })
 
-  const [currentTab, setCurrentTab] = useState('basic')
   const [questionMediaExpanded, setQuestionMediaExpanded] = useState(false)
   const [previewMode, setPreviewMode] = useState(false)
   const [selectOpen, setSelectOpen] = useState(false)
+  // Collapsible section states - collapsed by default
+  const [contentCollapsed, setContentCollapsed] = useState(true)
+  const [feedbackCollapsed, setFeedbackCollapsed] = useState(true)
+  const [settingsCollapsed, setSettingsCollapsed] = useState(true)
   // Local UI model for multiple choice options with stable ids to avoid input remounts
   const [contentOptions, setContentOptions] = useState<AnswerOption[]>([])
   const [contentCorrectId, setContentCorrectId] = useState<string | null>(null)
@@ -529,7 +532,6 @@ export function QuestionBuilderModal({
       setContentCorrectId(null)
     }
 
-    setCurrentTab('basic')
     setPreviewMode(false)
   }, [question, isOpen])
 
@@ -775,12 +777,6 @@ export function QuestionBuilderModal({
       feedback: { ...prev.feedback!, ...updates }
     }))
   }
-
-  useEffect(() => {
-    if (!showContentTab && currentTab === 'content') {
-      setCurrentTab('answers')
-    }
-  }, [showContentTab, currentTab])
 
   // Question type specific content builders
   const MultipleChoiceBuilder = () => {
@@ -1287,17 +1283,7 @@ export function QuestionBuilderModal({
             </DialogDescription>
           </DialogHeader>
 
-          <Tabs value={currentTab} onValueChange={setCurrentTab} className="overflow-hidden">
-          <TabsList className={`grid w-full ${showContentTab ? 'grid-cols-5' : 'grid-cols-4'}`}>
-            <TabsTrigger value="basic">Basic</TabsTrigger>
-            {showContentTab && <TabsTrigger value="content">Content</TabsTrigger>}
-            <TabsTrigger value="answers">Answers</TabsTrigger>
-            <TabsTrigger value="feedback">Feedback</TabsTrigger>
-            <TabsTrigger value="settings">Settings</TabsTrigger>
-          </TabsList>
-
-          <div className={"flex-1 min-h-0 overflow-y-auto mt-4" + (selectOpen ? ' pb-32' : '')}>
-            <TabsContent value="basic" className="mt-0 space-y-4">
+          <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <Label>Question Type</Label>
@@ -1422,28 +1408,33 @@ export function QuestionBuilderModal({
                   />
                 </div>
               </div>
-            </TabsContent>
 
-            {showContentTab && (
-              <TabsContent value="content" className="mt-0">
-                <Card className="min-h-0">
-                  <CardHeader>
-                    <CardTitle className="flex items-center space-x-2">
-                      <div className="flex items-center space-x-2">
-                        {questionTypes.find(t => t.type === formData.type)?.icon}
-                        <span>{questionTypes.find(t => t.type === formData.type)?.name} Builder</span>
-                      </div>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    {renderQuestionBuilder()}
-                  </CardContent>
-                </Card>
-              </TabsContent>
-            )}
+              {/* Content Section */}
+              {showContentTab && (
+                <Collapsible open={!contentCollapsed} onOpenChange={(open) => setContentCollapsed(!open)}>
+                  <Card className="min-h-0">
+                    <CollapsibleTrigger asChild>
+                      <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
+                        <CardTitle className="flex items-center justify-between">
+                          <div className="flex items-center space-x-2">
+                            {questionTypes.find(t => t.type === formData.type)?.icon}
+                            <span>Content</span>
+                          </div>
+                          {contentCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+                        </CardTitle>
+                      </CardHeader>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <CardContent className="space-y-4">
+                        {renderQuestionBuilder()}
+                      </CardContent>
+                    </CollapsibleContent>
+                  </Card>
+                </Collapsible>
+              )}
 
-              <TabsContent value="answers" className="mt-0">
-                <Card>
+              {/* Answers Section */}
+              <Card>
                   <CardHeader>
                     <CardTitle>Answers</CardTitle>
                     <DialogDescription>
@@ -1778,123 +1769,144 @@ export function QuestionBuilderModal({
                     )}
                   </CardContent>
                 </Card>
-              </TabsContent>
 
-            <TabsContent value="feedback" className="mt-0 space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Answer Feedback</CardTitle>
-                  <DialogDescription>
-                    Provide feedback to students based on their answers
-                  </DialogDescription>
-                </CardHeader>
-                <CardContent className="space-y-4 max-h-[40vh] overflow-y-auto pr-2">
-                  <div>
-                    <Label>Correct Answer Feedback</Label>
-                    <Textarea
-                      value={formData.feedback?.correct || ''}
-                      onChange={(e) => updateFeedback({ correct: e.target.value })}
-                      placeholder="Feedback when the answer is correct..."
-                      rows={2}
-                    />
-                  </div>
+              {/* Feedback Section */}
+              <Collapsible open={!feedbackCollapsed} onOpenChange={(open) => setFeedbackCollapsed(!open)}>
+                <Card>
+                  <CollapsibleTrigger asChild>
+                    <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
+                      <CardTitle className="flex items-center justify-between">
+                        Answer Feedback
+                        {feedbackCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+                      </CardTitle>
+                      <DialogDescription>
+                        Provide feedback to students based on their answers
+                      </DialogDescription>
+                    </CardHeader>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <CardContent className="space-y-4 max-h-[40vh] overflow-y-auto pr-2">
+                      <div>
+                        <Label>Correct Answer Feedback</Label>
+                        <Textarea
+                          value={formData.feedback?.correct || ''}
+                          onChange={(e) => updateFeedback({ correct: e.target.value })}
+                          placeholder="Feedback when the answer is correct..."
+                          rows={2}
+                        />
+                      </div>
 
-                  <div>
-                    <Label>Incorrect Answer Feedback</Label>
-                    <Textarea
-                      value={formData.feedback?.incorrect || ''}
-                      onChange={(e) => updateFeedback({ incorrect: e.target.value })}
-                      placeholder="Feedback when the answer is incorrect..."
-                      rows={2}
-                    />
-                  </div>
+                      <div>
+                        <Label>Incorrect Answer Feedback</Label>
+                        <Textarea
+                          value={formData.feedback?.incorrect || ''}
+                          onChange={(e) => updateFeedback({ incorrect: e.target.value })}
+                          placeholder="Feedback when the answer is incorrect..."
+                          rows={2}
+                        />
+                      </div>
 
-                  <div>
-                    <Label>General Feedback</Label>
-                    <Textarea
-                      value={formData.feedback?.general || ''}
-                      onChange={(e) => updateFeedback({ general: e.target.value })}
-                      placeholder="General feedback shown regardless of answer..."
-                      rows={2}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
+                      <div>
+                        <Label>General Feedback</Label>
+                        <Textarea
+                          value={formData.feedback?.general || ''}
+                          onChange={(e) => updateFeedback({ general: e.target.value })}
+                          placeholder="General feedback shown regardless of answer..."
+                          rows={2}
+                        />
+                      </div>
+                    </CardContent>
+                  </CollapsibleContent>
+                </Card>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle>Explanation</CardTitle>
-                </CardHeader>
-                <CardContent className="max-h-[28vh] overflow-y-auto pr-2">
-                  <Textarea
-                    value={formData.explanation}
-                    onChange={(e) => updateFormData({ explanation: e.target.value })}
-                    placeholder="Detailed explanation of the correct answer..."
-                    rows={4}
-                  />
-                </CardContent>
-              </Card>
-            </TabsContent>
+                <Card>
+                  <CollapsibleTrigger asChild>
+                    <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
+                      <CardTitle className="flex items-center justify-between">
+                        Explanation
+                        {feedbackCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+                      </CardTitle>
+                    </CardHeader>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <CardContent className="max-h-[28vh] overflow-y-auto pr-2">
+                      <Textarea
+                        value={formData.explanation}
+                        onChange={(e) => updateFormData({ explanation: e.target.value })}
+                        placeholder="Detailed explanation of the correct answer..."
+                        rows={4}
+                      />
+                    </CardContent>
+                  </CollapsibleContent>
+                </Card>
+              </Collapsible>
 
-            <TabsContent value="settings" className="mt-0 space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Question Settings</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Required Question</Label>
-                      <p className="text-xs text-muted-foreground">Students must answer this question</p>
-                    </div>
-                    <Switch
-                      checked={formData.settings?.required || false}
-                      onCheckedChange={(checked) => updateSettings({ required: checked })}
-                    />
-                  </div>
+              {/* Settings Section */}
+              <Collapsible open={!settingsCollapsed} onOpenChange={(open) => setSettingsCollapsed(!open)}>
+                <Card>
+                  <CollapsibleTrigger asChild>
+                    <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
+                      <CardTitle className="flex items-center justify-between">
+                        Question Settings
+                        {settingsCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+                      </CardTitle>
+                    </CardHeader>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <CardContent className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label>Required Question</Label>
+                          <p className="text-xs text-muted-foreground">Students must answer this question</p>
+                        </div>
+                        <Switch
+                          checked={formData.settings?.required || false}
+                          onCheckedChange={(checked) => updateSettings({ required: checked })}
+                        />
+                      </div>
 
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Allow Partial Credit</Label>
-                      <p className="text-xs text-muted-foreground">Award partial points for partially correct answers</p>
-                    </div>
-                    <Switch
-                      checked={formData.settings?.partialCredit || false}
-                      onCheckedChange={(checked) => updateSettings({ partialCredit: checked })}
-                    />
-                  </div>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label>Allow Partial Credit</Label>
+                          <p className="text-xs text-muted-foreground">Award partial points for partially correct answers</p>
+                        </div>
+                        <Switch
+                          checked={formData.settings?.partialCredit || false}
+                          onCheckedChange={(checked) => updateSettings({ partialCredit: checked })}
+                        />
+                      </div>
 
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Show Feedback</Label>
-                      <p className="text-xs text-muted-foreground">Display feedback after answer submission</p>
-                    </div>
-                    <Switch
-                      checked={formData.settings?.showFeedback || false}
-                      onCheckedChange={(checked) => updateSettings({ showFeedback: checked })}
-                    />
-                  </div>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label>Show Feedback</Label>
+                          <p className="text-xs text-muted-foreground">Display feedback after answer submission</p>
+                        </div>
+                        <Switch
+                          checked={formData.settings?.showFeedback || false}
+                          onCheckedChange={(checked) => updateSettings({ showFeedback: checked })}
+                        />
+                      </div>
 
-                  <div>
-                    <Label>Time Limit (seconds)</Label>
-                    <Input
-                      type="number"
-                      value={formData.settings?.timeLimit || ''}
-                      onChange={(e) => updateSettings({ timeLimit: parseInt(e.target.value) || undefined })}
-                      placeholder="Leave empty for no time limit"
-                    />
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Individual time limit for this question
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-          </div>
-  </Tabs>
-  </div>
+                      <div>
+                        <Label>Time Limit (seconds)</Label>
+                        <Input
+                          type="number"
+                          value={formData.settings?.timeLimit || ''}
+                          onChange={(e) => updateSettings({ timeLimit: parseInt(e.target.value) || undefined })}
+                          placeholder="Leave empty for no time limit"
+                        />
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Individual time limit for this question
+                        </p>
+                      </div>
+                    </CardContent>
+                  </CollapsibleContent>
+                </Card>
+              </Collapsible>
+            </div>
+        </div>
 
-  <div className="flex justify-between items-center pt-4 border-t">
+        <div className="flex justify-between items-center pt-4 border-t">
           <div className="flex space-x-2">
             <Button
               variant="outline"
