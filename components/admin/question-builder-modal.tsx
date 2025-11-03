@@ -28,10 +28,118 @@ import SignatureCanvas from 'react-signature-canvas';
 // Mathematical Expression Builder
 function MathematicalExpressionBuilder({ value, onChange }: { value: string; onChange: (val: string) => void }) {
   const [input, setInput] = useState(value || '');
+  const [showSymbols, setShowSymbols] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const insertSymbol = (symbol: string) => {
+    const inputElement = inputRef.current;
+    if (!inputElement) return;
+
+    const start = inputElement.selectionStart || 0;
+    const end = inputElement.selectionEnd || 0;
+    const newValue = input.slice(0, start) + symbol + input.slice(end);
+
+    setInput(newValue);
+    onChange(newValue);
+
+    // Focus back to input and set cursor position
+    setTimeout(() => {
+      inputElement.focus();
+      inputElement.setSelectionRange(start + symbol.length, start + symbol.length);
+    }, 0);
+  };
+
+  const symbolCategories = [
+    {
+      name: 'Basic Operators',
+      symbols: [
+        { latex: '+', display: '+' },
+        { latex: '-', display: '−' },
+        { latex: '\\times', display: '×' },
+        { latex: '\\div', display: '÷' },
+        { latex: '=', display: '=' },
+        { latex: '\\neq', display: '≠' },
+        { latex: '\\approx', display: '≈' },
+        { latex: '\\pm', display: '±' },
+      ]
+    },
+    {
+      name: 'Greek Letters',
+      symbols: [
+        { latex: '\\pi', display: 'π' },
+        { latex: '\\alpha', display: 'α' },
+        { latex: '\\beta', display: 'β' },
+        { latex: '\\gamma', display: 'γ' },
+        { latex: '\\delta', display: 'δ' },
+        { latex: '\\theta', display: 'θ' },
+        { latex: '\\lambda', display: 'λ' },
+        { latex: '\\mu', display: 'μ' },
+        { latex: '\\sigma', display: 'σ' },
+        { latex: '\\phi', display: 'φ' },
+      ]
+    },
+    {
+      name: 'Powers & Roots',
+      symbols: [
+        { latex: '^2', display: '²' },
+        { latex: '^3', display: '³' },
+        { latex: '\\sqrt{}', display: '√' },
+        { latex: '\\sqrt[3]{}', display: '∛' },
+        { latex: '\\sqrt[4]{}', display: '∜' },
+      ]
+    },
+    {
+      name: 'Fractions & Calculus',
+      symbols: [
+        { latex: '\\frac{}{}', display: 'a/b' },
+        { latex: '\\int', display: '∫' },
+        { latex: '\\sum', display: '∑' },
+        { latex: '\\prod', display: '∏' },
+        { latex: '\\lim', display: 'lim' },
+        { latex: '\\infty', display: '∞' },
+      ]
+    },
+    {
+      name: 'Relations',
+      symbols: [
+        { latex: '<', display: '<' },
+        { latex: '>', display: '>' },
+        { latex: '\\leq', display: '≤' },
+        { latex: '\\geq', display: '≥' },
+        { latex: '\\therefore', display: '∴' },
+        { latex: '\\because', display: '∵' },
+      ]
+    },
+    {
+      name: 'Arrows & Symbols',
+      symbols: [
+        { latex: '\\to', display: '→' },
+        { latex: '\\leftarrow', display: '←' },
+        { latex: '\\uparrow', display: '↑' },
+        { latex: '\\downarrow', display: '↓' },
+        { latex: '\\leftrightarrow', display: '↔' },
+        { latex: '\\degree', display: '°' },
+      ]
+    }
+  ];
+
   return (
     <div className="space-y-4">
-      <Label>Enter LaTeX Expression</Label>
+      <div className="flex items-center justify-between">
+        <Label>Enter LaTeX Expression</Label>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setShowSymbols(!showSymbols)}
+        >
+          {showSymbols ? <ChevronUp className="h-4 w-4 mr-1" /> : <ChevronDown className="h-4 w-4 mr-1" />}
+          Symbols
+        </Button>
+      </div>
+
       <Input
+        ref={inputRef}
         value={input}
         onChange={e => {
           setInput(e.target.value);
@@ -39,11 +147,45 @@ function MathematicalExpressionBuilder({ value, onChange }: { value: string; onC
         }}
         placeholder="e.g. x^2 + y^2 = z^2"
       />
+
+      <Collapsible open={showSymbols} onOpenChange={setShowSymbols}>
+        <CollapsibleContent className="space-y-3">
+          {symbolCategories.map((category) => (
+            <div key={category.name} className="space-y-2">
+              <Label className="text-sm font-medium text-gray-700">{category.name}</Label>
+              <div className="flex flex-wrap gap-1">
+                {category.symbols.map((symbol) => (
+                  <Button
+                    key={symbol.latex}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 px-2 text-sm"
+                    onClick={() => insertSymbol(symbol.latex)}
+                    title={`Insert ${symbol.display}`}
+                  >
+                    <InlineMath math={symbol.display} />
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </CollapsibleContent>
+      </Collapsible>
+
       <div className="mt-2 p-4 border rounded bg-muted">
-        <span>Preview:</span>
-        <div className="mt-2 text-lg">
-          <InlineMath math={input || ''} />
+        <span className="text-sm font-medium">Preview:</span>
+        <div className="mt-2 text-lg min-h-[2rem]">
+          {input ? (
+            <InlineMath math={input} />
+          ) : (
+            <span className="text-gray-400 italic">Your expression will appear here</span>
+          )}
         </div>
+      </div>
+
+      <div className="text-xs text-gray-500">
+        Click symbols above to insert them, or type LaTeX commands directly (e.g., \sqrt for √, \pi for π)
       </div>
     </div>
   );
@@ -189,6 +331,72 @@ function OptionWithMedia({
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+// MediaSection component for adding media support to any question type
+function MediaSection({
+  media,
+  onMediaUpdate,
+  title = "Media",
+  maxFiles = 5
+}: {
+  media: QuestionMedia[]
+  onMediaUpdate: (media: QuestionMedia[]) => void
+  title?: string
+  maxFiles?: number
+}) {
+  const [isExpanded, setIsExpanded] = useState(false)
+
+  return (
+    <div className="space-y-2">
+      {/* Media Toggle Button */}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setIsExpanded(!isExpanded)}
+        className="w-full justify-between"
+      >
+        <div className="flex items-center space-x-2">
+          <ImageIcon className="h-4 w-4" />
+          <span>{title} ({media.length})</span>
+        </div>
+        {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+      </Button>
+
+      {/* Media Preview Thumbnails */}
+      {media.length > 0 && !isExpanded && (
+        <div className="flex flex-wrap gap-2">
+          {media.slice(0, 3).map((mediaItem, mediaIndex) => (
+            <div key={mediaItem.id} className="relative">
+              <img
+                src={mediaItem.url}
+                alt={mediaItem.alt || `Media ${mediaIndex + 1}`}
+                className="w-12 h-12 object-cover rounded border"
+              />
+              {media.length > 3 && mediaIndex === 2 && (
+                <div className="absolute inset-0 bg-black/50 rounded flex items-center justify-center">
+                  <span className="text-white text-xs font-medium">+{media.length - 3}</span>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Expanded Media Upload Section */}
+      {isExpanded && (
+        <div className="border rounded-lg p-3 bg-muted/30">
+          <ImageUpload
+            answerId={`media-${Date.now()}`}
+            existingMedia={media}
+            onMediaUpdate={onMediaUpdate}
+            maxFiles={maxFiles}
+          />
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -1533,21 +1741,35 @@ export function QuestionBuilderModal({
                             rows={4}
                           />
                         </div>
+                        <MediaSection
+                          media={formData.answers?.media || []}
+                          onMediaUpdate={(media) => updateAnswers({ media })}
+                          title="Answer Media"
+                          maxFiles={3}
+                        />
                       </div>
                     )}
 
                     {formData.type === 'TRUE_FALSE' && (
-                      <div>
-                        <Label>Correct Answer</Label>
-                        <Select value={String(formData.answers?.correctAnswer ?? formData.content?.correctAnswer ?? '')} onValueChange={(value) => updateAnswers({ correctAnswer: value === 'true' })}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select correct answer" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="true">True</SelectItem>
-                            <SelectItem value="false">False</SelectItem>
-                          </SelectContent>
-                        </Select>
+                      <div className="space-y-4">
+                        <div>
+                          <Label>Correct Answer</Label>
+                          <Select value={String(formData.answers?.correctAnswer ?? formData.content?.correctAnswer ?? '')} onValueChange={(value) => updateAnswers({ correctAnswer: value === 'true' })}>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select correct answer" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="true">True</SelectItem>
+                              <SelectItem value="false">False</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <MediaSection
+                          media={formData.answers?.media || []}
+                          onMediaUpdate={(media) => updateAnswers({ media })}
+                          title="Answer Media"
+                          maxFiles={3}
+                        />
                       </div>
                     )}
 
@@ -1572,6 +1794,12 @@ export function QuestionBuilderModal({
                             <Input value={formData.answers?.text ?? ''} onChange={(e) => updateAnswers({ text: e.target.value })} placeholder="Expected text answer" />
                           </div>
                         )}
+                        <MediaSection
+                          media={formData.answers?.media || []}
+                          onMediaUpdate={(media) => updateAnswers({ media })}
+                          title="Answer Media"
+                          maxFiles={3}
+                        />
                       </div>
                     )}
 
@@ -1604,6 +1832,12 @@ export function QuestionBuilderModal({
                             <Input value={formData.answers?.text ?? ''} onChange={(e) => updateAnswers({ text: e.target.value })} placeholder="Expected text answer" />
                           </div>
                         )}
+                        <MediaSection
+                          media={formData.answers?.media || []}
+                          onMediaUpdate={(media) => updateAnswers({ media })}
+                          title="Answer Media"
+                          maxFiles={3}
+                        />
                       </div>
                     )}
 
@@ -1629,6 +1863,12 @@ export function QuestionBuilderModal({
                           />
                           <Label htmlFor="caseSensitive" className="text-sm font-normal">Case sensitive</Label>
                         </div>
+                        <MediaSection
+                          media={formData.answers?.media || []}
+                          onMediaUpdate={(media) => updateAnswers({ media })}
+                          title="Answer Media"
+                          maxFiles={3}
+                        />
                       </div>
                     )}
 
@@ -1655,6 +1895,12 @@ export function QuestionBuilderModal({
                         <p className="text-xs text-muted-foreground">
                           The order of left and right items determines the correct matches (1st left → 1st right, etc.)
                         </p>
+                        <MediaSection
+                          media={formData.answers?.media || []}
+                          onMediaUpdate={(media) => updateAnswers({ media })}
+                          title="Answer Media"
+                          maxFiles={3}
+                        />
                       </div>
                     )}
 
@@ -1672,6 +1918,12 @@ export function QuestionBuilderModal({
                             Students will be shown these items in random order and must arrange them correctly
                           </p>
                         </div>
+                        <MediaSection
+                          media={formData.answers?.media || []}
+                          onMediaUpdate={(media) => updateAnswers({ media })}
+                          title="Answer Media"
+                          maxFiles={3}
+                        />
                       </div>
                     )}
 
@@ -1697,6 +1949,12 @@ export function QuestionBuilderModal({
                           />
                           <Label htmlFor="cloze-caseSensitive" className="text-sm font-normal">Case sensitive</Label>
                         </div>
+                        <MediaSection
+                          media={formData.answers?.media || []}
+                          onMediaUpdate={(media) => updateAnswers({ media })}
+                          title="Answer Media"
+                          maxFiles={3}
+                        />
                       </div>
                     )}
 
@@ -1732,6 +1990,12 @@ export function QuestionBuilderModal({
                             rows={4}
                           />
                         </div>
+                        <MediaSection
+                          media={formData.answers?.media || []}
+                          onMediaUpdate={(media) => updateAnswers({ media })}
+                          title="Answer Media"
+                          maxFiles={3}
+                        />
                       </div>
                     )}
 
@@ -1746,8 +2010,64 @@ export function QuestionBuilderModal({
                         <div className="text-xs text-muted-foreground mt-1">
                           Enter the correct musical answer that students should provide.
                         </div>
+                        <MediaSection
+                          media={formData.answers?.media || []}
+                          onMediaUpdate={(media) => updateAnswers({ media })}
+                          title="Answer Media"
+                          maxFiles={3}
+                        />
                       </div>
                     )}
+
+                    {/* ESSAY answer input */}
+                    {formData.type === 'ESSAY' && (
+                      <div className="space-y-4">
+                        <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                          <p className="text-sm text-blue-800">
+                            <strong>Essay questions are open-ended.</strong> There is no single "correct" answer to predefine.
+                            Use this section to provide grading criteria, sample answers, or reference materials.
+                          </p>
+                        </div>
+
+                        <div>
+                          <Label>Grading Criteria / Rubric</Label>
+                          <Textarea
+                            value={formData.answers?.rubric || ''}
+                            onChange={(e) => updateAnswers({ rubric: e.target.value })}
+                            placeholder="Describe the criteria for grading this essay (e.g., content, structure, grammar, etc.)"
+                            rows={4}
+                          />
+                        </div>
+
+                        <div>
+                          <Label>Sample Answer (Optional)</Label>
+                          <Textarea
+                            value={formData.answers?.sampleAnswer || ''}
+                            onChange={(e) => updateAnswers({ sampleAnswer: e.target.value })}
+                            placeholder="Provide a sample answer or model response for reference"
+                            rows={4}
+                          />
+                        </div>
+
+                        <div>
+                          <Label>Expected Length (words)</Label>
+                          <Input
+                            type="number"
+                            value={formData.answers?.expectedLength || ''}
+                            onChange={(e) => updateAnswers({ expectedLength: parseInt(e.target.value) || undefined })}
+                            placeholder="Expected word count (optional)"
+                          />
+                        </div>
+
+                        <MediaSection
+                          media={formData.answers?.media || []}
+                          onMediaUpdate={(media) => updateAnswers({ media })}
+                          title="Answer Media"
+                          maxFiles={5}
+                        />
+                      </div>
+                    )}
+
                     {/* Generic JSON editor fallback for other types */}
                     {!['MULTIPLE_CHOICE','SHORT_ANSWER','TRUE_FALSE','MATHEMATICAL_EXPRESSION','DRAWING','FILL_IN_THE_BLANK','MATCHING','ORDERING','CLOZE_TEST','DRAG_AND_DROP','ESSAY','FILE_UPLOAD','MUSIC_SYMBOLS'].includes(formData.type as string) && (
                       <div>
