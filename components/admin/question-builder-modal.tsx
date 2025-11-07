@@ -258,11 +258,11 @@ function OptionWithMedia({
           {/* Option Content */}
           <div className="flex-1 space-y-3">
             {/* Text Input */}
-            <Input
+            <Textarea
               value={option.text}
               onChange={(e) => onTextChange(e.target.value)}
               placeholder={`Option ${String.fromCharCode(65 + index)} text (optional if media added)`}
-              className="text-sm"
+              className="text-sm min-h-[60px] resize-none"
             />
 
             {/* Media Section */}
@@ -948,7 +948,6 @@ export function QuestionBuilderModal({
             onChange={(e) => setLocalAlt(e.target.value)}
             onBlur={flush}
             placeholder="One alternative answer per line"
-            rows={3}
           />
         </div>
       </div>
@@ -1103,7 +1102,6 @@ export function QuestionBuilderModal({
             onChange={(e) => setLocalRubric(e.target.value)}
             onBlur={flush}
             placeholder="Describe the grading criteria..."
-            rows={4}
           />
         </div>
       </div>
@@ -1175,7 +1173,6 @@ export function QuestionBuilderModal({
             onChange={(e) => setLocalInstructions(e.target.value)}
             onBlur={flush}
             placeholder="Special instructions for file upload..."
-            rows={3}
           />
         </div>
       </div>
@@ -1218,7 +1215,6 @@ export function QuestionBuilderModal({
             onChange={(e) => setLocalContext(e.target.value)}
             onBlur={flush}
             placeholder="Add background information, scenario details, or context that helps frame the question..."
-            rows={4}
           />
           <p className="text-xs text-muted-foreground mt-1">
             This appears before the question text and can include diagrams, scenarios, or background information.
@@ -1232,7 +1228,6 @@ export function QuestionBuilderModal({
             onChange={(e) => setLocalExamples(e.target.value)}
             onBlur={flush}
             placeholder="Add example scenarios, sample solutions, or reference material..."
-            rows={3}
           />
         </div>
 
@@ -1243,7 +1238,6 @@ export function QuestionBuilderModal({
             onChange={(e) => setLocalHints(e.target.value)}
             onBlur={flush}
             placeholder="Add hints that guide students without giving away the answer..."
-            rows={3}
           />
         </div>
       </div>
@@ -1286,7 +1280,6 @@ export function QuestionBuilderModal({
             onChange={(e) => setLocalStatement(e.target.value)}
             onBlur={flush}
             placeholder="Add elaboration or clarification of the true/false statement..."
-            rows={3}
           />
           <p className="text-xs text-muted-foreground mt-1">
             Additional details about the statement being evaluated.
@@ -1300,7 +1293,6 @@ export function QuestionBuilderModal({
             onChange={(e) => setLocalContext(e.target.value)}
             onBlur={flush}
             placeholder="Add background information, definitions, or context that helps evaluate the statement..."
-            rows={4}
           />
         </div>
 
@@ -1311,7 +1303,6 @@ export function QuestionBuilderModal({
             onChange={(e) => setLocalExplanationPrompt(e.target.value)}
             onBlur={flush}
             placeholder="Ask students to explain their reasoning (e.g., 'Explain why this statement is true or false')..."
-            rows={3}
           />
           <p className="text-xs text-muted-foreground mt-1">
             This can be used to ask students to justify their answer.
@@ -1418,7 +1409,6 @@ export function QuestionBuilderModal({
             onChange={(e) => setLocalInstructions(e.target.value)}
             onBlur={flush}
             placeholder="Additional instructions for the music question..."
-            rows={3}
           />
         </div>
       </div>
@@ -1534,7 +1524,6 @@ export function QuestionBuilderModal({
                   value={formData.question}
                   onChange={(e) => updateFormData({ question: e.target.value })}
                   placeholder="Enter your question here... (optional if media is added)"
-                  rows={3}
                 />
               </div>
 
@@ -1738,7 +1727,6 @@ export function QuestionBuilderModal({
                           <Textarea
                             value={(formData.answers?.alternativeAnswers || []).join('\n')}
                             onChange={(e) => updateAnswers({ alternativeAnswers: e.target.value.split('\n').map(a => a.trim()).filter(Boolean) })}
-                            rows={4}
                           />
                         </div>
                         <MediaSection
@@ -1852,7 +1840,6 @@ export function QuestionBuilderModal({
                             value={(formData.answers?.blanks || []).join('\n')}
                             onChange={(e) => updateAnswers({ blanks: e.target.value.split('\n').map(b => b.trim()).filter(Boolean) })}
                             placeholder="Enter correct answers for each blank (one per line)"
-                            rows={4}
                           />
                         </div>
                         <div className="flex items-center space-x-2">
@@ -1880,7 +1867,6 @@ export function QuestionBuilderModal({
                             value={(formData.answers?.leftItems || []).join('\n')}
                             onChange={(e) => updateAnswers({ leftItems: e.target.value.split('\n').map(i => i.trim()).filter(Boolean) })}
                             placeholder="Enter left items (one per line)"
-                            rows={4}
                           />
                         </div>
                         <div>
@@ -1889,7 +1875,6 @@ export function QuestionBuilderModal({
                             value={(formData.answers?.rightItems || []).join('\n')}
                             onChange={(e) => updateAnswers({ rightItems: e.target.value.split('\n').map(i => i.trim()).filter(Boolean) })}
                             placeholder="Enter right items (one per line, in matching order)"
-                            rows={4}
                           />
                         </div>
                         <p className="text-xs text-muted-foreground">
@@ -1912,7 +1897,6 @@ export function QuestionBuilderModal({
                             value={(formData.answers?.correctOrder || []).join('\n')}
                             onChange={(e) => updateAnswers({ correctOrder: e.target.value.split('\n').map(i => i.trim()).filter(Boolean) })}
                             placeholder="Enter items in the correct sequence (one per line)"
-                            rows={6}
                           />
                           <p className="text-xs text-muted-foreground mt-1">
                             Students will be shown these items in random order and must arrange them correctly
@@ -1938,7 +1922,6 @@ export function QuestionBuilderModal({
                             value={(formData.answers?.blanks || []).join('\n')}
                             onChange={(e) => updateAnswers({ blanks: e.target.value.split('\n').map(b => b.trim()).filter(Boolean) })}
                             placeholder="Enter correct answers for each blank (one per line, in order)"
-                            rows={6}
                           />
                         </div>
                         <div className="flex items-center space-x-2">
@@ -1966,7 +1949,6 @@ export function QuestionBuilderModal({
                             value={(formData.answers?.items || []).join('\n')}
                             onChange={(e) => updateAnswers({ items: e.target.value.split('\n').map(i => i.trim()).filter(Boolean) })}
                             placeholder="Enter items that can be dragged (one per line)"
-                            rows={4}
                           />
                         </div>
                         <div>
@@ -1975,7 +1957,6 @@ export function QuestionBuilderModal({
                             value={(formData.answers?.dropZones || []).join('\n')}
                             onChange={(e) => updateAnswers({ dropZones: e.target.value.split('\n').map(z => z.trim()).filter(Boolean) })}
                             placeholder="Enter drop zone labels (one per line)"
-                            rows={4}
                           />
                         </div>
                         <div>
@@ -1987,7 +1968,6 @@ export function QuestionBuilderModal({
                             value={(formData.answers?.correctMappings || []).join('\n')}
                             onChange={(e) => updateAnswers({ correctMappings: e.target.value.split('\n').map(m => m.trim()).filter(Boolean) })}
                             placeholder="Enter correct mappings (one per line)"
-                            rows={4}
                           />
                         </div>
                         <MediaSection
@@ -2035,7 +2015,6 @@ export function QuestionBuilderModal({
                             value={formData.answers?.rubric || ''}
                             onChange={(e) => updateAnswers({ rubric: e.target.value })}
                             placeholder="Describe the criteria for grading this essay (e.g., content, structure, grammar, etc.)"
-                            rows={4}
                           />
                         </div>
 
@@ -2045,7 +2024,6 @@ export function QuestionBuilderModal({
                             value={formData.answers?.sampleAnswer || ''}
                             onChange={(e) => updateAnswers({ sampleAnswer: e.target.value })}
                             placeholder="Provide a sample answer or model response for reference"
-                            rows={4}
                           />
                         </div>
 
@@ -2082,7 +2060,6 @@ export function QuestionBuilderModal({
                               // ignore parse errors until user fixes JSON
                             }
                           }}
-                          rows={8}
                         />
                         <div className="text-xs text-muted-foreground mt-1">Provide answers as JSON when your question type requires a custom structure.</div>
                       </div>
@@ -2112,7 +2089,6 @@ export function QuestionBuilderModal({
                           value={formData.feedback?.correct || ''}
                           onChange={(e) => updateFeedback({ correct: e.target.value })}
                           placeholder="Feedback when the answer is correct..."
-                          rows={2}
                         />
                       </div>
 
@@ -2122,7 +2098,6 @@ export function QuestionBuilderModal({
                           value={formData.feedback?.incorrect || ''}
                           onChange={(e) => updateFeedback({ incorrect: e.target.value })}
                           placeholder="Feedback when the answer is incorrect..."
-                          rows={2}
                         />
                       </div>
 
@@ -2132,7 +2107,6 @@ export function QuestionBuilderModal({
                           value={formData.feedback?.general || ''}
                           onChange={(e) => updateFeedback({ general: e.target.value })}
                           placeholder="General feedback shown regardless of answer..."
-                          rows={2}
                         />
                       </div>
                     </CardContent>
@@ -2154,7 +2128,6 @@ export function QuestionBuilderModal({
                         value={formData.explanation}
                         onChange={(e) => updateFormData({ explanation: e.target.value })}
                         placeholder="Detailed explanation of the correct answer..."
-                        rows={4}
                       />
                     </CardContent>
                   </CollapsibleContent>
