@@ -100,6 +100,17 @@ function MathematicalExpressionBuilder({ value, onChange }: { value: string; onC
       ]
     },
     {
+      name: 'Matrices & Vectors',
+      symbols: [
+        { latex: '\\begin{matrix} a & b \\\\ c & d \\end{matrix}', display: 'matrix' },
+        { latex: '\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}', display: '(matrix)' },
+        { latex: '\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}', display: '[matrix]' },
+        { latex: '\\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix}', display: '|matrix|' },
+        { latex: '\\vec{v}', display: 'vector' },
+        { latex: '\\mathbf{A}', display: 'bold A' },
+      ]
+    },
+    {
       name: 'Relations',
       symbols: [
         { latex: '<', display: '<' },
