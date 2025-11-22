@@ -73,11 +73,17 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const courseId = searchParams.get('courseId')
   const classId = searchParams.get('classId')
+  const gradeId = searchParams.get('gradeId')
     const isPublished = searchParams.get('isPublished')
 
     const where: any = {}
     if (courseId) where.courseId = courseId
     if (classId) where.classId = classId
+    if (gradeId) {
+      where.class = {
+        gradeId: gradeId
+      }
+    }
     if (isPublished !== null) where.isPublished = isPublished === 'true'
     
     // Filter exams by creator for examiners - they should only see exams they created

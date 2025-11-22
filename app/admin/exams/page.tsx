@@ -218,7 +218,7 @@ export default function ExamsPage() {
     if (selectedGrade !== 'all') {
       fetchCoursesByGrade(selectedGrade)
     } else {
-      setCourses([])
+      fetchAllCourses()
     }
     setSelectedCourse('all')
   }, [selectedGrade])
@@ -273,6 +273,22 @@ export default function ExamsPage() {
   const fetchCoursesByGrade = async (gradeId: string) => {
     try {
       const response = await fetch(`/api/admin/grades/${gradeId}/courses`)
+      if (response.ok) {
+        const data = await response.json()
+        setCourses(data.courses)
+      }
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to fetch courses',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const fetchAllCourses = async () => {
+    try {
+      const response = await fetch('/api/admin/courses')
       if (response.ok) {
         const data = await response.json()
         setCourses(data.courses)
