@@ -299,8 +299,8 @@ export async function PUT(
       // Return the base exam update result
       return base
     }, {
-      maxWait: 10000, // Maximum wait time to acquire a connection (10 seconds)
-      timeout: 15000, // Maximum time for the transaction to complete (15 seconds)
+      maxWait: 20000, // Maximum wait time to acquire a connection (20 seconds)
+      timeout: 60000, // Maximum time for the transaction to complete (60 seconds)
     })
 
     // Fetch the complete exam with relations OUTSIDE the transaction

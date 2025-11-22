@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { prisma } from "@/lib/prisma"
 import { authOptions } from "@/lib/auth"
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'
+import { uploadFile } from '@/lib/storage'
 import type { ObjectCannedACL } from '@aws-sdk/client-s3'
 import mime from 'mime-types'
 
@@ -82,12 +82,6 @@ export async function PATCH(request: NextRequest) {
   const buffer = Buffer.from(base64Data, 'base64')
   const fileName = `${session.user.id}.${ext}`
 
-  const bucket = process.env.S3_BUCKET_NAME || process.env.NEXT_PUBLIC_S3_BUCKET_NAME
-  const region = process.env.AWS_REGION || process.env.NEXT_PUBLIC_AWS_REGION
-  if (!bucket || !region) throw new Error('S3_BUCKET_NAME and AWS_REGION must be configured')
-
-  const s3 = new S3Client({ region })
-  const key = `uploads/parents/${fileName}`
   const contentType = mime.lookup(fileName) || `image/${ext}`
   // Narrow ACL env var
   const allowedACLs = ['private', 'public-read', 'public-read-write', 'authenticated-read', 'aws-exec-read', 'bucket-owner-read', 'bucket-owner-full-control'] as const
@@ -95,11 +89,12 @@ export async function PATCH(request: NextRequest) {
   const rawAcl = process.env.S3_OBJECT_ACL
   const acl: ObjectCannedACL | undefined = rawAcl && (allowedACLs as readonly string[]).includes(rawAcl) ? (rawAcl as AllowedACL) : undefined
 
-  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: buffer, ContentType: contentType, ACL: acl }))
-
-  const cdn = process.env.S3_PUBLIC_PREFIX || process.env.NEXT_PUBLIC_S3_PUBLIC_PREFIX
-  if (cdn) data.image = `${cdn.replace(/\/+$/, '')}/${encodeURIComponent(key)}`
-  else data.image = `https://${bucket}.s3.${region}.amazonaws.com/${encodeURIComponent(key)}`
+  data.image = await uploadFile({
+    buffer,
+    key: `uploads/parents/${fileName}`,
+    contentType,
+    acl
+  })
       } catch (e) {
         console.error('Failed to save uploaded image', e)
       }

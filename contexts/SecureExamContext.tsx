@@ -348,7 +348,7 @@ export function SecureExamProvider({ children }: SecureExamProviderProps) {
     if (state.isStarted && state.hasUnsavedChanges && state.exam) {
       autosaveIntervalRef.current = setInterval(() => {
         autosaveAnswers()
-      }, 15000) // Autosave every 15 seconds
+      }, 10000) // Autosave every 10 seconds
       
       return () => {
         if (autosaveIntervalRef.current) {
@@ -372,6 +372,19 @@ export function SecureExamProvider({ children }: SecureExamProviderProps) {
       }
     }
   }, [state.rules?.proctoring, state.exam])
+
+  // Warn before leaving page during active exam
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (state.isStarted && !state.isSubmitting) {
+        e.preventDefault()
+        e.returnValue = ''
+      }
+    }
+    
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [state.isStarted, state.isSubmitting])
 
   // Cleanup on unmount
   useEffect(() => {
@@ -432,13 +445,45 @@ export function SecureExamProvider({ children }: SecureExamProviderProps) {
         const saved = localStorage.getItem(`exam_${examId}_answers`)
         if (saved) {
           try {
-            const savedAnswers = JSON.parse(saved)
-            Object.entries(savedAnswers).forEach(([questionId, answer]) => {
+            const savedData = JSON.parse(saved)
+            
+            // Handle both old format (just answers) and new format (with metadata)
+            const answersToRestore = savedData.answers || savedData
+            const questionStatuses = savedData.questionStatuses || {}
+            const currentQuestionIndex = savedData.currentQuestionIndex || 0
+            
+            // Restore answers
+            Object.entries(answersToRestore).forEach(([questionId, answer]) => {
               dispatch({
                 type: 'UPDATE_ANSWER',
                 payload: { questionId, answer }
               })
             })
+            
+            // Restore question statuses if available
+            Object.entries(questionStatuses).forEach(([questionId, status]) => {
+              dispatch({
+                type: 'UPDATE_QUESTION_STATUS',
+                payload: { questionId, status: status as QuestionStatus }
+              })
+            })
+            
+            // Restore current question index if available
+            if (currentQuestionIndex > 0) {
+              dispatch({
+                type: 'SET_CURRENT_QUESTION',
+                payload: currentQuestionIndex
+              })
+            }
+            
+            // Show toast to inform user
+            if (savedData.timestamp) {
+              const savedTime = new Date(savedData.timestamp).toLocaleTimeString()
+              toast({
+                title: 'Progress Restored',
+                description: `Your previous answers from ${savedTime} have been restored.`,
+              })
+            }
           } catch (e) {
             console.warn('Failed to parse saved answers:', e)
           }
@@ -504,12 +549,30 @@ export function SecureExamProvider({ children }: SecureExamProviderProps) {
         credentials: 'same-origin'
       })
       
-      // Also save to localStorage as backup
-      localStorage.setItem(`exam_${state.exam.id}_answers`, JSON.stringify(state.answers))
+      // Also save to localStorage as backup with additional state
+      const backupData = {
+        answers: state.answers,
+        questionStatuses: state.questionStatuses,
+        currentQuestionIndex: state.currentQuestionIndex,
+        timestamp: Date.now(),
+      }
+      localStorage.setItem(`exam_${state.exam.id}_answers`, JSON.stringify(backupData))
       dispatch({ type: 'MARK_SAVED' })
       
     } catch (error) {
-      console.warn('Autosave failed:', error)
+      console.warn('Autosave failed, but saved to localStorage:', error)
+      // Even if server save fails, still save to localStorage as backup
+      try {
+        const backupData = {
+          answers: state.answers,
+          questionStatuses: state.questionStatuses,
+          currentQuestionIndex: state.currentQuestionIndex,
+          timestamp: Date.now(),
+        }
+        localStorage.setItem(`exam_${state.exam.id}_answers`, JSON.stringify(backupData))
+      } catch (localError) {
+        console.error('Failed to save to localStorage:', localError)
+      }
     }
   }
 

@@ -782,8 +782,15 @@ export function QuestionBuilderModal({
     }
 
     if (formData.type === 'MULTIPLE_CHOICE') {
-      const plain = contentOptions.map(o => o.text)
-      if (!plain || plain.length < 2) {
+      // Ensure we save the full option objects (with media), not just text strings
+      const fullOptions = contentOptions.map(o => ({
+        id: o.id,
+        text: o.text,
+        media: o.media,
+        isCorrect: o.id === contentCorrectId
+      }))
+      
+      if (!fullOptions || fullOptions.length < 2) {
         toast({
           title: 'Error',
           description: 'Multiple choice questions need at least 2 options',
@@ -797,9 +804,15 @@ export function QuestionBuilderModal({
         ...nextFormData,
         answers: {
           ...(formData.answers ?? {}),
-          options: plain,
+          options: fullOptions,
           correctAnswer: correctText,
         },
+        // Also update content.options for backward compatibility
+        content: {
+          ...(formData.content ?? {}),
+          options: fullOptions,
+          correctAnswer: correctText,
+        }
       }
 
       setMetadata(undefined)
@@ -1014,8 +1027,7 @@ export function QuestionBuilderModal({
     }
 
     useEffect(() => {
-      const plain = options.map(o => o.text)
-      updateAnswers({ options: plain })
+      updateAnswers({ options: options })
       const correctText = options.find(o => o.id === contentCorrectId)?.text ?? ''
       updateAnswers({ correctAnswer: correctText })
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1663,17 +1675,18 @@ export function QuestionBuilderModal({
                                 onTextChange={(text) => {
                                   const next = contentOptions.map(o => o.id === opt.id ? { ...o, text } : o)
                                   setContentOptions(next)
-                                  updateAnswers({ options: next.map(o => o.text) })
+                                  updateAnswers({ options: next })
                                 }}
                                 onMediaUpdate={(media) => {
                                   const next = contentOptions.map(o => o.id === opt.id ? { ...o, media } : o)
                                   setContentOptions(next)
+                                  updateAnswers({ options: next })
                                 }}
                                 onRemove={() => {
                                   if (contentOptions.length > 2) {
                                     const next = contentOptions.filter(o => o.id !== opt.id)
                                     setContentOptions(next)
-                                    updateAnswers({ options: next.map(o => o.text) })
+                                    updateAnswers({ options: next })
                                     if (contentCorrectId === opt.id) setContentCorrectId(null)
                                   }
                                 }}
@@ -1684,7 +1697,7 @@ export function QuestionBuilderModal({
                               <Button type="button" variant="outline" size="sm" onClick={() => {
                                 const next = [...contentOptions, { id: uid('opt_'), text: '', media: [], isCorrect: false }]
                                 setContentOptions(next)
-                                updateAnswers({ options: next.map(o => o.text) })
+                                updateAnswers({ options: next })
                               }} className="w-full">
                                 <Plus className="h-4 w-4 mr-2" />
                                 Add Option
@@ -2247,8 +2260,8 @@ export function QuestionBuilderModal({
       updateContent,
       setSelectOpen
     }: {
-      options: { id: string; text: string }[]
-      setOptions: (opts: { id: string; text: string }[]) => void
+      options: { id: string; text: string; media?: QuestionMedia[] }[]
+      setOptions: (opts: { id: string; text: string; media?: QuestionMedia[] }[]) => void
       correctId: string | null
       setCorrectId: (id: string | null) => void
       formData: Partial<Question>
@@ -2292,7 +2305,7 @@ export function QuestionBuilderModal({
 
       // Sync local options to formData.content
       useEffect(() => {
-        updateContent({ options: options.map(o => o.text) })
+        updateContent({ options: options })
         const correctText = options.find(o => o.id === correctId)?.text ?? ''
         updateContent({ correctAnswer: correctText })
         // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'
+import { uploadFile } from '@/lib/storage'
 import mime from 'mime-types'
 
 export async function POST(request: NextRequest) {
@@ -91,36 +91,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // For answer media with questionId, verify both question and answer exist
-    if (isAnswerMedia && questionId && !isTemporaryUpload) {
-      const question = await prisma.question.findFirst({
-        where: { 
-          id: questionId,
-          exam: {
-            creatorId: session.user.id
-          }
-        }
-      })
-
-      if (!question) {
-        return NextResponse.json({ 
-          error: 'Question not found or access denied' 
-        }, { status: 404 })
-      }
-
-      const answer = await prisma.answer.findFirst({
-        where: {
-          id: answerId!,
-          questionId: questionId
-        }
-      })
-
-      if (!answer) {
-        return NextResponse.json({
-          error: 'Answer not found or does not belong to the specified question'
-        }, { status: 404 })
-      }
-    }
+    // Note: We do NOT verify Answer existence here because in the Exam Builder context,
+    // "answerId" refers to an option ID in the JSON, not a database record in the Answer table.
+    // The Answer table is for student submissions, not question options.
 
     const arrayBuffer = await file.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
@@ -133,90 +106,18 @@ export async function POST(request: NextRequest) {
 
     let imageUrl: string
 
-    // Try Vercel Blob first, fallback to S3
-    const blobToken = process.env.VERCEL_BLOB_TOKEN
-    
-    if (blobToken) {
-      // Upload to Vercel Blob
-      try {
-        const createResp = await fetch('https://api.vercel.com/v1/blob', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${blobToken}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ name: resolvedName })
-        })
-        
-        if (!createResp.ok) {
-          throw new Error('Failed to create blob upload URL')
-        }
-        
-        const createData = await createResp.json()
-        const uploadUrl = createData?.uploadUrl
-        
-        if (!uploadUrl) {
-          throw new Error('No upload URL received')
-        }
-
-        const putResp = await fetch(uploadUrl, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': mimeType
-          },
-          body: buffer
-        })
-        
-        if (!putResp.ok) {
-          throw new Error('Failed to upload to blob')
-        }
-
-        imageUrl = createData?.publicUrl || createData?.url
-        
-        if (!imageUrl) {
-          throw new Error('No public URL received')
-        }
-      } catch (error) {
-        console.warn('Vercel Blob upload failed, falling back to S3:', error)
-        // Fall through to S3 upload
-        imageUrl = ''
-      }
-    } else {
-      imageUrl = ''
-    }
-
-    // S3 upload (fallback or primary)
-    if (!imageUrl) {
-      const bucket = process.env.S3_BUCKET_NAME || process.env.NEXT_PUBLIC_S3_BUCKET_NAME
-      const region = process.env.AWS_REGION || process.env.NEXT_PUBLIC_AWS_REGION
-      
-      if (!bucket || !region) {
-        return NextResponse.json({ 
-          error: 'Storage configuration error. Please contact administrator.' 
-        }, { status: 500 })
-      }
-
-      const s3 = new S3Client({ region })
-      const key = `uploads/questions/${resolvedName}`
-      
-      // Upload without ACL (bucket policy handles public access)
-      await s3.send(new PutObjectCommand({ 
-        Bucket: bucket, 
-        Key: key, 
-        Body: buffer, 
-        ContentType: mimeType
-        // ACL removed - use bucket policy instead
-      }))
-
-      // Generate public URL
-      const cdn = process.env.S3_PUBLIC_PREFIX || process.env.NEXT_PUBLIC_S3_PUBLIC_PREFIX
-      if (cdn) {
-        imageUrl = `${cdn.replace(/\/+$/, '')}/${encodeURIComponent(key)}`
-      } else {
-        imageUrl = `https://${bucket}.s3.${region}.amazonaws.com/${encodeURIComponent(key)}`
-      }
-      
-      console.log('[media/upload] S3 upload successful:', { imageUrl, key })
+    try {
+      imageUrl = await uploadFile({
+        buffer,
+        key: `uploads/questions/${resolvedName}`,
+        contentType: mimeType
+      })
+      console.log('[media/upload] Upload successful:', { imageUrl })
+    } catch (error) {
+      console.error('[media/upload] Storage upload failed:', error)
+      return NextResponse.json({ 
+        error: 'Failed to upload file to storage' 
+      }, { status: 500 })
     }
 
     // If this is a temporary upload (no questionId), just return the URL without creating DB record
@@ -242,19 +143,23 @@ export async function POST(request: NextRequest) {
     let mediaRecord
 
     if (isAnswerMedia) {
-      // Create AnswerMedia record (no ordering needed for answer media)
-      mediaRecord = await prisma.answerMedia.create({
-        data: {
-          type: 'IMAGE',
-          url: imageUrl,
-          filename: file.name,
-          mimeType: mimeType,
-          size: file.size,
-          alt: alt || null,
-          caption: caption || null,
-          answerId: answerId!
-        }
-      })
+      // For Option Media (in Exam Builder), we don't create a DB record because:
+      // 1. The Answer table is for student submissions, not options.
+      // 2. We don't want to pollute QuestionMedia with option images (which would show in the main gallery).
+      // 3. The source of truth is the 'options' JSON field in the Question model.
+      // We return a "virtual" record that the frontend can use.
+      mediaRecord = {
+        id: `opt-${timestamp}`, // Use a prefix to distinguish from temp/real IDs
+        type: 'IMAGE',
+        url: imageUrl,
+        filename: file.name,
+        mimeType: mimeType,
+        size: file.size,
+        alt: alt || null,
+        caption: caption || null,
+        order: 0,
+        answerId: answerId!
+      }
     } else {
       // Create QuestionMedia record (existing logic)
       // Get the current highest order for this question's media

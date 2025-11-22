@@ -4,7 +4,7 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { authOptions } from "@/lib/auth"
 import type { ObjectCannedACL } from '@aws-sdk/client-s3'
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'
+import { uploadFile } from '@/lib/storage'
 import mime from 'mime-types'
 
 const createStudyMaterialSchema = z.object({
@@ -104,38 +104,20 @@ export async function POST(request: NextRequest) {
         mimeType = (file as any).type || (mime.lookup(resolvedFilename) as string) || undefined
         size = buffer.length
 
-        // Upload to S3
-        const bucket = process.env.S3_BUCKET_NAME || process.env.NEXT_PUBLIC_S3_BUCKET_NAME
-        const region = process.env.AWS_REGION || process.env.NEXT_PUBLIC_AWS_REGION
-        if (!bucket || !region) {
-          throw new Error('S3_BUCKET_NAME and AWS_REGION must be configured in environment')
-        }
-
         // Narrow ACL env var
         const allowedACLs = ['private', 'public-read', 'public-read-write', 'authenticated-read', 'aws-exec-read', 'bucket-owner-read', 'bucket-owner-full-control'] as const
         type AllowedACL = (typeof allowedACLs)[number]
         const rawAcl = process.env.S3_OBJECT_ACL
         const acl: ObjectCannedACL | undefined = rawAcl && (allowedACLs as readonly string[]).includes(rawAcl) ? (rawAcl as AllowedACL) : undefined
 
-        const s3 = new S3Client({ region })
         const key = `uploads/${Date.now()}-${resolvedFilename}`
 
-        await s3.send(new PutObjectCommand({
-          Bucket: bucket,
-          Key: key,
-          Body: buffer,
-          ContentType: mimeType || 'application/octet-stream',
-          ACL: acl,
-        }))
-
-        // Build public URL or use configured CDN prefix
-        const cdn = process.env.S3_PUBLIC_PREFIX || process.env.NEXT_PUBLIC_S3_PUBLIC_PREFIX
-        if (cdn) {
-          fileUrl = `${cdn.replace(/\/+$/, '')}/${encodeURIComponent(key)}`
-        } else {
-          // Default S3 URL
-          fileUrl = `https://${bucket}.s3.${region}.amazonaws.com/${encodeURIComponent(key)}`
-        }
+        fileUrl = await uploadFile({
+          buffer,
+          key,
+          contentType: mimeType || 'application/octet-stream',
+          acl
+        })
         filename = resolvedFilename
       }
 

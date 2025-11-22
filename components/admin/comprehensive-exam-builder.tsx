@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useCallback } from "react"
 import { useRouter } from 'next/navigation'
 import { useSession } from "next-auth/react"
 import { Button } from '@/components/ui/button'
@@ -41,6 +41,14 @@ import { ExamSettingsStep } from './exam-settings-step'
 import { ReviewStep } from './review-step'
 import { QuestionBuilderModal } from './question-builder-modal'
 import { OptimizedCourseDropdown } from './optimized-course-dropdown'
+import { RecoveryDialog } from '@/components/common/recovery-dialog'
+import { 
+  saveToLocalStorage, 
+  loadFromLocalStorage, 
+  removeFromLocalStorage, 
+  hasAutoSave,
+  debounce 
+} from '@/lib/auto-save-storage'
 
 // Simple in-memory caches to avoid refetching while the page is active
 let gradesCache: Grade[] | null = null
@@ -245,8 +253,15 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null)
   const [previewMode, setPreviewMode] = useState(false)
   
+  // Auto-save state
+  const [showRecoveryDialog, setShowRecoveryDialog] = useState(false)
+  const [recoveryTimestamp, setRecoveryTimestamp] = useState(0)
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  const [lastAutoSaveTime, setLastAutoSaveTime] = useState<number | null>(null)
+  
   // Ref to track if we're loading exam data (to prevent clearing courseId)
   const isLoadingExamData = useRef(false)
+  const isRestoringAutoSave = useRef(false)
   
   const [examSettings, setExamSettings] = useState<ExamSettings>({
     title: '',
@@ -325,6 +340,142 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
     window.addEventListener('courses:changed', handler)
     return () => window.removeEventListener('courses:changed', handler)
   }, [examSettings.gradeId])
+
+  // Auto-save key for localStorage
+  const getAutoSaveKey = useCallback(() => {
+    return `exam_builder_${examId || 'new'}`
+  }, [examId])
+
+  // Check for auto-saved data on mount
+  useEffect(() => {
+    if (initialLoading || isLoadingExamData.current) return
+    
+    const autoSaveKey = getAutoSaveKey()
+    if (hasAutoSave(autoSaveKey)) {
+      const saved = loadFromLocalStorage(autoSaveKey)
+      if (saved && saved.data) {
+        setRecoveryTimestamp(saved.timestamp)
+        setShowRecoveryDialog(true)
+      }
+    }
+  }, [initialLoading, getAutoSaveKey])
+
+  // Restore auto-saved data
+  const restoreAutoSave = useCallback(() => {
+    try {
+      isRestoringAutoSave.current = true
+      const autoSaveKey = getAutoSaveKey()
+      const saved = loadFromLocalStorage<{ examSettings: ExamSettings; questions: Question[] }>(autoSaveKey)
+      
+      if (saved && saved.data) {
+        const { examSettings: savedSettings, questions: savedQuestions } = saved.data
+        
+        if (savedSettings) {
+          setExamSettings(savedSettings)
+          
+          // If gradeId is present, fetch courses for that grade
+          if (savedSettings.gradeId) {
+            fetchCoursesByGrade(savedSettings.gradeId)
+          }
+        }
+        
+        if (savedQuestions) {
+          setQuestions(savedQuestions)
+        }
+        
+        toast({
+          title: 'Changes Restored',
+          description: 'Your previous work has been restored successfully.',
+        })
+      }
+      
+      setShowRecoveryDialog(false)
+      // Use setTimeout to ensure the useEffect for auto-save skips this update
+      setTimeout(() => {
+        isRestoringAutoSave.current = false
+      }, 500)
+    } catch (error) {
+      console.error('Failed to restore auto-save:', error)
+      toast({
+        title: 'Restore Failed',
+        description: 'Could not restore previous changes.',
+        variant: 'destructive',
+      })
+      isRestoringAutoSave.current = false
+    }
+  }, [getAutoSaveKey, toast])
+
+  // Discard auto-saved data
+  const discardAutoSave = useCallback(() => {
+    const autoSaveKey = getAutoSaveKey()
+    removeFromLocalStorage(autoSaveKey)
+    setShowRecoveryDialog(false)
+    toast({
+      title: 'Changes Discarded',
+      description: 'Previous changes have been discarded.',
+    })
+  }, [getAutoSaveKey, toast])
+
+  // Save to localStorage
+  const saveToLocal = useCallback(() => {
+    try {
+      const autoSaveKey = getAutoSaveKey()
+      const dataToSave = {
+        examSettings,
+        questions,
+      }
+      
+      const success = saveToLocalStorage(autoSaveKey, dataToSave)
+      if (success) {
+        setLastAutoSaveTime(Date.now())
+        setHasUnsavedChanges(false)
+      }
+    } catch (error) {
+      console.error('Auto-save failed:', error)
+    }
+  }, [examSettings, questions, getAutoSaveKey])
+
+  // Debounced auto-save function
+  const debouncedAutoSave = useCallback(
+    debounce(() => {
+      if (!isLoadingExamData.current && !isRestoringAutoSave.current && !loading) {
+        saveToLocal()
+      }
+    }, 30000), // 30 seconds
+    [saveToLocal, loading]
+  )
+
+  // Trigger auto-save when exam settings or questions change
+  useEffect(() => {
+    if (initialLoading || isLoadingExamData.current || isRestoringAutoSave.current) return
+    
+    // Mark as having unsaved changes
+    setHasUnsavedChanges(true)
+    
+    // Trigger debounced auto-save
+    debouncedAutoSave()
+  }, [examSettings, questions, initialLoading, debouncedAutoSave])
+
+  // Clear auto-save on successful server save
+  const clearAutoSave = useCallback(() => {
+    const autoSaveKey = getAutoSaveKey()
+    removeFromLocalStorage(autoSaveKey)
+    setHasUnsavedChanges(false)
+    setLastAutoSaveTime(null)
+  }, [getAutoSaveKey])
+
+  // Warn before leaving page with unsaved changes
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedChanges && !loading) {
+        e.preventDefault()
+        e.returnValue = ''
+      }
+    }
+    
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [hasUnsavedChanges, loading])
 
   const fetchExamData = async (id: string) => {
     try {
@@ -440,7 +591,11 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
       }
 
       // Clear the flag after data is loaded
-      isLoadingExamData.current = false
+      // Use setTimeout to ensure the useEffect for auto-save (which runs after render)
+      // sees the flag as true and skips saving the initial load.
+      setTimeout(() => {
+        isLoadingExamData.current = false
+      }, 500)
 
       toast({
         title: 'Exam Loaded',
@@ -690,6 +845,9 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
       if (response.ok) {
         console.info('Exam saved/published successfully', { publish, status: response.status, body: responseBody })
         
+        // Clear auto-save after successful server save
+        clearAutoSave()
+        
         // Different success messages for draft vs published
         const successMessage = publish 
           ? 'Exam published successfully' 
@@ -854,11 +1012,66 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
   
 
   if (initialLoading) {
-    return <div className="flex justify-center p-8"><Skeleton className="h-32 w-full" /></div>
+    return (
+      <div className="max-w-7xl mx-auto p-6 space-y-8">
+        {/* Header Skeleton */}
+        <div className="flex justify-between items-center mb-6">
+          <div className="space-y-2">
+            <Skeleton className="h-10 w-64" />
+            <Skeleton className="h-4 w-96" />
+          </div>
+          <div className="flex space-x-2">
+            <Skeleton className="h-10 w-24" />
+            <Skeleton className="h-10 w-32" />
+            <Skeleton className="h-10 w-32" />
+          </div>
+        </div>
+
+        {/* Progress Bar Skeleton */}
+        <div className="space-y-2">
+          <div className="flex justify-between">
+            <Skeleton className="h-4 w-20" />
+            <Skeleton className="h-4 w-24" />
+          </div>
+          <Skeleton className="h-2 w-full" />
+        </div>
+
+        {/* Step Indicator Skeleton */}
+        <div className="flex justify-between items-center px-12">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="flex flex-col items-center space-y-2">
+              <Skeleton className="h-10 w-10 rounded-full" />
+              <Skeleton className="h-4 w-20" />
+            </div>
+          ))}
+        </div>
+
+        {/* Content Skeleton */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="md:col-span-2 space-y-6">
+            <Skeleton className="h-[400px] w-full rounded-xl" />
+          </div>
+          <div className="space-y-6">
+            <Skeleton className="h-[200px] w-full rounded-xl" />
+            <Skeleton className="h-[150px] w-full rounded-xl" />
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (
     <div className="max-w-7xl mx-auto p-6">
+      {/* Recovery Dialog */}
+      <RecoveryDialog
+        open={showRecoveryDialog}
+        onRestore={restoreAutoSave}
+        onDiscard={discardAutoSave}
+        timestamp={recoveryTimestamp}
+        title="Unsaved Exam Draft Found"
+        description="We found unsaved changes from your previous session. Would you like to restore them?"
+      />
+
       {/* Header */}
       <div className="flex justify-between items-center mb-6">
         <div>
@@ -870,6 +1083,12 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
               ? 'Continue editing your exam draft with the stepper wizard' 
               : 'Create professional exams with advanced question types and settings'}
           </p>
+          {lastAutoSaveTime && (
+            <p className="text-xs text-muted-foreground mt-1">
+              <Clock className="h-3 w-3 inline mr-1" />
+              Last auto-saved: {new Date(lastAutoSaveTime).toLocaleTimeString()}
+            </p>
+          )}
         </div>
         <div className="flex space-x-2">
           <Button variant="outline" onClick={() => setPreviewMode(!previewMode)}>
