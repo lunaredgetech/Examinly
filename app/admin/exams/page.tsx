@@ -886,9 +886,11 @@ export default function ExamsPage() {
                                 Edit Exam
                               </Link>
                             </DropdownMenuItem>
-                            <DropdownMenuItem>
-                              <Eye className="h-4 w-4 mr-2" />
-                              Preview
+                            <DropdownMenuItem asChild>
+                              <Link href={`/admin/exams/${exam.id}/preview`}>
+                                <Eye className="h-4 w-4 mr-2" />
+                                Preview
+                              </Link>
                             </DropdownMenuItem>
                             <DropdownMenuItem>
                               <Copy className="h-4 w-4 mr-2" />
