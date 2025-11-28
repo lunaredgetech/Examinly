@@ -71,28 +71,28 @@ export default function ExamPreview() {
   }
 
   return (
-    <div className="p-6">
+    <div className="p-3 sm:p-6 max-w-5xl mx-auto">
       <Card>
         <CardHeader>
-          <CardTitle>Preview — {exam.title}</CardTitle>
+          <CardTitle className="text-lg sm:text-xl md:text-2xl">Preview — {exam.title}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="mb-4">Review your answers below. You can go back to the exam to change any responses.</p>
+          <p className="mb-4 text-sm sm:text-base">Review your answers below. You can go back to the exam to change any responses.</p>
 
           {unanswered > 0 ? (
-            <div className="mb-4 p-3 bg-yellow-50 text-yellow-800 rounded">You have {unanswered} unanswered {unanswered === 1 ? 'question' : 'questions'}. Please review before submitting.</div>
+            <div className="mb-4 p-3 bg-yellow-50 text-yellow-800 rounded text-sm sm:text-base">You have {unanswered} unanswered {unanswered === 1 ? 'question' : 'questions'}. Please review before submitting.</div>
           ) : (
-            <div className="mb-4 p-3 bg-green-50 text-green-800 rounded">All questions answered.</div>
+            <div className="mb-4 p-3 bg-green-50 text-green-800 rounded text-sm sm:text-base">All questions answered.</div>
           )}
 
-          <div className="space-y-3">
+          <div className="space-y-3 sm:space-y-4">
             {exam.questions.map((q: any, idx: number) => (
-              <div key={q.id} className="p-3 border rounded">
-                <div className="text-sm text-muted-foreground">Question {idx + 1}</div>
-                <div className="font-medium mt-1 mb-2">{q.question}</div>
+              <div key={q.id} className="p-3 sm:p-4 border rounded">
+                <div className="text-xs sm:text-sm text-muted-foreground">Question {idx + 1}</div>
+                <div className="font-medium mt-1 mb-2 text-sm sm:text-base">{q.question}</div>
                 <div>
-                  <strong>Your answer:</strong>
-                  <div className="mt-2 prose max-w-none">
+                  <strong className="text-sm sm:text-base">Your answer:</strong>
+                  <div className="mt-2 prose max-w-none text-sm sm:text-base">
                     {(() => {
                       const a = answers[q.id]
                       if (a == null) return <em className="text-muted-foreground">No answer</em>
@@ -105,13 +105,9 @@ export default function ExamPreview() {
             ))}
           </div>
 
-          <div className="flex items-center justify-between mt-6">
-            <div>
-              <Button variant="ghost" onClick={() => router.back()}>Back to exam</Button>
-            </div>
-            <div>
-              <Button variant="destructive" onClick={() => { if (confirm('Submit exam now? This cannot be undone.')) doSubmit() }} disabled={false}>Submit</Button>
-            </div>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mt-6">
+            <Button variant="ghost" onClick={() => router.back()} className="w-full sm:w-auto">Back to exam</Button>
+            <Button variant="destructive" onClick={() => { if (confirm('Submit exam now? This cannot be undone.')) doSubmit() }} disabled={false} className="w-full sm:w-auto">Submit</Button>
           </div>
         </CardContent>
       </Card>

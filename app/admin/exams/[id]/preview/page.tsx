@@ -274,32 +274,34 @@ export default function AdminExamPreview() {
   return (
     <div className="container mx-auto p-6 max-w-7xl">
       {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
-        <Button variant="outline" asChild>
+      <div className="mb-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <Button variant="outline" asChild className="w-full sm:w-auto">
           <Link href="/admin/exams">
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Exams
           </Link>
         </Button>
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <Button 
             variant="outline" 
             onClick={() => setShowAnswers(!showAnswers)}
-            className="flex items-center"
+            className="flex items-center w-full sm:w-auto"
           >
             {showAnswers ? (
               <>
                 <EyeOff className="h-4 w-4 mr-2" />
-                Hide Answers
+                <span className="hidden sm:inline">Hide Answers</span>
+                <span className="sm:hidden">Hide</span>
               </>
             ) : (
               <>
                 <Eye className="h-4 w-4 mr-2" />
-                Show Answers
+                <span className="hidden sm:inline">Show Answers</span>
+                <span className="sm:hidden">Show</span>
               </>
             )}
           </Button>
-          <Button asChild>
+          <Button asChild className="w-full sm:w-auto">
             <Link href={`/admin/exams/${examId}`}>
               Edit Exam
             </Link>
@@ -310,55 +312,55 @@ export default function AdminExamPreview() {
       {/* Exam Overview */}
       <Card className="mb-6">
         <CardHeader>
-          <div className="flex items-start justify-between">
+          <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
             <div className="flex-1">
-              <CardTitle className="text-3xl mb-2">{exam.title}</CardTitle>
+              <CardTitle className="text-xl sm:text-2xl md:text-3xl mb-2">{exam.title}</CardTitle>
               {exam.description && (
-                <CardDescription className="text-base mt-2">
+                <CardDescription className="text-sm sm:text-base mt-2">
                   {exam.description}
                 </CardDescription>
               )}
             </div>
-            <Badge variant={exam.isPublished ? "default" : "secondary"} className="ml-4">
+            <Badge variant={exam.isPublished ? "default" : "secondary"} className="self-start sm:ml-4">
               {exam.isPublished ? "Published" : "Draft"}
             </Badge>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="flex items-center space-x-3 p-3 bg-muted/50 rounded-lg">
-              <Clock className="h-5 w-5 text-blue-600" />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+            <div className="flex items-center space-x-2 sm:space-x-3 p-2 sm:p-3 bg-muted/50 rounded-lg">
+              <Clock className="h-4 w-4 sm:h-5 sm:w-5 text-blue-600 flex-shrink-0" />
               <div>
-                <div className="text-sm text-muted-foreground">Duration</div>
-                <div className="font-semibold">{exam.duration} minutes</div>
+                <div className="text-xs sm:text-sm text-muted-foreground">Duration</div>
+                <div className="font-semibold text-sm sm:text-base">{exam.duration} min</div>
               </div>
             </div>
-            <div className="flex items-center space-x-3 p-3 bg-muted/50 rounded-lg">
-              <Target className="h-5 w-5 text-green-600" />
+            <div className="flex items-center space-x-2 sm:space-x-3 p-2 sm:p-3 bg-muted/50 rounded-lg">
+              <Target className="h-4 w-4 sm:h-5 sm:w-5 text-green-600 flex-shrink-0" />
               <div>
-                <div className="text-sm text-muted-foreground">Total Marks</div>
-                <div className="font-semibold">{exam.totalMarks} marks</div>
+                <div className="text-xs sm:text-sm text-muted-foreground">Total</div>
+                <div className="font-semibold text-sm sm:text-base">{exam.totalMarks}</div>
               </div>
             </div>
-            <div className="flex items-center space-x-3 p-3 bg-muted/50 rounded-lg">
-              <CheckCircle className="h-5 w-5 text-purple-600" />
+            <div className="flex items-center space-x-2 sm:space-x-3 p-2 sm:p-3 bg-muted/50 rounded-lg">
+              <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5 text-purple-600 flex-shrink-0" />
               <div>
-                <div className="text-sm text-muted-foreground">Pass Marks</div>
-                <div className="font-semibold">{exam.passMarks} marks</div>
+                <div className="text-xs sm:text-sm text-muted-foreground">Pass</div>
+                <div className="font-semibold text-sm sm:text-base">{exam.passMarks}</div>
               </div>
             </div>
-            <div className="flex items-center space-x-3 p-3 bg-muted/50 rounded-lg">
-              <FileText className="h-5 w-5 text-orange-600" />
+            <div className="flex items-center space-x-2 sm:space-x-3 p-2 sm:p-3 bg-muted/50 rounded-lg">
+              <FileText className="h-4 w-4 sm:h-5 sm:w-5 text-orange-600 flex-shrink-0" />
               <div>
-                <div className="text-sm text-muted-foreground">Questions</div>
-                <div className="font-semibold">{exam.questions.length}</div>
+                <div className="text-xs sm:text-sm text-muted-foreground">Questions</div>
+                <div className="font-semibold text-sm sm:text-base">{exam.questions.length}</div>
               </div>
             </div>
           </div>
 
           <Separator className="my-4" />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 text-sm">
             {exam.course && (
               <div className="flex items-center space-x-2">
                 <BookOpen className="h-4 w-4 text-muted-foreground" />
@@ -418,7 +420,7 @@ export default function AdminExamPreview() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
               {exam.settings.preventCopyPaste && (
                 <Badge variant="outline" className="justify-center">Copy/Paste Blocked</Badge>
               )}
@@ -463,15 +465,15 @@ export default function AdminExamPreview() {
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
-                    <div className="flex items-center space-x-2 mb-2">
-                      <Badge variant="secondary">Question {idx + 1}</Badge>
-                      <Badge variant="outline">{formatQuestionType(question.type)}</Badge>
-                      <Badge className={getDifficultyColor(question.difficulty)}>
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                      <Badge variant="secondary" className="text-xs sm:text-sm">Q {idx + 1}</Badge>
+                      <Badge variant="outline" className="text-xs sm:text-sm">{formatQuestionType(question.type)}</Badge>
+                      <Badge className={`${getDifficultyColor(question.difficulty)} text-xs sm:text-sm`}>
                         {question.difficulty}
                       </Badge>
-                      <Badge variant="outline">
+                      <Badge variant="outline" className="text-xs sm:text-sm">
                         <Target className="h-3 w-3 mr-1" />
-                        {question.marks} {question.marks === 1 ? 'mark' : 'marks'}
+                        {question.marks}m
                       </Badge>
                     </div>
                     <div 

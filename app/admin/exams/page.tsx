@@ -663,21 +663,21 @@ export default function ExamsPage() {
               <Skeleton className="h-4 w-2/3" />
             </div>
 
-            <div className="grid grid-cols-3 gap-4 pt-4 border-t text-center">
-              <div className="space-y-2">
-                <Clock className="h-4 w-4 mx-auto text-muted-foreground" />
+            <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-4 border-t text-center">
+              <div className="space-y-1 sm:space-y-2">
+                <Clock className="h-3 w-3 sm:h-4 sm:w-4 mx-auto text-muted-foreground" />
                 <Skeleton className="h-4 w-8 mx-auto" />
-                <div className="text-xs text-muted-foreground">Duration</div>
+                <div className="text-[10px] sm:text-xs text-muted-foreground">Duration</div>
               </div>
-              <div className="space-y-2">
-                <Target className="h-4 w-4 mx-auto text-muted-foreground" />
+              <div className="space-y-1 sm:space-y-2">
+                <Target className="h-3 w-3 sm:h-4 sm:w-4 mx-auto text-muted-foreground" />
                 <Skeleton className="h-4 w-12 mx-auto" />
-                <div className="text-xs text-muted-foreground">Pass/Total</div>
+                <div className="text-[10px] sm:text-xs text-muted-foreground">Pass/Total</div>
               </div>
-              <div className="space-y-2">
-                <FileText className="h-4 w-4 mx-auto text-muted-foreground" />
+              <div className="space-y-1 sm:space-y-2">
+                <FileText className="h-3 w-3 sm:h-4 sm:w-4 mx-auto text-muted-foreground" />
                 <Skeleton className="h-4 w-6 mx-auto" />
-                <div className="text-xs text-muted-foreground">Questions</div>
+                <div className="text-[10px] sm:text-xs text-muted-foreground">Questions</div>
               </div>
             </div>
           </CardContent>
@@ -931,21 +931,21 @@ export default function ExamsPage() {
                         )}
                       </div>
                       
-                      <div className="grid grid-cols-3 gap-4 pt-4 border-t text-center">
+                      <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-4 border-t text-center">
                         <div>
-                          <Clock className="h-4 w-4 mx-auto mb-1 text-muted-foreground" />
-                          <div className="font-semibold text-sm">{exam.duration}m</div>
-                          <div className="text-xs text-muted-foreground">Duration</div>
+                          <Clock className="h-3 w-3 sm:h-4 sm:w-4 mx-auto mb-1 text-muted-foreground" />
+                          <div className="font-semibold text-xs sm:text-sm">{exam.duration}m</div>
+                          <div className="text-[10px] sm:text-xs text-muted-foreground">Duration</div>
                         </div>
                         <div>
-                          <Target className="h-4 w-4 mx-auto mb-1 text-muted-foreground" />
-                          <div className="font-semibold text-sm">{exam.passMarks}/{exam.totalMarks}</div>
-                          <div className="text-xs text-muted-foreground">Pass/Total</div>
+                          <Target className="h-3 w-3 sm:h-4 sm:w-4 mx-auto mb-1 text-muted-foreground" />
+                          <div className="font-semibold text-xs sm:text-sm">{exam.passMarks}/{exam.totalMarks}</div>
+                          <div className="text-[10px] sm:text-xs text-muted-foreground">Pass/Total</div>
                         </div>
                         <div>
-                          <FileText className="h-4 w-4 mx-auto mb-1 text-muted-foreground" />
-                          <div className="font-semibold text-sm">{exam._count.questions}</div>
-                          <div className="text-xs text-muted-foreground">Questions</div>
+                          <FileText className="h-3 w-3 sm:h-4 sm:w-4 mx-auto mb-1 text-muted-foreground" />
+                          <div className="font-semibold text-xs sm:text-sm">{exam._count.questions}</div>
+                          <div className="text-[10px] sm:text-xs text-muted-foreground">Questions</div>
                         </div>
                       </div>
                     </CardContent>
@@ -1246,7 +1246,7 @@ export default function ExamsPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="gradeId">Grade</Label>
                   <Select 
@@ -1324,7 +1324,7 @@ export default function ExamsPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="duration">Duration (minutes)</Label>
                   <Input

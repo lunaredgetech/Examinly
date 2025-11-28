@@ -160,7 +160,7 @@ export default function CourseDetailPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <div className="flex items-center space-x-3 p-4 rounded-lg bg-muted/50">
                   <FileText className="h-8 w-8 text-primary" />
                   <div>

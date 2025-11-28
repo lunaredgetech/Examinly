@@ -72,7 +72,7 @@ export default function CoursesPage() {
               <CardDescription>{course.description}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4 pt-4 border-t">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 pt-4 border-t text-sm sm:text-base">
                 <div>
                   <p className="text-xs text-muted-foreground">Grade(s)</p>
                   <p className="text-sm font-medium">

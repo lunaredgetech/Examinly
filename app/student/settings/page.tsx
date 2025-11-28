@@ -1052,7 +1052,7 @@ export default function StudentSettings() {
                         <Sun className="h-5 w-5 text-muted-foreground" />
                         Color Theme
                       </h3>
-                      <div className="grid grid-cols-3 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                         <div className="group cursor-pointer">
                           <div className="relative p-4 rounded-xl border-2 border-emerald-200 bg-gradient-to-br from-white to-gray-50 dark:from-slate-800 dark:to-slate-900 hover:shadow-lg transition-all duration-200">
                             <div className="flex items-center justify-center h-16 mb-3">

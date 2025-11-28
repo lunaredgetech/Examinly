@@ -190,22 +190,22 @@ export default function StudentExams() {
 
     switch (exam.status) {
       case "upcoming":
-        return <Button variant="outline" size="sm">Set Reminder</Button>
+        return <Button variant="outline" size="sm" className="w-full">Set Reminder</Button>
       case "available":
         return anyCanAttempt
-          ? <Button className="bg-emerald-600 hover:bg-emerald-700" size="sm" onClick={() => router.push(`/student/exams/${exam.id}`)}>Start Exam</Button>
-          : <Button variant="outline" size="sm" disabled title={assigned ? 'Assigned but not available' : 'Ask a parent to assign this exam'}>Locked</Button>
+          ? <Button className="bg-emerald-600 hover:bg-emerald-700 w-full" size="sm" onClick={() => router.push(`/student/exams/${exam.id}`)}>Start Exam</Button>
+          : <Button variant="outline" size="sm" className="w-full" disabled title={assigned ? 'Assigned but not available' : 'Ask a parent to assign this exam'}>Locked</Button>
       case "in-progress":
         return anyCanAttempt
-          ? <Button className="bg-orange-600 hover:bg-orange-700" size="sm" onClick={() => router.push(`/student/exams/${exam.id}`)}>Resume Exam</Button>
-          : <Button variant="outline" size="sm" disabled>Resume (locked)</Button>
+          ? <Button className="bg-orange-600 hover:bg-orange-700 w-full" size="sm" onClick={() => router.push(`/student/exams/${exam.id}`)}>Resume Exam</Button>
+          : <Button variant="outline" size="sm" className="w-full" disabled>Resume (locked)</Button>
       case "completed":
         // Show retake option if attempts are remaining
         if (exam.hasAttemptsRemaining && anyCanAttempt) {
           return (
             <div className="flex flex-col gap-1 w-full">
               <Button 
-                className="bg-emerald-600 hover:bg-emerald-700" 
+                className="bg-emerald-600 hover:bg-emerald-700 w-full" 
                 size="sm" 
                 onClick={() => router.push(`/student/exams/${exam.id}`)}
               >
@@ -214,6 +214,7 @@ export default function StudentExams() {
               <Button 
                 variant="outline" 
                 size="sm" 
+                className="w-full"
                 onClick={() => router.push(`/student/results`)}
               >
                 View Results
@@ -222,12 +223,12 @@ export default function StudentExams() {
           )
         }
         return exam.resultId 
-          ? <Button variant="outline" size="sm" onClick={() => router.push(`/student/results`)}>View Results</Button>
-          : <Button variant="outline" size="sm" disabled>View Results</Button>
+          ? <Button variant="outline" size="sm" className="w-full" onClick={() => router.push(`/student/results`)}>View Results</Button>
+          : <Button variant="outline" size="sm" className="w-full" disabled>View Results</Button>
       case "missed":
-        return <Button variant="outline" size="sm" className="text-red-600 border-red-200 hover:bg-red-50">Request Retake</Button>
+        return <Button variant="outline" size="sm" className="w-full text-red-600 border-red-200 hover:bg-red-50">Request Retake</Button>
       default:
-        return <Button variant="outline" size="sm">View Details</Button>
+        return <Button variant="outline" size="sm" className="w-full">View Details</Button>
     }
   }
 
@@ -405,13 +406,13 @@ export default function StudentExams() {
         <CardContent>
           <Tabs defaultValue="all" className="space-y-4" onValueChange={setSelectedTab}>
             <div className="overflow-x-auto">
-              <TabsList className="grid grid-cols-6 min-w-[600px] md:w-fit">
-                <TabsTrigger value="all" className="text-xs sm:text-sm">All</TabsTrigger>
-                <TabsTrigger value="upcoming" className="text-xs sm:text-sm">Upcoming</TabsTrigger>
-                <TabsTrigger value="available" className="text-xs sm:text-sm">Available</TabsTrigger>
-                <TabsTrigger value="in-progress" className="text-xs sm:text-sm">In Progress</TabsTrigger>
-                <TabsTrigger value="completed" className="text-xs sm:text-sm">Completed</TabsTrigger>
-                <TabsTrigger value="missed" className="text-xs sm:text-sm">Missed</TabsTrigger>
+              <TabsList className="grid grid-cols-3 sm:grid-cols-6 gap-1 w-full">
+                <TabsTrigger value="all" className="text-xs sm:text-sm px-2">All</TabsTrigger>
+                <TabsTrigger value="upcoming" className="text-xs sm:text-sm px-2">Upcoming</TabsTrigger>
+                <TabsTrigger value="available" className="text-xs sm:text-sm px-2">Available</TabsTrigger>
+                <TabsTrigger value="in-progress" className="text-xs sm:text-sm px-2">In Progress</TabsTrigger>
+                <TabsTrigger value="completed" className="text-xs sm:text-sm px-2">Completed</TabsTrigger>
+                <TabsTrigger value="missed" className="text-xs sm:text-sm px-2">Missed</TabsTrigger>
               </TabsList>
             </div>
             
@@ -639,8 +640,10 @@ export default function StudentExams() {
                                   )}
                                 </div>
                               </div>
-                              <div className="flex items-center justify-end">
-                                {getActionButton(exam)}
+                              <div className="flex items-center justify-end col-span-2 sm:col-span-1">
+                                <div className="w-full sm:w-auto">
+                                  {getActionButton(exam)}
+                                </div>
                               </div>
                             </div>
 

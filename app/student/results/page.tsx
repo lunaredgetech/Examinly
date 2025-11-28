@@ -1159,7 +1159,7 @@ export default function StudentResults() {
                       <h4 className="font-medium">Algebra</h4>
                       <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Strong</Badge>
                     </div>
-                    <div className="grid grid-cols-3 gap-4 text-sm">
+                    <div className="grid grid-cols-3 gap-2 sm:gap-4 text-xs sm:text-sm">
                       <div><span className="text-gray-500">Questions:</span> 18</div>
                       <div><span className="text-gray-500">Correct:</span> 15</div>
                       <div><span className="text-gray-500">Accuracy:</span> 83%</div>
@@ -1171,7 +1171,7 @@ export default function StudentResults() {
                       <h4 className="font-medium">Geometry</h4>
                       <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">Average</Badge>
                     </div>
-                    <div className="grid grid-cols-3 gap-4 text-sm">
+                    <div className="grid grid-cols-3 gap-2 sm:gap-4 text-xs sm:text-sm">
                       <div><span className="text-gray-500">Questions:</span> 14</div>
                       <div><span className="text-gray-500">Correct:</span> 9</div>
                       <div><span className="text-gray-500">Accuracy:</span> 64%</div>

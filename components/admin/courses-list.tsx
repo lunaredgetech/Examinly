@@ -408,7 +408,7 @@ export function CoursesList() {
                 Add Course/Subject
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Create New Course/Subject</DialogTitle>
               </DialogHeader>
@@ -498,7 +498,7 @@ export function CoursesList() {
 
       {/* Edit Modal */}
       <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit Course/Subject</DialogTitle>
           </DialogHeader>

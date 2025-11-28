@@ -152,18 +152,18 @@ function SecureExamInterface() {
             <p className="text-gray-600">{state.exam.description}</p>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-              <div className="p-4 bg-blue-50 rounded-lg">
-                <div className="font-semibold text-blue-900">Duration</div>
-                <div className="text-blue-700">{state.exam.duration} minutes</div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 text-sm">
+              <div className="p-3 sm:p-4 bg-blue-50 rounded-lg">
+                <div className="font-semibold text-blue-900 text-xs sm:text-sm">Duration</div>
+                <div className="text-blue-700 text-sm sm:text-base">{state.exam.duration} minutes</div>
               </div>
-              <div className="p-4 bg-green-50 rounded-lg">
-                <div className="font-semibold text-green-900">Questions</div>
-                <div className="text-green-700">{state.exam.questions.length}</div>
+              <div className="p-3 sm:p-4 bg-green-50 rounded-lg">
+                <div className="font-semibold text-green-900 text-xs sm:text-sm">Questions</div>
+                <div className="text-green-700 text-sm sm:text-base">{state.exam.questions.length}</div>
               </div>
-              <div className="p-4 bg-purple-50 rounded-lg">
-                <div className="font-semibold text-purple-900">Total Marks</div>
-                <div className="text-purple-700">{state.exam.totalMarks}</div>
+              <div className="p-3 sm:p-4 bg-purple-50 rounded-lg col-span-2 sm:col-span-1">
+                <div className="font-semibold text-purple-900 text-xs sm:text-sm">Total Marks</div>
+                <div className="text-purple-700 text-sm sm:text-base">{state.exam.totalMarks}</div>
               </div>
             </div>
             
@@ -185,11 +185,11 @@ function SecureExamInterface() {
               </Alert>
             )}
             
-            <div className="flex gap-4 justify-center">
+            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center">
               <Button
                 onClick={handleStartExam}
                 disabled={state.isLoading}
-                className="px-8 py-3 bg-blue-600 hover:bg-blue-700"
+                className="px-6 sm:px-8 py-3 bg-blue-600 hover:bg-blue-700 w-full sm:w-auto"
                 size="lg"
               >
                 {state.isLoading ? (
@@ -208,6 +208,7 @@ function SecureExamInterface() {
               <Button
                 variant="outline"
                 onClick={() => router.back()}
+                className="w-full sm:w-auto"
               >
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back
@@ -233,9 +234,9 @@ function SecureExamInterface() {
         {/* Progress */}
         <ExamProgress />
         
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 lg:gap-6">
           {/* Question Display */}
-          <div className="lg:col-span-3 space-y-4">
+          <div className="lg:col-span-3 space-y-4 order-2 lg:order-1">
             {currentQuestion && (
               <>
                 <QuestionDisplay
@@ -247,57 +248,59 @@ function SecureExamInterface() {
                 {/* Navigation Controls */}
                 <Card>
                   <CardContent className="pt-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex gap-2">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                      <div className="flex gap-2 flex-1">
                         <Button
                           variant="outline"
                           onClick={handlePrevious}
                           disabled={state.currentQuestionIndex === 0}
+                          className="flex-1 sm:flex-none"
                         >
-                          <ArrowLeft className="h-4 w-4 mr-2" />
-                          Previous
+                          <ArrowLeft className="h-4 w-4 sm:mr-2" />
+                          <span className="hidden sm:inline">Previous</span>
                         </Button>
                         
                         {state.currentQuestionIndex < state.exam.questions.length - 1 ? (
                           <Button
                             onClick={handleNext}
-                            className="bg-emerald-600 hover:bg-emerald-700"
+                            className="bg-emerald-600 hover:bg-emerald-700 flex-1 sm:flex-none"
                           >
-                            Next
-                            <ArrowRight className="h-4 w-4 ml-2" />
+                            <span className="hidden sm:inline">Next</span>
+                            <ArrowRight className="h-4 w-4 sm:ml-2" />
                           </Button>
                         ) : (
                           <Button
                             variant="outline"
                             onClick={handlePreview}
+                            className="flex-1 sm:flex-none"
                           >
-                            <Eye className="h-4 w-4 mr-2" />
-                            Preview & Submit
+                            <Eye className="h-4 w-4 sm:mr-2" />
+                            <span className="hidden sm:inline">Preview & Submit</span>
                           </Button>
                         )}
                       </div>
                       
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 items-center justify-between sm:justify-end">
                         <AutoSaveIndicator 
                           hasUnsavedChanges={state.hasUnsavedChanges} 
-                          className="mr-4"
+                          className=""
                         />
                         
                         {state.currentQuestionIndex === state.exam.questions.length - 1 && (
                           <Button
                             onClick={handleSubmit}
                             disabled={state.isSubmitting}
-                            className="bg-red-600 hover:bg-red-700"
+                            className="bg-red-600 hover:bg-red-700 flex-1 sm:flex-none"
                           >
                             {state.isSubmitting ? (
                               <div className="flex items-center gap-2">
                                 <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                                Submitting...
+                                <span className="hidden sm:inline">Submitting...</span>
                               </div>
                             ) : (
                               <div className="flex items-center gap-2">
                                 <Send className="h-4 w-4" />
-                                Submit Exam
+                                <span className="hidden sm:inline">Submit Exam</span>
                               </div>
                             )}
                           </Button>
@@ -321,8 +324,10 @@ function SecureExamInterface() {
           </div>
           
           {/* Navigation Sidebar */}
-          <div className="lg:col-span-1">
-            <ExamNavigation />
+          <div className="lg:col-span-1 order-1 lg:order-2">
+            <div className="lg:sticky lg:top-4">
+              <ExamNavigation />
+            </div>
           </div>
         </div>
       </div>
