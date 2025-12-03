@@ -75,6 +75,7 @@ export async function GET(request: NextRequest) {
   const classId = searchParams.get('classId')
   const gradeId = searchParams.get('gradeId')
     const isPublished = searchParams.get('isPublished')
+    const creatorId = searchParams.get('creatorId')
 
     const where: any = {}
     if (courseId) where.courseId = courseId
@@ -89,6 +90,9 @@ export async function GET(request: NextRequest) {
     // Filter exams by creator for examiners - they should only see exams they created
     if (session.user.role === "EXAMINER") {
       where.creatorId = session.user.id
+    } else if (creatorId) {
+      // For admins, allow filtering by specific creator
+      where.creatorId = creatorId
     }
 
     const exams = await prisma.exam.findMany({

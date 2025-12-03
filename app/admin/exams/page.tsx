@@ -164,17 +164,26 @@ interface QuestionFormData {
 export default function ExamsPage() {
   const { data: session } = useSession()
   
+  // Author interface for filtering
+  interface Author {
+    id: string
+    name: string
+    email: string
+  }
+
   // State management
   const [activeTab, setActiveTab] = useState("list")
   const [exams, setExams] = useState<Exam[]>([])
   const [grades, setGrades] = useState<Grade[]>([])
   const [courses, setCourses] = useState<Course[]>([])
   const [classes, setClasses] = useState<Class[]>([])
+  const [authors, setAuthors] = useState<Author[]>([])
   const [loading, setLoading] = useState(true)
   const [savingQuestions, setSavingQuestions] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedGrade, setSelectedGrade] = useState("all")
   const [selectedCourse, setSelectedCourse] = useState("all")
+  const [selectedAuthor, setSelectedAuthor] = useState("all")
   const [statusFilter, setStatusFilter] = useState("all")
   
   // Exam creation state
@@ -225,7 +234,7 @@ export default function ExamsPage() {
 
   useEffect(() => {
     fetchExams()
-  }, [selectedGrade, selectedCourse, statusFilter])
+  }, [selectedGrade, selectedCourse, selectedAuthor, statusFilter])
 
   // Load questions when currentExam changes and we're in builder tab
   useEffect(() => {
@@ -247,10 +256,23 @@ export default function ExamsPage() {
       await Promise.all([
         fetchGrades(),
         fetchClasses(),
+        fetchAuthors(),
         fetchExams()
       ])
     } finally {
       setLoading(false)
+    }
+  }
+
+  const fetchAuthors = async () => {
+    try {
+      const response = await fetch('/api/admin/exams/authors')
+      if (response.ok) {
+        const data = await response.json()
+        setAuthors(data.authors)
+      }
+    } catch (error) {
+      console.error('Error fetching authors:', error)
     }
   }
 
@@ -323,6 +345,7 @@ export default function ExamsPage() {
       const params = new URLSearchParams()
       if (selectedGrade !== 'all') params.append('gradeId', selectedGrade)
       if (selectedCourse !== 'all') params.append('courseId', selectedCourse)
+      if (selectedAuthor !== 'all') params.append('creatorId', selectedAuthor)
       if (statusFilter !== 'all') params.append('isPublished', statusFilter)
 
       const url = `/api/admin/exams${params.toString() ? `?${params.toString()}` : ''}`
@@ -599,10 +622,15 @@ export default function ExamsPage() {
     setQuestions(questions.filter(q => q.id !== questionId))
   }
 
-  const filteredExams = exams.filter(exam => 
-    exam.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    exam.subject.toLowerCase().includes(searchQuery.toLowerCase())
-  )
+  const filteredExams = exams.filter(exam => {
+    const query = searchQuery.toLowerCase()
+    return (
+      exam.title.toLowerCase().includes(query) ||
+      exam.subject.toLowerCase().includes(query) ||
+      exam.creator.name?.toLowerCase().includes(query) ||
+      exam.creator.email?.toLowerCase().includes(query)
+    )
+  })
 
   // Skeleton Components
   const ExamsSkeleton = () => (
@@ -784,7 +812,7 @@ export default function ExamsPage() {
               <div className="flex-1 relative">
                 <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                 <Input 
-                  placeholder="Search exams by title or subject..." 
+                  placeholder="Search by title, subject, or author..." 
                   className="pl-10"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -838,6 +866,29 @@ export default function ExamsPage() {
                   </SelectContent>
                 </Select>
               )}
+
+              <Select value={selectedAuthor} onValueChange={setSelectedAuthor}>
+                <SelectTrigger className="w-48">
+                  <SelectValue placeholder="Filter by author" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Authors</SelectItem>
+                  {authors.length > 0 ? (
+                    authors.map(author => (
+                      <SelectItem key={author.id} value={author.id}>
+                        <div className="flex items-center space-x-2">
+                          <User className="h-3 w-3" />
+                          <span>{author.name || author.email}</span>
+                        </div>
+                      </SelectItem>
+                    ))
+                  ) : (
+                    <SelectItem value="no-authors" disabled>
+                      No authors available
+                    </SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
               
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="w-32">
@@ -968,7 +1019,7 @@ export default function ExamsPage() {
                 <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                 <h3 className="text-lg font-medium">No exams found</h3>
                 <p className="text-muted-foreground mb-4">
-                  {searchQuery || selectedGrade !== 'all' || statusFilter !== 'all' 
+                  {searchQuery || selectedGrade !== 'all' || selectedCourse !== 'all' || selectedAuthor !== 'all' || statusFilter !== 'all' 
                     ? 'Try adjusting your filters or search query.' 
                     : 'Create your first exam to get started.'}
                 </p>

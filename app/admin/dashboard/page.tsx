@@ -391,191 +391,211 @@ export default function AdminDashboard() {
       {/* Statistics Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {isSuper && (
-          <Card className="shadow-sm">
+          <Link href="/admin/users">
+            <Card className="shadow-sm cursor-pointer hover:shadow-md transition-shadow hover:border-blue-200">
+              <CardHeader className="pb-2 px-4 pt-4">
+                <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Users</CardTitle>
+              </CardHeader>
+              <CardContent className="pb-4 px-4">
+                <div className="flex items-center justify-between">
+                  <div className="text-2xl font-bold">
+                    {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.totalUsers.toLocaleString()}
+                  </div>
+                  <Users className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                </div>
+                <p className="text-xs text-muted-foreground mt-1 truncate">
+                  {!loading && <><span className="text-green-600">+{stats.newUsersThisWeek}</span> this week</>}
+                </p>
+              </CardContent>
+            </Card>
+          </Link>
+        )}
+        
+        {isSuper && (
+          <Link href="/admin/settings">
+            <Card className="shadow-sm cursor-pointer hover:shadow-md transition-shadow hover:border-emerald-200">
+              <CardHeader className="pb-2 px-4 pt-4">
+                <CardTitle className="text-sm font-medium text-muted-foreground truncate">Institutions</CardTitle>
+              </CardHeader>
+              <CardContent className="pb-4 px-4">
+                <div className="flex items-center justify-between">
+                  <div className="text-2xl font-bold">
+                    {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.totalInstitutions.toLocaleString()}
+                  </div>
+                  <Building2 className="h-4 w-4 text-emerald-600 flex-shrink-0" />
+                </div>
+                <p className="text-xs text-muted-foreground mt-1 truncate">
+                  {!loading && <><span className="text-green-600">+{stats.recentInstitutions}</span> this month</>}
+                </p>
+              </CardContent>
+            </Card>
+          </Link>
+        )}
+        
+        <Link href="/admin/exams">
+          <Card className="shadow-sm cursor-pointer hover:shadow-md transition-shadow hover:border-purple-200">
             <CardHeader className="pb-2 px-4 pt-4">
-              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Users</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Exams</CardTitle>
             </CardHeader>
             <CardContent className="pb-4 px-4">
               <div className="flex items-center justify-between">
                 <div className="text-2xl font-bold">
-                  {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.totalUsers.toLocaleString()}
+                  {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.totalExams.toLocaleString()}
                 </div>
-                <Users className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                <FileText className="h-4 w-4 text-purple-600 flex-shrink-0" />
               </div>
               <p className="text-xs text-muted-foreground mt-1 truncate">
-                {!loading && <><span className="text-green-600">+{stats.newUsersThisWeek}</span> this week</>}
+                {!loading && <><span className="text-blue-600">{stats.draftExams}</span> drafts, <span className="text-green-600">{stats.publishedExams}</span> published</>}
               </p>
             </CardContent>
           </Card>
+        </Link>
+        
+        {isSuper && (
+          <Link href="/admin/users?role=STUDENT">
+            <Card className="shadow-sm cursor-pointer hover:shadow-md transition-shadow hover:border-orange-200">
+              <CardHeader className="pb-2 px-4 pt-4">
+                <CardTitle className="text-sm font-medium text-muted-foreground truncate">Active Students</CardTitle>
+              </CardHeader>
+              <CardContent className="pb-4 px-4">
+                <div className="flex items-center justify-between">
+                  <div className="text-2xl font-bold">
+                    {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.activeStudents.toLocaleString()}
+                  </div>
+                  <School className="h-4 w-4 text-orange-600 flex-shrink-0" />
+                </div>
+                <p className="text-xs text-muted-foreground mt-1 truncate">
+                  {!loading && <><span className="text-green-600">+{stats.newStudentsThisMonth}</span> this month</>}
+                </p>
+              </CardContent>
+            </Card>
+          </Link>
         )}
         
         {isSuper && (
-          <Card className="shadow-sm">
+          <Link href="/admin/examiners?status=pending">
+            <Card className="shadow-sm cursor-pointer hover:shadow-md transition-shadow hover:border-amber-200">
+              <CardHeader className="pb-2 px-4 pt-4">
+                <CardTitle className="text-sm font-medium text-muted-foreground truncate">Pending Approvals</CardTitle>
+              </CardHeader>
+              <CardContent className="pb-4 px-4">
+                <div className="flex items-center justify-between">
+                  <div className="text-2xl font-bold">
+                    {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.pendingApprovals.toLocaleString()}
+                  </div>
+                  <AlertCircle className="h-4 w-4 text-amber-600 flex-shrink-0" />
+                </div>
+                <p className="text-xs text-muted-foreground mt-1 truncate">
+                  {!loading && (stats.pendingApprovals > 0 ? 'Requires your attention' : 'All caught up!')}
+                </p>
+              </CardContent>
+            </Card>
+          </Link>
+        )}
+        
+        {isSuper && (
+          <Link href="/admin/dashboard/invitations">
+            <Card className="shadow-sm cursor-pointer hover:shadow-md transition-shadow hover:border-pink-200">
+              <CardHeader className="pb-2 px-4 pt-4">
+                <CardTitle className="text-sm font-medium text-muted-foreground truncate">Pending Invitations</CardTitle>
+              </CardHeader>
+              <CardContent className="pb-4 px-4">
+                <div className="flex items-center justify-between">
+                  <div className="text-2xl font-bold">{stats.pendingInvitations.toLocaleString()}</div>
+                  <UserPlus className="h-4 w-4 text-pink-600 flex-shrink-0" />
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  <span className="text-pink-600 truncate inline-block max-w-full">Manage invitations</span>
+                </p>
+              </CardContent>
+            </Card>
+          </Link>
+        )}
+        
+        <Link href="/admin/exams?status=draft">
+          <Card className="shadow-sm cursor-pointer hover:shadow-md transition-shadow hover:border-indigo-200">
             <CardHeader className="pb-2 px-4 pt-4">
-              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Institutions</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Draft Exams</CardTitle>
             </CardHeader>
             <CardContent className="pb-4 px-4">
               <div className="flex items-center justify-between">
                 <div className="text-2xl font-bold">
-                  {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.totalInstitutions.toLocaleString()}
+                  {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.draftExams.toLocaleString()}
                 </div>
-                <Building2 className="h-4 w-4 text-emerald-600 flex-shrink-0" />
+                <BookOpen className="h-4 w-4 text-indigo-600 flex-shrink-0" />
               </div>
               <p className="text-xs text-muted-foreground mt-1 truncate">
-                {!loading && <><span className="text-green-600">+{stats.recentInstitutions}</span> this month</>}
+                {!loading && (
+                  stats.draftsAwaitingReview > 0 ? (
+                    <><span className="text-amber-600">{stats.draftsAwaitingReview}</span> awaiting review</>
+                  ) : (
+                    'All drafts reviewed'
+                  )
+                )}
               </p>
             </CardContent>
           </Card>
-        )}
+        </Link>
         
-        <Card className="shadow-sm">
-          <CardHeader className="pb-2 px-4 pt-4">
-            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Exams</CardTitle>
-          </CardHeader>
-          <CardContent className="pb-4 px-4">
-            <div className="flex items-center justify-between">
-              <div className="text-2xl font-bold">
-                {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.totalExams.toLocaleString()}
-              </div>
-              <FileText className="h-4 w-4 text-purple-600 flex-shrink-0" />
-            </div>
-            <p className="text-xs text-muted-foreground mt-1 truncate">
-              {!loading && <><span className="text-blue-600">{stats.draftExams}</span> drafts, <span className="text-green-600">{stats.publishedExams}</span> published</>}
-            </p>
-          </CardContent>
-        </Card>
-        
-        {isSuper && (
-          <Card className="shadow-sm">
+        <Link href="/admin/exams?status=published">
+          <Card className="shadow-sm cursor-pointer hover:shadow-md transition-shadow hover:border-green-200">
             <CardHeader className="pb-2 px-4 pt-4">
-              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Active Students</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Published Exams</CardTitle>
             </CardHeader>
             <CardContent className="pb-4 px-4">
               <div className="flex items-center justify-between">
                 <div className="text-2xl font-bold">
-                  {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.activeStudents.toLocaleString()}
+                  {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.publishedExams.toLocaleString()}
                 </div>
-                <School className="h-4 w-4 text-orange-600 flex-shrink-0" />
+                <CheckCircle className="h-4 w-4 text-green-600 flex-shrink-0" />
               </div>
               <p className="text-xs text-muted-foreground mt-1 truncate">
-                {!loading && <><span className="text-green-600">+{stats.newStudentsThisMonth}</span> this month</>}
+                {!loading && (
+                  stats.recentlyPublishedExams > 0 ? (
+                    <><span className="text-green-600">+{stats.recentlyPublishedExams}</span> this week</>
+                  ) : (
+                    'No new publications this week'
+                  )
+                )}
               </p>
             </CardContent>
           </Card>
-        )}
+        </Link>
         
-        {isSuper && (
-          <Card className="shadow-sm">
+        <Link href="/admin/grades">
+          <Card className="shadow-sm cursor-pointer hover:shadow-md transition-shadow hover:border-violet-200">
             <CardHeader className="pb-2 px-4 pt-4">
-              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Pending Approvals</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Exams Taken</CardTitle>
             </CardHeader>
             <CardContent className="pb-4 px-4">
               <div className="flex items-center justify-between">
-                <div className="text-2xl font-bold">
-                  {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.pendingApprovals.toLocaleString()}
+                <div className="text-2xl font-bold">{stats.examsTaken.toLocaleString()}</div>
+                <BarChart className="h-4 w-4 text-violet-600 flex-shrink-0" />
+              </div>
+              <p className="text-xs text-muted-foreground mt-1 truncate">
+                <span className="text-green-600">+{stats.examSubmissionsThisWeek}</span> this week
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
+        
+        {isSuper && (
+          <Link href="/admin/billing">
+            <Card className="shadow-sm cursor-pointer hover:shadow-md transition-shadow hover:border-green-200">
+              <CardHeader className="pb-2 px-4 pt-4">
+                <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Revenue</CardTitle>
+              </CardHeader>
+              <CardContent className="pb-4 px-4">
+                <div className="flex items-center justify-between">
+                  <div className="text-2xl font-bold">{formatCurrency(stats.totalRevenue)}</div>
+                  <DollarSign className="h-4 w-4 text-green-600 flex-shrink-0" />
                 </div>
-                <AlertCircle className="h-4 w-4 text-amber-600 flex-shrink-0" />
-              </div>
-              <p className="text-xs text-muted-foreground mt-1 truncate">
-                {!loading && (stats.pendingApprovals > 0 ? 'Requires your attention' : 'All caught up!')}
-              </p>
-            </CardContent>
-          </Card>
-        )}
-        
-        {isSuper && (
-          <Card className="shadow-sm">
-            <CardHeader className="pb-2 px-4 pt-4">
-              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Pending Invitations</CardTitle>
-            </CardHeader>
-            <CardContent className="pb-4 px-4">
-              <div className="flex items-center justify-between">
-                <div className="text-2xl font-bold">{stats.pendingInvitations.toLocaleString()}</div>
-                <UserPlus className="h-4 w-4 text-pink-600 flex-shrink-0" />
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                <Link href="/admin/dashboard/invitations" className="text-pink-600 hover:underline truncate inline-block max-w-full">Manage invitations</Link>
-              </p>
-            </CardContent>
-          </Card>
-        )}
-        
-        <Card className="shadow-sm">
-          <CardHeader className="pb-2 px-4 pt-4">
-            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Draft Exams</CardTitle>
-          </CardHeader>
-          <CardContent className="pb-4 px-4">
-            <div className="flex items-center justify-between">
-              <div className="text-2xl font-bold">
-                {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.draftExams.toLocaleString()}
-              </div>
-              <BookOpen className="h-4 w-4 text-indigo-600 flex-shrink-0" />
-            </div>
-            <p className="text-xs text-muted-foreground mt-1 truncate">
-              {!loading && (
-                stats.draftsAwaitingReview > 0 ? (
-                  <><span className="text-amber-600">{stats.draftsAwaitingReview}</span> awaiting review</>
-                ) : (
-                  'All drafts reviewed'
-                )
-              )}
-            </p>
-          </CardContent>
-        </Card>
-        
-        <Card className="shadow-sm">
-          <CardHeader className="pb-2 px-4 pt-4">
-            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Published Exams</CardTitle>
-          </CardHeader>
-          <CardContent className="pb-4 px-4">
-            <div className="flex items-center justify-between">
-              <div className="text-2xl font-bold">
-                {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats.publishedExams.toLocaleString()}
-              </div>
-              <CheckCircle className="h-4 w-4 text-green-600 flex-shrink-0" />
-            </div>
-            <p className="text-xs text-muted-foreground mt-1 truncate">
-              {!loading && (
-                stats.recentlyPublishedExams > 0 ? (
-                  <><span className="text-green-600">+{stats.recentlyPublishedExams}</span> this week</>
-                ) : (
-                  'No new publications this week'
-                )
-              )}
-            </p>
-          </CardContent>
-        </Card>
-        
-        <Card className="shadow-sm">
-          <CardHeader className="pb-2 px-4 pt-4">
-            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Exams Taken</CardTitle>
-          </CardHeader>
-          <CardContent className="pb-4 px-4">
-            <div className="flex items-center justify-between">
-              <div className="text-2xl font-bold">{stats.examsTaken.toLocaleString()}</div>
-              <BarChart className="h-4 w-4 text-violet-600 flex-shrink-0" />
-            </div>
-            <p className="text-xs text-muted-foreground mt-1 truncate">
-              <span className="text-green-600">+{stats.examSubmissionsThisWeek}</span> this week
-            </p>
-          </CardContent>
-        </Card>
-        
-        {isSuper && (
-          <Card className="shadow-sm">
-            <CardHeader className="pb-2 px-4 pt-4">
-              <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Revenue</CardTitle>
-            </CardHeader>
-            <CardContent className="pb-4 px-4">
-              <div className="flex items-center justify-between">
-                <div className="text-2xl font-bold">{formatCurrency(stats.totalRevenue)}</div>
-                <DollarSign className="h-4 w-4 text-green-600 flex-shrink-0" />
-              </div>
-              <p className="text-xs text-muted-foreground mt-1 truncate">
-                <span className="text-green-600">+{stats.revenueGrowth}%</span> from last month
-              </p>
-            </CardContent>
-          </Card>
+                <p className="text-xs text-muted-foreground mt-1 truncate">
+                  <span className="text-green-600">+{stats.revenueGrowth}%</span> from last month
+                </p>
+              </CardContent>
+            </Card>
+          </Link>
         )}
       </div>
 
