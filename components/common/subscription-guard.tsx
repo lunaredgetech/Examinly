@@ -20,13 +20,22 @@ export function SubscriptionGuard({
   children,
   requiredFeature,
   fallback,
-  redirectTo = "/parent/billing"
+  redirectTo
 }: SubscriptionGuardProps) {
   const { data: session } = useSession()
   const router = useRouter()
   const [hasAccess, setHasAccess] = useState<boolean | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Determine the appropriate billing page based on user type
+  const getBillingRedirect = () => {
+    if (redirectTo) return redirectTo
+    if (session?.user?.role === 'STUDENT' && session.user.isSelfManaged) {
+      return '/student/billing'
+    }
+    return '/parent/billing'
+  }
 
   useEffect(() => {
     const checkAccess = async () => {
@@ -43,30 +52,8 @@ export function SubscriptionGuard({
       }
 
       try {
-        let parentId = session.user.id
-        
-        // If user is a student, get their parent ID
-        if (session.user.role === 'STUDENT') {
-          const response = await fetch(`/api/student/parent-info`)
-          if (response.ok) {
-            const data = await response.json()
-            parentId = data.parentId
-          } else {
-            throw new Error('Could not get parent information')
-          }
-        }
-
-        // Check subscription access
-        const response = await fetch('/api/student/access-check', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            parentId,
-            resourceType: requiredFeature
-          })
-        })
+        // Use the GET endpoint which handles self-managed students automatically
+        const response = await fetch(`/api/student/access-check?type=${requiredFeature}`)
 
         if (response.ok) {
           const data = await response.json()
@@ -108,6 +95,8 @@ export function SubscriptionGuard({
       practice_test: 'practice tests'
     }
 
+    const isSelfManagedStudent = session?.user?.role === 'STUDENT' && session.user.isSelfManaged
+
     return (
       <div className="container mx-auto p-6 max-w-2xl">
         <Card className="border-amber-200 bg-amber-50">
@@ -126,13 +115,16 @@ export function SubscriptionGuard({
             </Alert>
             
             <p className="text-amber-700">
-              To access {featureNames[requiredFeature]}, please upgrade your subscription plan or contact your parent to manage the subscription.
+              {isSelfManagedStudent 
+                ? `To access ${featureNames[requiredFeature]}, please upgrade your subscription plan.`
+                : `To access ${featureNames[requiredFeature]}, please upgrade your subscription plan or contact your parent to manage the subscription.`
+              }
             </p>
             
             <div className="flex gap-2 pt-2">
-              {session?.user?.role === 'PARENT' && (
+              {(session?.user?.role === 'PARENT' || isSelfManagedStudent) && (
                 <Button 
-                  onClick={() => router.push(redirectTo)}
+                  onClick={() => router.push(getBillingRedirect())}
                   className="bg-amber-600 hover:bg-amber-700"
                 >
                   Manage Subscription

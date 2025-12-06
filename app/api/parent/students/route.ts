@@ -164,40 +164,87 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Create student
-    const student = await prisma.user.create({
-      data: {
-        name,
-        email: email || null,
-        username,
-        password: hashedPassword,
-        role: "STUDENT",
-        parentId: session.user.id,
-        classId: finalClassId || null
+    // Get a plan with trial days available (prefer free plans, then cheapest)
+    const trialPlan = await prisma.subscriptionPlan.findFirst({
+      where: {
+        isActive: true,
+        trialDays: { gt: 0 }
       },
-      include: {
-        class: {
-          include: {
-            grade: true
-          }
-        }
-      }
+      orderBy: [
+        { monthlyPrice: 'asc' },
+        { createdAt: 'desc' }
+      ]
     })
 
-    // Return student info with grade level for subscription selection
-    const studentGradeLevel = gradeLevel || student.class?.grade?.level || parseInt(student.class?.level || '1')
+    if (!trialPlan) {
+      return NextResponse.json(
+        { error: 'No trial plans available. Please contact support to set up subscription plans.' },
+        { status: 500 }
+      )
+    }
+
+    // Create student with trial subscription in a transaction
+    const result = await prisma.$transaction(async (tx) => {
+      // Create student
+      const newStudent = await tx.user.create({
+        data: {
+          name,
+          email: email || null,
+          username,
+          password: hashedPassword,
+          role: "STUDENT",
+          parentId: session.user.id,
+          classId: finalClassId || null
+        },
+        include: {
+          class: {
+            include: {
+              grade: true
+            }
+          }
+        }
+      })
+
+      // Auto-create trial subscription for parent-managed student
+      const studentGradeLevel = gradeLevel || newStudent.class?.grade?.level || parseInt(newStudent.class?.level || '1')
+      const trialDays = trialPlan.trialDays
+      const trialEnd = new Date()
+      trialEnd.setDate(trialEnd.getDate() + trialDays)
+
+      await tx.subscription.create({
+        data: {
+          parentId: session.user.id,
+          studentId: newStudent.id,
+          planId: trialPlan.id,
+          status: 'TRIAL',
+          billingPeriod: 'MONTHLY',
+          amount: 0,
+          currency: trialPlan.currency,
+          gradeLevel: studentGradeLevel,
+          trialStart: new Date(),
+          trialEnd: trialEnd,
+          currentPeriodStart: new Date(),
+          currentPeriodEnd: trialEnd,
+          isSelfManaged: false
+        }
+      })
+
+      return newStudent
+    })
+
+    const finalGradeLevel = gradeLevel || result.class?.grade?.level || parseInt(result.class?.level || '1')
 
     return NextResponse.json({
       success: true,
       student: {
-        id: student.id,
-        name: student.name,
-        email: student.email,
-        username: student.username,
-        class: student.class,
-        gradeLevel: studentGradeLevel
+        id: result.id,
+        name: result.name,
+        email: result.email,
+        username: result.username,
+        class: result.class,
+        gradeLevel: finalGradeLevel
       },
-      message: "Student added successfully. Please select a subscription plan for this student."
+      message: `Student added successfully with ${trialPlan.trialDays}-day free trial!`
     })
   } catch (error) {
     console.error('Error adding student:', error)

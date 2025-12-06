@@ -172,7 +172,7 @@ export default function LoginPage() {
           icon: <GraduationCap className="h-5 w-5" />,
           title: "Student",
           description: "For students accessing their exam accounts",
-          loginTypes: ["username"] as LoginType[]
+          loginTypes: ["email", "phone", "username"] as LoginType[]
         }
       default:
         return {
@@ -372,7 +372,8 @@ export default function LoginPage() {
                     {loginData.userType === "student" && (
                       <div className="p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg border border-emerald-200 dark:border-emerald-800">
                         <p className="text-sm text-emerald-700 dark:text-emerald-300">
-                          <strong>Students:</strong> Use the username provided by your parent or institution administrator.
+                          <strong>Students:</strong> If you registered independently, use your email or phone number. 
+                          Otherwise, use the username provided by your parent or institution.
                         </p>
                       </div>
                     )}

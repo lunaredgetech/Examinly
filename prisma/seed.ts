@@ -36,6 +36,7 @@ async function main() {
       ],
       limitations: [
         "Trial expires after 14 days",
+        "Limited to 1 exam per student",
         "Some advanced features locked"
       ]
     },

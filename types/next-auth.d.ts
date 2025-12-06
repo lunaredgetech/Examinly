@@ -14,6 +14,7 @@ declare module "next-auth" {
       institutionId?: string | null
       parentId?: string | null
       classId?: string | null
+      isSelfManaged?: boolean
       institution?: {
         id: string
         name: string
@@ -44,6 +45,7 @@ declare module "next-auth" {
     institutionId?: string | null
     parentId?: string | null
     classId?: string | null
+    isSelfManaged?: boolean
   }
 }
 
@@ -55,5 +57,6 @@ declare module "next-auth/jwt" {
     institutionId?: string | null
     parentId?: string | null
     classId?: string | null
+    isSelfManaged?: boolean
   }
 }

@@ -140,7 +140,7 @@ export function LoginForm({ userType, loginTypes, onSubmit, loading, placeholder
           </div>
         </div>
 
-        <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700" disabled={loading}>
+        <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700" disabled={loading}>
           {loading ? "Logging in..." : "Login"}
         </Button>
       </form>
@@ -148,7 +148,8 @@ export function LoginForm({ userType, loginTypes, onSubmit, loading, placeholder
       {userType === "student" && (
         <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
           <p className="text-sm text-blue-700 dark:text-blue-300 m-0">
-            <strong>Students:</strong> Use the username provided by your parent or institution administrator.
+            <strong>Students:</strong> If you registered independently, use your email or phone number. 
+            Otherwise, use the username provided by your parent or institution.
           </p>
         </div>
       )}

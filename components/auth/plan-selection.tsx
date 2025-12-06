@@ -193,14 +193,14 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
           >
             <Card className={`relative h-full flex flex-col bg-white dark:bg-gray-900 border ${
               selectedPlan === plan.id 
-                ? 'ring-2 ring-blue-500 shadow-lg' 
+                ? 'ring-2 ring-emerald-500 shadow-lg' 
                 : hoveredPlan === plan.id 
                 ? 'shadow-lg' 
                 : 'shadow-md'
-            } ${plan.popular ? 'border-blue-500' : 'border-gray-200 dark:border-gray-800'}`}>
+            } ${plan.popular ? 'border-emerald-500' : 'border-gray-200 dark:border-gray-800'}`}>
               {plan.popular && (
                 <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-                  <Badge className="bg-blue-500 text-white px-3 py-1 text-sm font-medium">
+                  <Badge className="bg-emerald-500 text-white px-3 py-1 text-sm font-medium">
                     <Star className="h-3 w-3 mr-1" />
                     Most Popular
                   </Badge>
@@ -212,7 +212,7 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
                 <CardDescription className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                   {plan.description}
                   {plan.gradeRange && (
-                    <span className="block text-xs mt-1 text-blue-600 dark:text-blue-400 font-medium">
+                    <span className="block text-xs mt-1 text-emerald-600 dark:text-emerald-400 font-medium">
                       {plan.gradeRange}
                     </span>
                   )}
@@ -276,7 +276,7 @@ export function PlanSelection({ onPlanSelect, selectedPlan }: PlanSelectionProps
                     selectedPlan === plan.id
                       ? 'bg-green-600 hover:bg-green-700'
                       : plan.popular
-                      ? 'bg-blue-600 hover:bg-blue-700'
+                      ? 'bg-emerald-600 hover:bg-emerald-700'
                       : 'bg-gray-900 hover:bg-gray-800'
                   }`}
                   size="lg"

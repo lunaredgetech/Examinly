@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
       take: 100 // Limit for performance
     })
 
-    // Fetch active subscriptions
+    // Fetch active subscriptions with student details
     const subscriptions = await prisma.subscription.findMany({
       where: {
         status: "ACTIVE"
@@ -76,8 +76,15 @@ export async function GET(request: NextRequest) {
         plan: true,
         parent: {
           select: {
+            id: true,
             name: true,
             email: true
+          }
+        },
+        student: {
+          select: {
+            id: true,
+            name: true
           }
         }
       },
@@ -167,26 +174,74 @@ export async function GET(request: NextRequest) {
       }
     })
 
-    // Transform subscriptions for frontend
-    const formattedSubscriptions = subscriptions.map(sub => {
-      const subscriptionWithNewFields = sub as typeof sub & { billingPeriod?: any; amount?: any }
-      const plan = sub.plan as any
+    // Group subscriptions by parent
+    const groupedByParent = subscriptions.reduce((acc: any, sub) => {
+      const parentId = sub.parentId || `self-${sub.studentId}`
+      const parentName = sub.parent?.name || sub.student?.name || "Unknown"
+      const parentEmail = sub.parent?.email || null
+      const plan = sub.plan
 
-      const billingPeriodLabel = subscriptionWithNewFields.billingPeriod
-        ? String(subscriptionWithNewFields.billingPeriod).toLowerCase()
+      if (!acc[parentId]) {
+        acc[parentId] = {
+          parentId,
+          parentName,
+          parentEmail,
+          totalAmount: 0,
+          subscriptionCount: 0,
+          subscriptions: []
+        }
+      }
+
+      const billingPeriodLabel = sub.billingPeriod
+        ? String(sub.billingPeriod).toLowerCase()
         : "unknown"
 
-      const amountValue = subscriptionWithNewFields.amount
-        ? Number(subscriptionWithNewFields.amount)
-        : plan?.monthlyPrice?.toNumber?.() ?? 0
+      const amountValue = sub.amount.toNumber()
 
-      const gradeFeature = plan?.minGrade !== undefined && plan?.maxGrade !== undefined
+      acc[parentId].totalAmount += amountValue
+      acc[parentId].subscriptionCount += 1
+      acc[parentId].subscriptions.push({
+        id: sub.id,
+        studentName: sub.student?.name || 'Unknown Student',
+        studentId: sub.studentId,
+        studentGrade: sub.gradeLevel,
+        planName: plan.name,
+        amount: amountValue,
+        billingPeriod: billingPeriodLabel,
+        status: sub.status.toLowerCase(),
+        startDate: sub.createdAt,
+        currentPeriodEnd: sub.currentPeriodEnd || sub.createdAt,
+        features: [
+          plan.examAccess ? "Exam Access" : null,
+          plan.studyMaterialAccess ? "Study Materials" : null,
+          plan.practiceTestAccess ? "Practice Tests" : null,
+          plan.prioritySupport ? "Priority Support" : null,
+          plan.advancedAnalytics ? "Advanced Analytics" : null,
+        ].filter(Boolean)
+      })
+
+      return acc
+    }, {})
+
+    const formattedGroupedSubscriptions = Object.values(groupedByParent)
+
+    // Transform subscriptions for frontend (flat list for backward compatibility)
+    const formattedSubscriptions = subscriptions.map(sub => {
+      const plan = sub.plan
+
+      const billingPeriodLabel = sub.billingPeriod
+        ? String(sub.billingPeriod).toLowerCase()
+        : "unknown"
+
+      const amountValue = sub.amount.toNumber()
+
+      const gradeFeature = plan.minGrade !== undefined && plan.maxGrade !== undefined
         ? `Grades ${plan.minGrade}-${plan.maxGrade}`
         : null
 
       return {
         id: sub.id,
-        name: plan?.name ?? sub.plan.name,
+        name: plan.name,
         institution: sub.parent?.name || "Unknown",
         billingCycle: billingPeriodLabel,
         amount: amountValue,
@@ -194,11 +249,11 @@ export async function GET(request: NextRequest) {
         startDate: sub.createdAt,
         nextBillingDate: sub.currentPeriodEnd || sub.createdAt,
         features: [
-          plan?.examAccess ? "Exam Access" : null,
-          plan?.studyMaterialAccess ? "Study Materials" : null,
-          plan?.practiceTestAccess ? "Practice Tests" : null,
-          plan?.prioritySupport ? "Priority Support" : null,
-          plan?.advancedAnalytics ? "Advanced Analytics" : null,
+          plan.examAccess ? "Exam Access" : null,
+          plan.studyMaterialAccess ? "Study Materials" : null,
+          plan.practiceTestAccess ? "Practice Tests" : null,
+          plan.prioritySupport ? "Priority Support" : null,
+          plan.advancedAnalytics ? "Advanced Analytics" : null,
           gradeFeature
         ].filter(Boolean)
       }
@@ -207,6 +262,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       transactions: formattedTransactions,
       subscriptions: formattedSubscriptions,
+      groupedSubscriptions: formattedGroupedSubscriptions,
       stats: {
         totalRevenue: totalRevenue._sum?.amount?.toNumber() || 0,
         activeSubscriptions: activeSubscriptions,

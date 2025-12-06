@@ -308,12 +308,14 @@ export default function StudentExams() {
           <CardContent>
             <Tabs defaultValue="all" className="space-y-6">
               <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
-                <TabsList className="grid w-full md:w-auto grid-cols-4">
-                  <TabsTrigger value="all">All</TabsTrigger>
-                  <TabsTrigger value="available">Available</TabsTrigger>
-                  <TabsTrigger value="upcoming">Upcoming</TabsTrigger>
-                  <TabsTrigger value="completed">Completed</TabsTrigger>
-                </TabsList>
+                <div className="overflow-x-auto -mx-6 px-6 md:mx-0 md:px-0">
+                  <TabsList className="inline-flex w-max min-w-full md:w-auto">
+                    <TabsTrigger value="all" className="flex-shrink-0">All</TabsTrigger>
+                    <TabsTrigger value="available" className="flex-shrink-0">Available</TabsTrigger>
+                    <TabsTrigger value="upcoming" className="flex-shrink-0">Upcoming</TabsTrigger>
+                    <TabsTrigger value="completed" className="flex-shrink-0">Completed</TabsTrigger>
+                  </TabsList>
+                </div>
               </div>
 
               <TabsContent value="all" className="space-y-4">
@@ -343,8 +345,8 @@ export default function StudentExams() {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Button className="bg-white text-emerald-700 hover:bg-emerald-50">
-                <Calendar className="mr-2 h-4 w-4" /> View Exam Schedule
+              <Button className="bg-white text-emerald-700 hover:bg-emerald-50 text-xs sm:text-sm w-full sm:w-auto">
+                <Calendar className="mr-2 h-4 w-4" /> <span className="sm:inline">Exam Schedule</span>
               </Button>
             </div>
           </div>
@@ -405,14 +407,14 @@ export default function StudentExams() {
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="all" className="space-y-4" onValueChange={setSelectedTab}>
-            <div className="overflow-x-auto">
-              <TabsList className="grid grid-cols-3 sm:grid-cols-6 gap-1 w-full">
-                <TabsTrigger value="all" className="text-xs sm:text-sm px-2">All</TabsTrigger>
-                <TabsTrigger value="upcoming" className="text-xs sm:text-sm px-2">Upcoming</TabsTrigger>
-                <TabsTrigger value="available" className="text-xs sm:text-sm px-2">Available</TabsTrigger>
-                <TabsTrigger value="in-progress" className="text-xs sm:text-sm px-2">In Progress</TabsTrigger>
-                <TabsTrigger value="completed" className="text-xs sm:text-sm px-2">Completed</TabsTrigger>
-                <TabsTrigger value="missed" className="text-xs sm:text-sm px-2">Missed</TabsTrigger>
+            <div className="overflow-x-auto -mx-6 px-6 md:mx-0 md:px-0">
+              <TabsList className="inline-flex w-max min-w-full">
+                <TabsTrigger value="all" className="text-xs sm:text-sm px-2 sm:px-3 flex-shrink-0">All</TabsTrigger>
+                <TabsTrigger value="upcoming" className="text-xs sm:text-sm px-2 sm:px-3 flex-shrink-0">Upcoming</TabsTrigger>
+                <TabsTrigger value="available" className="text-xs sm:text-sm px-2 sm:px-3 flex-shrink-0">Available</TabsTrigger>
+                <TabsTrigger value="in-progress" className="text-xs sm:text-sm px-2 sm:px-3 flex-shrink-0">In Progress</TabsTrigger>
+                <TabsTrigger value="completed" className="text-xs sm:text-sm px-2 sm:px-3 flex-shrink-0">Completed</TabsTrigger>
+                <TabsTrigger value="missed" className="text-xs sm:text-sm px-2 sm:px-3 flex-shrink-0">Missed</TabsTrigger>
               </TabsList>
             </div>
             
@@ -683,9 +685,15 @@ export default function StudentExams() {
             {/* Similar content for other tabs... */}
           </Tabs>
         </CardContent>
-        <CardFooter className="flex justify-between border-t pt-6">
-          <Button variant="outline">Export Exam Schedule</Button>
-          <Button variant="outline">Exam Preparation Guide</Button>
+        <CardFooter className="flex flex-col sm:flex-row gap-3 sm:gap-0 sm:justify-between border-t pt-6">
+          <Button variant="outline" className="w-full sm:w-auto text-xs sm:text-sm">
+            <Calendar className="mr-2 h-4 w-4" />
+            Export Schedule
+          </Button>
+          <Button variant="outline" className="w-full sm:w-auto text-xs sm:text-sm">
+            <BookOpen className="mr-2 h-4 w-4" />
+            Preparation Guide
+          </Button>
         </CardFooter>
       </Card>
 

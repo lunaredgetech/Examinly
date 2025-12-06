@@ -18,31 +18,38 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Invalid resource type" }, { status: 400 })
     }
 
-    // For students, check their parent's subscription with their studentId
+    // For students, check based on whether they are self-managed or parent-managed
     // For parents, check their own subscription
-    let parentId = session.user.id
+    let parentId: string | null = session.user.id
     let studentId: string | undefined = undefined
+    let isSelfManaged = false
     
     if (session.user.role === 'STUDENT') {
-      // Get the student's parent ID
+      // Get the student's info including self-managed status
       const { prisma } = await import("@/lib/prisma")
       const student = await prisma.user.findUnique({
         where: { id: session.user.id },
-        select: { parentId: true }
+        select: { parentId: true, isSelfManaged: true }
       })
       
-      if (!student?.parentId) {
+      isSelfManaged = student?.isSelfManaged || false
+      studentId = session.user.id
+      
+      if (isSelfManaged) {
+        // Self-managed student - check their own subscription
+        parentId = null
+      } else if (!student?.parentId) {
+        // Parent-managed but no parent - error
         return NextResponse.json({ 
           hasAccess: false, 
           reason: "No parent account associated. Please contact your parent to set up a subscription." 
         })
+      } else {
+        parentId = student.parentId
       }
-      
-      parentId = student.parentId
-      studentId = session.user.id // Pass the student's ID to check their specific subscription
     }
 
-    const accessResult = await checkSubscriptionAccess(parentId, resourceType, studentId)
+    const accessResult = await checkSubscriptionAccess(parentId, resourceType, studentId, isSelfManaged)
 
     return NextResponse.json(accessResult)
 
@@ -69,25 +76,32 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid resource type" }, { status: 400 })
     }
 
-    // Use provided parentId or determine from session
-    let targetParentId = parentId
+    // Determine access based on user type
+    let targetParentId: string | null = parentId || null
+    let studentId: string | undefined = undefined
+    let isSelfManaged = false
     
     if (!targetParentId) {
       if (session.user.role === 'STUDENT') {
         const { prisma } = await import("@/lib/prisma")
         const student = await prisma.user.findUnique({
           where: { id: session.user.id },
-          select: { parentId: true }
+          select: { parentId: true, isSelfManaged: true }
         })
         
-        if (!student?.parentId) {
+        isSelfManaged = student?.isSelfManaged || false
+        studentId = session.user.id
+        
+        if (isSelfManaged) {
+          targetParentId = null
+        } else if (!student?.parentId) {
           return NextResponse.json({ 
             hasAccess: false, 
             reason: "No parent account associated" 
           })
+        } else {
+          targetParentId = student.parentId
         }
-        
-        targetParentId = student.parentId
       } else if (session.user.role === 'PARENT') {
         targetParentId = session.user.id
       } else {
@@ -98,7 +112,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const accessResult = await checkSubscriptionAccess(targetParentId, resourceType)
+    const accessResult = await checkSubscriptionAccess(targetParentId, resourceType, studentId, isSelfManaged)
     return NextResponse.json(accessResult)
 
   } catch (error) {

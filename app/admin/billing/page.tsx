@@ -110,6 +110,29 @@ interface SubscriptionPlan {
   features: string[]
 }
 
+interface StudentSubscription {
+  id: string
+  studentName: string
+  studentId: string
+  studentGrade: number
+  planName: string
+  amount: number
+  billingPeriod: string
+  status: string
+  startDate: Date
+  currentPeriodEnd: Date
+  features: string[]
+}
+
+interface GroupedSubscription {
+  parentId: string
+  parentName: string
+  parentEmail: string | null
+  totalAmount: number
+  subscriptionCount: number
+  subscriptions: StudentSubscription[]
+}
+
 interface AdminSubscriptionPlan {
   id: string
   name: string
@@ -1838,9 +1861,11 @@ export default function BillingPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [expandedParents, setExpandedParents] = useState<Set<string>>(new Set())
   const [billingData, setBillingData] = useState<{
     transactions: Transaction[],
     subscriptions: SubscriptionPlan[],
+    groupedSubscriptions?: GroupedSubscription[],
     stats: {
       totalRevenue: number,
       activeSubscriptions: number,
@@ -1850,6 +1875,7 @@ export default function BillingPage() {
   }>({
     transactions: [],
     subscriptions: [],
+    groupedSubscriptions: [],
     stats: {
       totalRevenue: 0,
       activeSubscriptions: 0,
@@ -1909,9 +1935,23 @@ export default function BillingPage() {
     }).format(amount);
   }
 
+  // Toggle expand/collapse for parent subscription groups
+  const toggleParent = (parentId: string) => {
+    setExpandedParents(prev => {
+      const newSet = new Set(prev)
+      if (newSet.has(parentId)) {
+        newSet.delete(parentId)
+      } else {
+        newSet.add(parentId)
+      }
+      return newSet
+    })
+  }
+
   // Use the data from API response
   const transactions = billingData.transactions;
   const subscriptions = billingData.subscriptions;
+  const groupedSubscriptions = billingData.groupedSubscriptions || [];
   const stats = billingData.stats;
 
   // Loading state
@@ -2135,7 +2175,7 @@ export default function BillingPage() {
               </CardContent>
             </Card>
 
-            {/* Active Subscriptions */}
+            {/* Active Subscriptions - Grouped by Parent */}
             <Card>
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
@@ -2151,29 +2191,67 @@ export default function BillingPage() {
               <CardContent className="px-0">
                 <ScrollArea className="h-[300px]">
                   <div className="flex flex-col">
-                    {subscriptions.filter(s => s.status === "active").map((subscription) => (
-                      <div
-                        key={subscription.id}
-                        className="flex items-center justify-between border-b py-3 px-6 last:border-0"
-                      >
-                        <div className="grid gap-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium">{subscription.name}</span>
-                            {subscription.status === "active" && (
-                              <CheckCircle className="h-3 w-3 text-green-500" />
-                            )}
+                    {groupedSubscriptions.slice(0, 10).map((parentGroup) => (
+                      <div key={parentGroup.parentId} className="border-b last:border-0">
+                        {/* Parent Row */}
+                        <div
+                          className="flex items-center justify-between py-3 px-6 cursor-pointer hover:bg-muted/50 transition-colors"
+                          onClick={() => toggleParent(parentGroup.parentId)}
+                        >
+                          <div className="flex items-center gap-2 flex-1">
+                            <ChevronDown 
+                              className={`h-4 w-4 transition-transform text-muted-foreground ${
+                                expandedParents.has(parentGroup.parentId) ? 'rotate-0' : '-rotate-90'
+                              }`}
+                            />
+                            <div className="grid gap-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">{parentGroup.parentName}</span>
+                                <CheckCircle className="h-3 w-3 text-green-500" />
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {parentGroup.subscriptionCount} student{parentGroup.subscriptionCount !== 1 ? 's' : ''}
+                                {parentGroup.parentEmail && ` · ${parentGroup.parentEmail}`}
+                              </div>
+                            </div>
                           </div>
-                          <div className="text-sm text-muted-foreground">{subscription.institution}</div>
-                          <div className="text-xs text-muted-foreground capitalize">
-                            {subscription.billingCycle} · Next billing: {format(subscription.nextBillingDate, 'MMM dd, yyyy')}
+                          <div className="text-right">
+                            <div className="font-semibold">{formatCurrency(parentGroup.totalAmount)}</div>
+                            <div className="text-xs text-muted-foreground">Total</div>
                           </div>
                         </div>
-                        <div>
-                          <span className="font-medium">{formatCurrency(subscription.amount)}</span>
-                          <span className="text-xs text-muted-foreground">
-                            /{subscription.billingCycle === "monthly" ? "mo" : "yr"}
-                          </span>
-                        </div>
+                        
+                        {/* Expanded Student Rows */}
+                        {expandedParents.has(parentGroup.parentId) && (
+                          <div className="bg-muted/30">
+                            {parentGroup.subscriptions.map((sub) => (
+                              <div
+                                key={sub.id}
+                                className="flex items-center justify-between py-2 px-6 pl-12 border-t border-border/50"
+                              >
+                                <div className="grid gap-1 flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <User className="h-3 w-3 text-muted-foreground" />
+                                    <span className="text-sm font-medium">{sub.studentName}</span>
+                                    <Badge variant="outline" className="text-xs">Grade {sub.studentGrade}</Badge>
+                                  </div>
+                                  <div className="text-xs text-muted-foreground">
+                                    {sub.planName} · {sub.billingPeriod}
+                                  </div>
+                                  <div className="text-xs text-muted-foreground">
+                                    Next billing: {format(new Date(sub.currentPeriodEnd), 'MMM dd, yyyy')}
+                                  </div>
+                                </div>
+                                <div className="text-right">
+                                  <div className="font-medium text-sm">{formatCurrency(sub.amount)}</div>
+                                  <div className="text-xs text-muted-foreground capitalize">
+                                    /{sub.billingPeriod === "monthly" ? "mo" : sub.billingPeriod === "yearly" ? "yr" : "term"}
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -2343,9 +2421,9 @@ export default function BillingPage() {
         <TabsContent value="subscriptions" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Subscription Plans</CardTitle>
+              <CardTitle>Active Subscriptions</CardTitle>
               <CardDescription>
-                Manage your institution subscription plans
+                View and manage all active subscriptions grouped by parent
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -2353,87 +2431,141 @@ export default function BillingPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Plan</TableHead>
-                      <TableHead>Institution</TableHead>
+                      <TableHead>Parent / Student</TableHead>
+                      <TableHead>Plan / Details</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead>Billing</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
                       <TableHead>Next Billing</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {subscriptions.length === 0 ? (
+                    {groupedSubscriptions.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="h-24 text-center">
+                        <TableCell colSpan={6} className="h-24 text-center">
                           No subscriptions found.
                         </TableCell>
                       </TableRow>
                     ) : (
-                      subscriptions.map((subscription) => (
-                        <TableRow key={subscription.id}>
-                          <TableCell className="font-medium">{subscription.name}</TableCell>
-                          <TableCell>{subscription.institution}</TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              <div className={`h-2 w-2 rounded-full ${
-                                subscription.status === "active" ? "bg-green-500" : 
-                                subscription.status === "suspended" ? "bg-amber-500" : "bg-red-500"
-                              }`} />
-                              <span className="capitalize">{subscription.status}</span>
-                            </div>
-                          </TableCell>
-                          <TableCell className="capitalize">{subscription.billingCycle}</TableCell>
-                          <TableCell className="text-right">
-                            {formatCurrency(subscription.amount)}
-                            <span className="text-xs text-muted-foreground">/{subscription.billingCycle === "monthly" ? "mo" : "yr"}</span>
-                          </TableCell>
-                          <TableCell>{format(subscription.nextBillingDate, 'MMM dd, yyyy')}</TableCell>
-                          <TableCell className="text-right">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon">
-                                  <MoreHorizontal className="h-4 w-4" />
-                                  <span className="sr-only">Open menu</span>
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => {
-                                  console.log("View subscription details clicked for:", subscription.id)
-                                  // TODO: Implement view subscription details functionality
-                                }}>
-                                  <Eye className="mr-2 h-4 w-4" />
-                                  View details
-                                </DropdownMenuItem>
-                                {subscription.status === "active" ? (
-                                  <DropdownMenuItem className="text-amber-600" onClick={() => {
-                                    console.log("Suspend plan clicked for:", subscription.id)
-                                    // TODO: Implement suspend plan functionality
-                                  }}>
-                                    <Clock className="mr-2 h-4 w-4" />
-                                    Suspend plan
-                                  </DropdownMenuItem>
-                                ) : subscription.status === "suspended" ? (
-                                  <DropdownMenuItem className="text-green-600" onClick={() => {
-                                    console.log("Reactivate plan clicked for:", subscription.id)
-                                    // TODO: Implement reactivate plan functionality
-                                  }}>
-                                    <CheckCircle className="mr-2 h-4 w-4" />
-                                    Reactivate plan
-                                  </DropdownMenuItem>
-                                ) : null}
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem className="text-red-600" onClick={() => {
-                                  console.log("Cancel plan clicked for:", subscription.id)
-                                  // TODO: Implement cancel plan functionality
-                                }}>
-                                  <AlertCircle className="mr-2 h-4 w-4" />
-                                  Cancel plan
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
-                        </TableRow>
+                      groupedSubscriptions.map((parentGroup) => (
+                        <>
+                          {/* Parent Row */}
+                          <TableRow 
+                            key={parentGroup.parentId}
+                            className="cursor-pointer hover:bg-muted/50 font-medium"
+                            onClick={() => toggleParent(parentGroup.parentId)}
+                          >
+                            <TableCell>
+                              <div className="flex items-center gap-2">
+                                <ChevronDown 
+                                  className={`h-4 w-4 transition-transform ${
+                                    expandedParents.has(parentGroup.parentId) ? 'rotate-0' : '-rotate-90'
+                                  }`}
+                                />
+                                <div>
+                                  <div className="font-semibold">{parentGroup.parentName}</div>
+                                  {parentGroup.parentEmail && (
+                                    <div className="text-xs text-muted-foreground">{parentGroup.parentEmail}</div>
+                                  )}
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">
+                                {parentGroup.subscriptionCount} Student{parentGroup.subscriptionCount !== 1 ? 's' : ''}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-2">
+                                <div className="h-2 w-2 rounded-full bg-green-500" />
+                                <span>Active</span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="font-semibold">{formatCurrency(parentGroup.totalAmount)}</div>
+                              <div className="text-xs text-muted-foreground">Total</div>
+                            </TableCell>
+                            <TableCell>
+                              <span className="text-sm text-muted-foreground">Multiple dates</span>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Button 
+                                variant="ghost" 
+                                size="icon"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  console.log("View parent billing:", parentGroup.parentId)
+                                }}
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                          
+                          {/* Expanded Student Rows */}
+                          {expandedParents.has(parentGroup.parentId) && parentGroup.subscriptions.map((sub) => (
+                            <TableRow key={sub.id} className="bg-muted/30">
+                              <TableCell className="pl-12">
+                                <div className="flex items-center gap-2">
+                                  <User className="h-3 w-3 text-muted-foreground" />
+                                  <div>
+                                    <div className="font-medium">{sub.studentName}</div>
+                                    <div className="text-xs text-muted-foreground">Grade {sub.studentGrade}</div>
+                                  </div>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div>
+                                  <div className="font-medium">{sub.planName}</div>
+                                  <div className="text-xs text-muted-foreground capitalize">{sub.billingPeriod}</div>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant="outline" className="capitalize">{sub.status}</Badge>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div>{formatCurrency(sub.amount)}</div>
+                                <div className="text-xs text-muted-foreground capitalize">
+                                  /{sub.billingPeriod === "monthly" ? "mo" : sub.billingPeriod === "yearly" ? "yr" : "term"}
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <span className="text-sm">{format(new Date(sub.currentPeriodEnd), 'MMM dd, yyyy')}</span>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button variant="ghost" size="icon">
+                                      <MoreHorizontal className="h-4 w-4" />
+                                      <span className="sr-only">Open menu</span>
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end">
+                                    <DropdownMenuItem onClick={() => {
+                                      console.log("View subscription details:", sub.id)
+                                    }}>
+                                      <Eye className="mr-2 h-4 w-4" />
+                                      View details
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => {
+                                      console.log("Manage subscription:", sub.id)
+                                    }}>
+                                      <Settings className="mr-2 h-4 w-4" />
+                                      Manage
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem className="text-red-600" onClick={() => {
+                                      console.log("Cancel subscription:", sub.id)
+                                    }}>
+                                      <XCircle className="mr-2 h-4 w-4" />
+                                      Cancel subscription
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </>
                       ))
                     )}
                   </TableBody>

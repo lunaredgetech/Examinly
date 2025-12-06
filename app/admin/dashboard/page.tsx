@@ -376,11 +376,11 @@ export default function AdminDashboard() {
                 Welcome back, {session?.user?.name}! Here's your system overview.
               </p>
             </div>
-            <div className="flex flex-wrap gap-3">
-              <Button className="bg-white text-emerald-700 hover:bg-emerald-50" onClick={() => router.push('/admin/exams')}>
+            <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+              <Button className="bg-white text-emerald-700 hover:bg-emerald-50 w-full sm:w-auto text-sm" onClick={() => router.push('/admin/exams')}>
                 <Plus className="mr-2 h-4 w-4" /> Create New Exam
               </Button>
-              <Button className="bg-white/80 text-emerald-700 hover:bg-emerald-50">
+              <Button className="bg-white/80 text-emerald-700 hover:bg-emerald-50 w-full sm:w-auto text-sm">
                 <UserPlus className="mr-2 h-4 w-4" /> Add Institution
               </Button>
             </div>

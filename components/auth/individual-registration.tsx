@@ -808,7 +808,7 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
       <div className="w-full max-w-2xl">
         {/* Header: Back to Home only (no duplicate brand) */}
         <div className="mb-6 flex items-center">
-          <Button asChild variant="secondary" size="sm" className="group bg-white/10 text-white hover:bg-white/20 border-white/20 backdrop-blur-md shadow-lg shadow-blue-900/40 ring-1 ring-white/10">
+          <Button asChild variant="secondary" size="sm" className="group bg-white/10 text-white hover:bg-white/20 border-white/20 backdrop-blur-md shadow-lg shadow-emerald-900/40 ring-1 ring-white/10">
             <Link href="/" className="inline-flex items-center">
               <ArrowLeft className="mr-2 h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
               <Home className="mr-2 h-4 w-4" />

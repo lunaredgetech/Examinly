@@ -888,7 +888,7 @@ export default function ParentBillingPage() {
                   }}
                 >
                   <div className="flex items-start gap-3 text-left">
-                    <TrendingUp className="h-5 w-5 mt-1 text-blue-600" />
+                    <TrendingUp className="h-5 w-5 mt-1 text-emerald-600" />
                     <div>
                       <p className="font-medium">Change Plan</p>
                       <p className="text-sm text-muted-foreground">

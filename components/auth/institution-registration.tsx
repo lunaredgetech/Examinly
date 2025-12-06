@@ -308,9 +308,9 @@ export function InstitutionRegistration({ onBack }: InstitutionRegistrationProps
         return (
           <div className="text-center space-y-4">
             <h3 className="text-lg font-medium">Enterprise Plan</h3>
-            <div className="bg-blue-50 rounded-lg p-6">
-              <div className="text-3xl font-bold text-blue-600 mb-2">Custom Pricing</div>
-              <p className="text-gray-600 mb-4">Tailored to your institution needs</p>
+            <div className="bg-purple-50 dark:bg-purple-900/20 rounded-lg p-6">
+              <div className="text-3xl font-bold text-purple-600 dark:text-purple-400 mb-2">Custom Pricing</div>
+              <p className="text-gray-600 dark:text-gray-400 mb-4">Tailored to your institution needs</p>
               <ul className="text-left space-y-2 text-sm">
                 <li>✓ Unlimited student accounts</li>
                 <li>✓ Advanced analytics</li>
@@ -355,10 +355,10 @@ export function InstitutionRegistration({ onBack }: InstitutionRegistrationProps
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 flex items-center justify-center p-4">
       <div className="w-full max-w-2xl">
         <div className="text-center mb-6">
-          <Link href="/" className="inline-flex items-center text-sm text-gray-600 hover:text-blue-600 mb-4">
+          <Link href="/" className="inline-flex items-center text-sm text-gray-600 hover:text-purple-600 mb-4">
             <ArrowLeft className="h-4 w-4 mr-1" />
             Back to home
           </Link>
@@ -372,19 +372,19 @@ export function InstitutionRegistration({ onBack }: InstitutionRegistrationProps
               <div key={index} className="flex items-center">
                 <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
                   index <= currentStep 
-                    ? 'bg-blue-600 text-white' 
+                    ? 'bg-purple-600 text-white' 
                     : 'bg-gray-200 text-gray-600'
                 }`}>
                   {index < currentStep ? <Check className="h-4 w-4" /> : index + 1}
                 </div>
                 <span className={`ml-2 text-sm hidden sm:block ${
-                  index <= currentStep ? 'text-blue-600 font-medium' : 'text-gray-500'
+                  index <= currentStep ? 'text-purple-600 font-medium' : 'text-gray-500'
                 }`}>
                   {step.title}
                 </span>
                 {index < steps.length - 1 && (
                   <div className={`w-8 h-px mx-4 ${
-                    index < currentStep ? 'bg-blue-600' : 'bg-gray-300'
+                    index < currentStep ? 'bg-purple-600' : 'bg-gray-300'
                   }`} />
                 )}
               </div>
@@ -431,7 +431,7 @@ export function InstitutionRegistration({ onBack }: InstitutionRegistrationProps
                 {currentStep < steps.length - 1 ? (
                   <Button 
                     onClick={handleNext}
-                    className="bg-blue-600 hover:bg-blue-700"
+                    className="bg-purple-600 hover:bg-purple-700"
                   >
                     Next Step
                   </Button>
@@ -439,7 +439,7 @@ export function InstitutionRegistration({ onBack }: InstitutionRegistrationProps
                   <Button 
                     onClick={handleSubmit}
                     disabled={isLoading}
-                    className="bg-green-600 hover:bg-green-700"
+                    className="bg-purple-600 hover:bg-purple-700"
                   >
                     {isLoading ? "Creating Account..." : "Complete Registration"}
                   </Button>

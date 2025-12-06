@@ -14,7 +14,8 @@ import {
   FileText,
   GraduationCap,
   Bell,
-  BarChart3
+  BarChart3,
+  Database
 } from "lucide-react"
 import { Role } from "@prisma/client"
 
@@ -127,6 +128,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       href: "/admin/billing",
       icon: CreditCard,
       label: "Billing & Payments",
+    },
+    {
+      href: "/admin/backups",
+      icon: Database,
+      label: "Database Backups",
     }
   ]
   

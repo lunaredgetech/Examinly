@@ -4,7 +4,7 @@ import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ScrollReveal } from "@/components/scroll-reveal"
 import { Button } from "@/components/ui/button"
-import { Check, Loader2 } from "lucide-react"
+import { Check, X, Loader2 } from "lucide-react"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 interface PricingOption {
@@ -203,6 +203,19 @@ export function PricingSection() {
                         <span className="text-muted-foreground dark:text-slate-300">{feature}</span>
                       </li>
                     ))}
+                    {(Array.isArray(plan.limitations) && plan.limitations.length > 0) && (
+                      <>
+                        <li className="border-t border-border dark:border-slate-700 pt-3 mt-3">
+                          <span className="text-sm font-medium text-muted-foreground dark:text-slate-400 mb-2 block">Limitations:</span>
+                        </li>
+                        {plan.limitations.map((limitation, i) => (
+                          <li key={`lim-${i}`} className="flex items-center">
+                            <X className="h-4 w-4 text-muted-foreground dark:text-slate-500 mr-3 flex-shrink-0" />
+                            <span className="text-muted-foreground dark:text-slate-400 text-sm">{limitation}</span>
+                          </li>
+                        ))}
+                      </>
+                    )}
                   </ul>
 
                   <Button

@@ -107,9 +107,18 @@ export const authOptions: NextAuthOptions = {
               break
 
             case Role.STUDENT:
-              // Students must login with username
-              if (loginType !== "username") {
-                throw new Error("Students must login with username")
+              // Self-managed students can login with email or phone
+              // Parent-managed students must login with username
+              if ((user as any).isSelfManaged) {
+                // Self-managed students can login with email or phone
+                if (loginType !== "email" && loginType !== "phone") {
+                  throw new Error("Please login with your email or phone number")
+                }
+              } else {
+                // Parent-managed students must login with username
+                if (loginType !== "username") {
+                  throw new Error("Students must login with username")
+                }
               }
               break
           }
@@ -125,6 +134,7 @@ export const authOptions: NextAuthOptions = {
             institutionId: user.institutionId,
             parentId: user.parentId,
             classId: user.classId,
+            isSelfManaged: (user as any).isSelfManaged || false,
           }
         } catch (error) {
           console.error("Auth error:", error)
@@ -180,6 +190,7 @@ export const authOptions: NextAuthOptions = {
           session.user.institutionId = dbUser.institutionId
           session.user.parentId = dbUser.parentId
           session.user.classId = dbUser.classId
+          session.user.isSelfManaged = (dbUser as any).isSelfManaged || false
           // Map related objects to the minimal shapes declared in `types/next-auth.d.ts`
           session.user.institution = dbUser.institution
             ? {
@@ -225,6 +236,7 @@ export const authOptions: NextAuthOptions = {
         token.institutionId = user.institutionId
         token.parentId = user.parentId
         token.classId = user.classId
+        token.isSelfManaged = (user as any).isSelfManaged || false
         return token
       }
 
@@ -246,6 +258,7 @@ export const authOptions: NextAuthOptions = {
           token.institutionId = dbUser.institutionId as any
           token.parentId = dbUser.parentId as any
           token.classId = dbUser.classId as any
+          token.isSelfManaged = (dbUser as any).isSelfManaged || false
         } catch (err) {
           console.error("Error validating JWT token against database:", err)
           // Return null on database errors to force re-authentication

@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
         id: true,
         classId: true,
         parentId: true,
+        isSelfManaged: true,
         class: { select: { id: true, gradeId: true } }
       }
     })
@@ -197,7 +198,9 @@ export async function GET(request: NextRequest) {
       }
 
   const assigned = Boolean(assignment)
-  const canAttempt = assigned || parentToggle
+  // Self-managed students (independent registrations with their own subscription) can attempt all exams
+  // Parent-managed students need assignment OR parent permission
+  const canAttempt = student.isSelfManaged || assigned || parentToggle
   const isVisibleFlag = Boolean((exam as any).isVisible)
       const hasAttemptsRemaining = maxAttempts === -1 || attemptCount < maxAttempts
 

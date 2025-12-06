@@ -301,10 +301,10 @@ export default function ParentDashboard() {
                         Track your children's academic progress, upcoming exams, and recent activities all in one place.
                       </p>
                     </div>
-                    <div className="flex flex-wrap gap-3">
+                    <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
                       <AddStudentDialog 
                         trigger={
-                          <Button className="bg-white text-emerald-700 hover:bg-emerald-50">
+                          <Button className="bg-white text-emerald-700 hover:bg-emerald-50 w-full sm:w-auto text-sm">
                             <Plus className="mr-2 h-4 w-4" /> Add Student
                           </Button>
                         }
@@ -327,8 +327,8 @@ export default function ParentDashboard() {
 
             {/* KPI Cards */}
             <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <Card>
-                <CardContent className="p-6 flex flex-row items-center gap-4">
+              <Card className="hover:shadow-md transition-shadow touch-manipulation">
+                <CardContent className="p-4 sm:p-6 flex flex-row items-center gap-3 sm:gap-4">
                   <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900">
                     <User className="h-6 w-6 text-emerald-600 dark:text-emerald-200" />
                   </div>
@@ -339,21 +339,21 @@ export default function ParentDashboard() {
                 </CardContent>
               </Card>
               
-              <Card>
-                <CardContent className="p-6 flex flex-row items-center gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900">
-                    <Book className="h-6 w-6 text-emerald-600 dark:text-emerald-200" />
+              <Card className="hover:shadow-md transition-shadow touch-manipulation">
+                <CardContent className="p-4 sm:p-6 flex flex-row items-center gap-3 sm:gap-4">
+                  <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900 shrink-0">
+                    <Book className="h-5 w-5 sm:h-6 sm:w-6 text-emerald-600 dark:text-emerald-200" />
                   </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Exams Completed</p>
-                    <h3 className="text-2xl font-bold">{totalExamsCompleted}</h3>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs sm:text-sm text-muted-foreground">Exams Completed</p>
+                    <h3 className="text-xl sm:text-2xl font-bold">{totalExamsCompleted}</h3>
                   </div>
                 </CardContent>
               </Card>
               
-              <Card>
-                <CardContent className="p-6 flex flex-row items-center gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900">
+              <Card className="hover:shadow-md transition-shadow touch-manipulation">
+                <CardContent className="p-4 sm:p-6 flex flex-row items-center gap-3 sm:gap-4">
+                  <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900 shrink-0">
                     <Trophy className="h-6 w-6 text-amber-600 dark:text-amber-200" />
                   </div>
                   <div>
@@ -371,9 +371,9 @@ export default function ParentDashboard() {
                 </CardContent>
               </Card>
               
-              <Card>
-                <CardContent className="p-6 flex flex-row items-center gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900">
+              <Card className="hover:shadow-md transition-shadow touch-manipulation">
+                <CardContent className="p-4 sm:p-6 flex flex-row items-center gap-3 sm:gap-4">
+                  <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900 shrink-0">
                     <Calendar className="h-6 w-6 text-purple-600 dark:text-purple-200" />
                   </div>
                   <div>
@@ -389,28 +389,30 @@ export default function ParentDashboard() {
               {/* Students Overview */}
               <section className="lg:col-span-2">
                 <Card>
-                  <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <div>
-                      <CardTitle>Your Children</CardTitle>
-                      <CardDescription>Overview of your children's performance</CardDescription>
+                  <CardHeader className="pb-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <CardTitle>Your Children</CardTitle>
+                        <CardDescription>Overview of your children's performance</CardDescription>
+                      </div>
+                      <AddStudentDialog 
+                        trigger={
+                          <Button className="bg-emerald-600 hover:bg-emerald-700 w-full sm:w-auto text-sm">
+                            <Plus className="mr-2 h-4 w-4" /> Add Student
+                          </Button>
+                        }
+                        onStudentAdded={loadStudents}
+                      />
                     </div>
-                    <AddStudentDialog 
-                      trigger={
-                        <Button className="bg-emerald-600 hover:bg-emerald-700">
-                          <Plus className="mr-2 h-4 w-4" /> Add Student
-                        </Button>
-                      }
-                      onStudentAdded={loadStudents}
-                    />
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-4">
                       {students.map((student) => (
                         <Card key={student.id} className="border border-gray-200 dark:border-gray-800 hover:border-emerald-200 dark:hover:border-emerald-800 transition-all">
                           <CardContent className="p-4">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-3">
-                                <Avatar className="h-10 w-10 border border-emerald-200">
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
+                                <Avatar className="h-10 w-10 border border-emerald-200 shrink-0">
                                   <AvatarFallback className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-200">
                                     {student.name.charAt(0)}
                                   </AvatarFallback>
@@ -418,10 +420,10 @@ export default function ParentDashboard() {
                                     <AvatarImage src={student.avatar} alt={student.name} />
                                   )}
                                 </Avatar>
-                                <div>
-                                  <h4 className="text-base font-medium">{student.name}</h4>
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs text-muted-foreground">{typeof student.class === 'object' ? (student.class as any)?.name ?? '—' : student.class}</span>
+                                <div className="min-w-0">
+                                  <h4 className="text-base font-medium truncate">{student.name}</h4>
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-xs text-muted-foreground truncate">{typeof student.class === 'object' ? (student.class as any)?.name ?? '—' : student.class}</span>
                                     <Badge variant={student.status === "active" ? "default" : "secondary"} className="text-xs capitalize">
                                       {student.status}
                                     </Badge>
@@ -429,7 +431,7 @@ export default function ParentDashboard() {
                                 </div>
                               </div>
                               <Link href="/parent/students" passHref>
-                                <button className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium h-9 rounded-md px-3 border border-input bg-background hover:bg-accent hover:text-accent-foreground">
+                                <button className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium h-9 px-3 border border-input bg-background hover:bg-accent hover:text-accent-foreground w-full sm:w-auto min-h-[44px] touch-manipulation">
                                   View Details
                                 </button>
                               </Link>
@@ -441,9 +443,9 @@ export default function ParentDashboard() {
                                 <span className="font-medium text-green-600 dark:text-green-400">{student.recentScore}%</span>
                               </div>
                               <Progress value={student.recentScore} className="h-2" />
-                              <div className="flex justify-between items-center text-xs text-muted-foreground pt-1">
+                              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs text-muted-foreground pt-1">
                                 <span>Exams Completed: {student.examsCompleted}</span>
-                                <button className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium h-7 px-2 text-xs hover:bg-accent hover:text-accent-foreground">Assign Exam</button>
+                                <button className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium h-9 sm:h-7 px-3 sm:px-2 text-xs hover:bg-accent hover:text-accent-foreground w-full sm:w-auto min-h-[44px] sm:min-h-0 touch-manipulation">Assign Exam</button>
                               </div>
                             </div>
                           </CardContent>

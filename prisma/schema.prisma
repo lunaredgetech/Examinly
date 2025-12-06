@@ -113,6 +113,8 @@ model User {
   password      String
   role          Role      @default(STUDENT)
   parentType    String?   // "Parent" or "Guardian" - only used when role is PARENT
+  // Self-managed student flag - when true, student manages their own account/subscription without a parent
+  isSelfManaged Boolean   @default(false)
   // Notification preferences
   emailNotifications Boolean  @default(true)
   smsNotifications   Boolean  @default(false)
@@ -170,6 +172,11 @@ model User {
   subscriptions             Subscription[] @relation("ParentSubscriptions")
   invoices                  Invoice[] @relation("ParentInvoices")
   paymentMethods            PaymentMethod[] @relation("ParentPaymentMethods")
+  
+  // Backup management relations
+  createdBackups            DatabaseBackup[] @relation("BackupCreatedBy")
+  performedRestorations     BackupRestoration[] @relation("RestorationPerformedBy")
+  createdBackupSchedules    BackupSchedule[] @relation("ScheduleCreatedBy")
   
   // Parent-Student settings relations (consolidated)
 }
@@ -798,6 +805,9 @@ model Subscription {
   amount          Decimal             @db.Decimal(10, 2)
   currency        String              @default("KES")
   gradeLevel      Int
+  
+  // Self-managed subscription flag - when true, student manages their own subscription
+  isSelfManaged   Boolean             @default(false)
 
   // Stripe integration
   stripeCustomerId      String?
@@ -819,8 +829,9 @@ model Subscription {
   // Relations
   plan                 SubscriptionPlan @relation(fields: [planId], references: [id])
   planId               String
-  parent               User             @relation("ParentSubscriptions", fields: [parentId], references: [id])
-  parentId             String
+  // Parent is optional for self-managed student subscriptions
+  parent               User?            @relation("ParentSubscriptions", fields: [parentId], references: [id])
+  parentId             String?
   student              User             @relation("StudentSubscriptions", fields: [studentId], references: [id])
   studentId            String
 
@@ -828,7 +839,9 @@ model Subscription {
   invoices             Invoice[]
   payments             Payment[]
 
+  // Unique constraint: either parent-student pair OR self-managed student
   @@unique([parentId, studentId])
+  @@index([studentId, isSelfManaged])
 }
 
 model Invoice {
@@ -864,8 +877,9 @@ model Invoice {
   // Relations
   subscription      Subscription  @relation(fields: [subscriptionId], references: [id])
   subscriptionId    String
-  parent            User          @relation("ParentInvoices", fields: [parentId], references: [id])
-  parentId          String
+  // Parent is optional for self-managed student subscriptions
+  parent            User?         @relation("ParentInvoices", fields: [parentId], references: [id])
+  parentId          String?
   
   // Invoice items
   items             InvoiceItem[]
@@ -945,4 +959,161 @@ model Payment {
   @@index([externalTransactionId])
   @@index([transactionId])
   @@index([status])
+}
+
+// ===============================
+// BACKUP MANAGEMENT
+// ===============================
+
+enum BackupStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  DELETED
+}
+
+enum BackupType {
+  FULL
+  INCREMENTAL
+  TABLES_ONLY
+  SCHEMA_ONLY
+}
+
+enum BackupTrigger {
+  MANUAL
+  SCHEDULED
+  PRE_MIGRATION
+  PRE_RESTORE
+}
+
+model DatabaseBackup {
+  id              String        @id @default(cuid())
+  name            String        // Human-readable name
+  description     String?       // Optional description
+  
+  // Backup details
+  type            BackupType    @default(FULL)
+  trigger         BackupTrigger @default(MANUAL)
+  status          BackupStatus  @default(PENDING)
+  
+  // File information
+  fileName        String        // Name of the backup file
+  filePath        String        // Full path to the backup file
+  fileSize        BigInt?       // Size in bytes
+  checksum        String?       // MD5/SHA256 for integrity verification
+  
+  // Compression & format
+  isCompressed    Boolean       @default(true)
+  format          String        @default("custom") // custom, plain, tar
+  
+  // Database info at backup time
+  databaseName    String
+  databaseSize    BigInt?       // Size of database at backup time
+  tableCount      Int?          // Number of tables backed up
+  recordCount     BigInt?       // Approximate total records
+  
+  // Timing
+  startedAt       DateTime?
+  completedAt     DateTime?
+  duration        Int?          // Duration in seconds
+  
+  // Error handling
+  errorMessage    String?       @db.Text
+  retryCount      Int           @default(0)
+  
+  // Retention
+  expiresAt       DateTime?     // When this backup should be auto-deleted
+  isRetained      Boolean       @default(false) // Manual retention flag
+  
+  // Metadata
+  metadata        Json?         // Additional data (tables, schema version, etc.)
+  
+  // Audit
+  createdById     String?       // User who initiated the backup
+  createdBy       User?         @relation("BackupCreatedBy", fields: [createdById], references: [id])
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  // Relations
+  restorations    BackupRestoration[]
+  
+  @@index([status])
+  @@index([type])
+  @@index([trigger])
+  @@index([createdAt])
+  @@index([expiresAt])
+}
+
+model BackupRestoration {
+  id              String        @id @default(cuid())
+  
+  // Backup reference
+  backupId        String
+  backup          DatabaseBackup @relation(fields: [backupId], references: [id])
+  
+  // Restoration status
+  status          BackupStatus  @default(PENDING)
+  
+  // Options used
+  dropExisting    Boolean       @default(false) // Whether existing data was dropped
+  targetDatabase  String?       // If restored to different database
+  tablesRestored  String[]      // List of tables that were restored
+  
+  // Timing
+  startedAt       DateTime?
+  completedAt     DateTime?
+  duration        Int?          // Duration in seconds
+  
+  // Error handling
+  errorMessage    String?       @db.Text
+  
+  // Pre-restoration backup (safety)
+  preRestoreBackupId String?    // Backup created before restoration
+  
+  // Audit
+  restoredById    String?
+  restoredBy      User?         @relation("RestorationPerformedBy", fields: [restoredById], references: [id])
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  @@index([backupId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model BackupSchedule {
+  id              String        @id @default(cuid())
+  name            String        // Schedule name
+  
+  // Cron expression
+  cronExpression  String        // e.g., "0 2 * * *" for daily at 2 AM
+  timezone        String        @default("Africa/Nairobi")
+  
+  // Backup configuration
+  backupType      BackupType    @default(FULL)
+  isCompressed    Boolean       @default(true)
+  
+  // Retention policy
+  retentionDays   Int           @default(30)
+  maxBackups      Int?          // Maximum number of backups to keep
+  
+  // Status
+  isEnabled       Boolean       @default(true)
+  lastRunAt       DateTime?
+  nextRunAt       DateTime?
+  lastStatus      BackupStatus?
+  
+  // Stats
+  successCount    Int           @default(0)
+  failureCount    Int           @default(0)
+  
+  // Audit
+  createdById     String?
+  createdBy       User?         @relation("ScheduleCreatedBy", fields: [createdById], references: [id])
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  @@index([isEnabled])
+  @@index([nextRunAt])
 }

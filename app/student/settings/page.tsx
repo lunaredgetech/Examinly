@@ -339,6 +339,17 @@ export default function StudentSettings() {
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-6">
+                    {/* Self-managed student notice */}
+                    {session?.user?.isSelfManaged && (
+                      <Alert className="border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20">
+                        <AlertCircle className="h-4 w-4 text-blue-600" />
+                        <AlertTitle className="text-blue-800 dark:text-blue-200">Login Credentials</AlertTitle>
+                        <AlertDescription className="text-blue-700 dark:text-blue-300">
+                          As an independent student, your email or phone number is used to log in. 
+                          Changing them will update your login credentials.
+                        </AlertDescription>
+                      </Alert>
+                    )}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div className="space-y-2">
                         <Label htmlFor="name" className="text-sm font-medium flex items-center gap-2">

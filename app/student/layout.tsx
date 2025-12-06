@@ -9,7 +9,8 @@ import {
   FileText, 
   BookOpen, 
   Settings,
-  BarChart
+  BarChart,
+  CreditCard
 } from "lucide-react"
 
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout"
@@ -75,6 +76,12 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
       icon: BookOpen,
       label: "My Courses/Subjects",
     },
+    // Billing link for self-managed students who manage their own subscription
+    ...(session?.user?.isSelfManaged ? [{
+      href: "/student/billing",
+      icon: CreditCard,
+      label: "Billing",
+    }] : []),
     {
       href: "/student/settings",
       icon: Settings,
