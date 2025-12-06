@@ -111,7 +111,7 @@ export function DashboardLayout({
   }
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-background">
+    <div className="flex min-h-screen w-full flex-col">
       {/* Mobile header */}
       <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b bg-background px-4 md:hidden">
         <Link href={`/${dashboardType}/dashboard`} className="flex items-center gap-2">
@@ -143,7 +143,7 @@ export function DashboardLayout({
       <div className="flex flex-1">
         <aside 
           className={cn(
-            "relative hidden h-screen border-r bg-muted/40 transition-all duration-300 md:flex md:flex-col sticky top-0",
+            "relative hidden border-r bg-muted/40 transition-all duration-300 md:flex md:flex-col sticky top-0 h-screen overflow-y-auto",
             isSidebarCollapsed ? "w-[72px]" : "w-[240px]"
           )}
         >
@@ -166,8 +166,8 @@ export function DashboardLayout({
           />
         </aside>
         
-        <main className="flex-1 overflow-y-auto h-screen scroll-smooth">
-          <div className="mx-auto h-full max-w-screen-2xl p-4 md:p-6 lg:p-8">
+        <main className="flex-1 overflow-y-auto scroll-smooth bg-background">
+          <div className="mx-auto min-h-screen max-w-screen-2xl p-4 md:p-6 lg:p-8">
             {children}
           </div>
         </main>
