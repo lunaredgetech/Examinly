@@ -5,6 +5,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { BackupStatus, BackupType, BackupTrigger } from '@prisma/client';
+import { BackupMetadataManager, BackupMetadata, RestorationMetadata } from './backup-metadata';
 
 const execAsync = promisify(exec);
 const fsPromises = fs.promises;
@@ -66,6 +67,13 @@ export interface BackupStats {
 
 class BackupService {
   private config: BackupConfig | null = null;
+  private metadataManager: BackupMetadataManager;
+
+  constructor() {
+    const backupDir = process.env.BACKUP_DIR || path.join(process.cwd(), 'backups');
+    this.metadataManager = new BackupMetadataManager(backupDir);
+    this.metadataManager.initialize().catch(console.error);
+  }
 
   private loadConfig(): BackupConfig {
     const databaseUrl = process.env.DATABASE_URL;
@@ -211,27 +219,37 @@ class BackupService {
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + retentionDays);
 
-      // Create database record
-      backupRecord = await prisma.databaseBackup.create({
-        data: {
+      // Create backup metadata in JSON
+      const backupId = crypto.randomUUID();
+      const backupMetadata: BackupMetadata = {
+        id: backupId,
+        filename: fileName,
+        filePath,
+        fileSize: BigInt(0), // Will update after backup completes
+        status: BackupStatus.IN_PROGRESS,
+        type,
+        trigger,
+        checksum: '', // Will calculate after backup
+        databaseSize: dbStats.size,
+        tableCount: dbStats.tableCount,
+        compressionRatio: 0, // Will calculate after backup
+        startedAt: new Date(),
+        completedAt: null,
+        error: null,
+        metadata: {
           name: name || `${type} Backup - ${new Date().toLocaleString()}`,
           description,
-          type,
-          trigger,
-          status: BackupStatus.IN_PROGRESS,
-          fileName,
-          filePath,
           isCompressed,
           format: isCompressed ? 'custom' : 'plain',
           databaseName: config.database,
-          databaseSize: dbStats.size,
-          tableCount: dbStats.tableCount,
           recordCount: dbStats.recordCount,
-          startedAt: new Date(),
-          expiresAt,
-          createdById: userId
-        }
-      });
+        },
+        createdBy: userId || null,
+        expiresAt
+      };
+
+      await this.metadataManager.addBackup(backupMetadata);
+      backupRecord = { id: backupId }; // For error handling
 
       // Build pg_dump command based on backup type
       const pgDumpArgs = this.buildPgDumpArgs(config, filePath, type, isCompressed);
@@ -243,22 +261,63 @@ class BackupService {
       const fileSize = await this.getFileSize(filePath);
       const checksum = await this.calculateChecksum(filePath);
       const duration = Math.round((Date.now() - startTime) / 1000);
+      const compressionRatio = Number(((1 - Number(fileSize) / Number(dbStats.size)) * 100).toFixed(2));
 
-      // Update backup record with success
-      await prisma.databaseBackup.update({
-        where: { id: backupRecord.id },
-        data: {
-          status: BackupStatus.COMPLETED,
-          fileSize,
-          checksum,
-          completedAt: new Date(),
+      // Update backup metadata with success
+      await this.metadataManager.updateBackup(backupId, {
+        status: BackupStatus.COMPLETED,
+        fileSize,
+        checksum,
+        compressionRatio,
+        completedAt: new Date(),
+        metadata: {
+          ...backupMetadata.metadata,
           duration
         }
       });
 
+      // Also sync to database for UI (non-critical)
+      try {
+        await prisma.databaseBackup.upsert({
+          where: { id: backupId },
+          create: {
+            id: backupId,
+            name: backupMetadata.metadata.name,
+            description: backupMetadata.metadata.description,
+            type,
+            trigger,
+            status: BackupStatus.COMPLETED,
+            fileName,
+            filePath,
+            fileSize,
+            checksum,
+            isCompressed,
+            format: backupMetadata.metadata.format,
+            databaseName: config.database,
+            databaseSize: dbStats.size,
+            tableCount: dbStats.tableCount,
+            recordCount: dbStats.recordCount,
+            startedAt: backupMetadata.startedAt,
+            completedAt: new Date(),
+            expiresAt,
+            duration,
+            createdById: userId
+          },
+          update: {
+            status: BackupStatus.COMPLETED,
+            fileSize,
+            checksum,
+            completedAt: new Date(),
+            duration
+          }
+        });
+      } catch (dbError) {
+        console.warn('Failed to sync backup to database (non-critical):', dbError);
+      }
+
       return {
         success: true,
-        backupId: backupRecord.id,
+        backupId,
         filePath,
         fileSize,
         duration
@@ -269,16 +328,32 @@ class BackupService {
       const duration = Math.round((Date.now() - startTime) / 1000);
 
       if (backupRecord) {
-        await prisma.databaseBackup.update({
-          where: { id: backupRecord.id },
-          data: {
-            status: BackupStatus.FAILED,
-            errorMessage,
-            completedAt: new Date(),
-            duration,
-            retryCount: { increment: 1 }
+        // Update JSON metadata
+        await this.metadataManager.updateBackup(backupRecord.id, {
+          status: BackupStatus.FAILED,
+          error: errorMessage,
+          completedAt: new Date(),
+          metadata: {
+            ...backupMetadata?.metadata,
+            duration
           }
         });
+
+        // Also update database (non-critical)
+        try {
+          await prisma.databaseBackup.update({
+            where: { id: backupRecord.id },
+            data: {
+              status: BackupStatus.FAILED,
+              errorMessage,
+              completedAt: new Date(),
+              duration,
+              retryCount: { increment: 1 }
+            }
+          });
+        } catch (dbError) {
+          console.warn('Failed to sync backup error to database (non-critical):', dbError);
+        }
       }
 
       return {
@@ -367,13 +442,11 @@ class BackupService {
     let preRestoreBackupId: string | undefined;
 
     try {
-      // Get backup record
-      const backup = await prisma.databaseBackup.findUnique({
-        where: { id: backupId }
-      });
+      // Get backup record from JSON metadata (primary source)
+      const backup = await this.metadataManager.getBackupById(backupId);
 
       if (!backup) {
-        throw new Error('Backup not found');
+        throw new Error('Backup not found in metadata');
       }
 
       if (backup.status !== BackupStatus.COMPLETED) {
@@ -403,7 +476,7 @@ class BackupService {
       // This ensures we can always recover if something goes wrong
       const preRestoreResult = await this.createBackup({
         name: `Pre-Restore Safety Backup`,
-        description: `Automatic backup created before restoring from: ${backup.name}`,
+        description: `Automatic backup created before restoring from: ${backup.metadata.name || 'backup'}`,
         trigger: BackupTrigger.PRE_RESTORE,
         userId,
         retentionDays: 90 // Keep safety backups longer
@@ -420,36 +493,63 @@ class BackupService {
         await this.toggleRetention(preRestoreBackupId, true);
       }
 
-      // Create restoration record
-      restorationRecord = await prisma.backupRestoration.create({
-        data: {
-          backupId,
-          status: BackupStatus.IN_PROGRESS,
-          dropExisting,
-          startedAt: new Date(),
-          preRestoreBackupId,
-          restoredById: userId
-        }
-      });
+      // Create restoration record in JSON metadata
+      const restorationId = crypto.randomUUID();
+      const restorationMetadata: RestorationMetadata = {
+        id: restorationId,
+        backupId,
+        status: BackupStatus.IN_PROGRESS,
+        startedAt: new Date(),
+        completedAt: null,
+        error: null,
+        restoredBy: userId || null,
+        safetyBackupId: preRestoreBackupId || null,
+        metadata: { dropExisting }
+      };
+
+      await this.metadataManager.addRestoration(restorationMetadata);
+      restorationRecord = { id: restorationId };
 
       // Execute restoration
-      await this.executePgRestore(config, backup.filePath, backup.isCompressed, dropExisting);
+      await this.executePgRestore(config, backup.filePath, backup.metadata.isCompressed, dropExisting);
 
       const duration = Math.round((Date.now() - startTime) / 1000);
 
-      // Update restoration record with success
-      await prisma.backupRestoration.update({
-        where: { id: restorationRecord.id },
-        data: {
-          status: BackupStatus.COMPLETED,
-          completedAt: new Date(),
-          duration
-        }
+      // Update restoration metadata with success
+      await this.metadataManager.updateRestoration(restorationId, {
+        status: BackupStatus.COMPLETED,
+        completedAt: new Date(),
+        metadata: { ...restorationMetadata.metadata, duration }
       });
+
+      // Also sync to database (non-critical)
+      try {
+        await prisma.backupRestoration.upsert({
+          where: { id: restorationId },
+          create: {
+            id: restorationId,
+            backupId,
+            status: BackupStatus.COMPLETED,
+            dropExisting,
+            startedAt: restorationMetadata.startedAt,
+            completedAt: new Date(),
+            duration,
+            preRestoreBackupId,
+            restoredById: userId
+          },
+          update: {
+            status: BackupStatus.COMPLETED,
+            completedAt: new Date(),
+            duration
+          }
+        });
+      } catch (dbError) {
+        console.warn('Failed to sync restoration to database (non-critical):', dbError);
+      }
 
       return {
         success: true,
-        restorationId: restorationRecord.id,
+        restorationId,
         duration,
         preRestoreBackupId
       };
@@ -459,15 +559,28 @@ class BackupService {
       const duration = Math.round((Date.now() - startTime) / 1000);
 
       if (restorationRecord) {
-        await prisma.backupRestoration.update({
-          where: { id: restorationRecord.id },
-          data: {
-            status: BackupStatus.FAILED,
-            errorMessage,
-            completedAt: new Date(),
-            duration
-          }
+        // Update JSON metadata
+        await this.metadataManager.updateRestoration(restorationRecord.id, {
+          status: BackupStatus.FAILED,
+          error: errorMessage,
+          completedAt: new Date(),
+          metadata: { duration }
         });
+
+        // Also update database (non-critical)
+        try {
+          await prisma.backupRestoration.update({
+            where: { id: restorationRecord.id },
+            data: {
+              status: BackupStatus.FAILED,
+              errorMessage,
+              completedAt: new Date(),
+              duration
+            }
+          });
+        } catch (dbError) {
+          console.warn('Failed to sync restoration error to database (non-critical):', dbError);
+        }
       }
 
       return {
@@ -600,33 +713,73 @@ class BackupService {
       sortOrder = 'desc'
     } = options;
 
-    const where = {
-      ...(status && { status }),
-      ...(type && { type }),
-      ...(trigger && { trigger }),
-      ...(search && {
-        OR: [
-          { name: { contains: search, mode: 'insensitive' as const } },
-          { description: { contains: search, mode: 'insensitive' as const } },
-          { fileName: { contains: search, mode: 'insensitive' as const } }
-        ]
-      })
-    };
+    // Get all backups from JSON metadata
+    let allBackups = await this.metadataManager.getAllBackups();
 
-    const [backups, total] = await Promise.all([
-      prisma.databaseBackup.findMany({
-        where,
-        include: {
-          createdBy: {
-            select: { name: true, email: true }
-          }
-        },
-        orderBy: { [sortBy]: sortOrder },
-        skip: (page - 1) * pageSize,
-        take: pageSize
-      }),
-      prisma.databaseBackup.count({ where })
-    ]);
+    // Apply filters
+    if (status) {
+      allBackups = allBackups.filter(b => b.status === status);
+    }
+    if (type) {
+      allBackups = allBackups.filter(b => b.type === type);
+    }
+    if (trigger) {
+      allBackups = allBackups.filter(b => b.trigger === trigger);
+    }
+    if (search) {
+      const searchLower = search.toLowerCase();
+      allBackups = allBackups.filter(b =>
+        b.metadata.name?.toLowerCase().includes(searchLower) ||
+        b.metadata.description?.toLowerCase().includes(searchLower) ||
+        b.filename.toLowerCase().includes(searchLower)
+      );
+    }
+
+    // Sort
+    allBackups.sort((a, b) => {
+      let comparison = 0;
+      if (sortBy === 'fileSize') {
+        comparison = Number(a.fileSize) - Number(b.fileSize);
+      } else if (sortBy === 'name') {
+        comparison = (a.metadata.name || '').localeCompare(b.metadata.name || '');
+      } else { // createdAt
+        comparison = new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime();
+      }
+      return sortOrder === 'desc' ? -comparison : comparison;
+    });
+
+    // Paginate
+    const total = allBackups.length;
+    const start = (page - 1) * pageSize;
+    const paginatedBackups = allBackups.slice(start, start + pageSize);
+
+    // Transform to expected format
+    const backups = paginatedBackups.map(b => ({
+      id: b.id,
+      name: b.metadata.name || 'Unnamed Backup',
+      description: b.metadata.description || null,
+      type: b.type,
+      trigger: b.trigger,
+      status: b.status,
+      fileName: b.filename,
+      filePath: b.filePath,
+      fileSize: b.fileSize,
+      checksum: b.checksum || null,
+      isCompressed: b.metadata.isCompressed || false,
+      format: b.metadata.format || 'custom',
+      databaseName: b.metadata.databaseName || '',
+      databaseSize: b.databaseSize,
+      tableCount: b.tableCount,
+      recordCount: BigInt(b.metadata.recordCount || 0),
+      startedAt: b.startedAt,
+      completedAt: b.completedAt,
+      duration: b.metadata.duration || null,
+      errorMessage: b.error,
+      expiresAt: b.expiresAt,
+      isRetained: !b.expiresAt,
+      createdAt: b.startedAt,
+      createdBy: null // We don't store user details in JSON, could be enhanced
+    }));
 
     return {
       backups,
@@ -671,9 +824,8 @@ class BackupService {
     const errors: string[] = [];
     const warnings: string[] = [];
 
-    const backup = await prisma.databaseBackup.findUnique({
-      where: { id }
-    });
+    // Get backup from JSON metadata
+    const backup = await this.metadataManager.getBackupById(id);
 
     if (!backup) {
       return {
@@ -681,7 +833,7 @@ class BackupService {
         fileExists: false,
         checksumValid: null,
         fileSizeValid: null,
-        errors: ['Backup record not found'],
+        errors: ['Backup record not found in metadata'],
         warnings: []
       };
     }
@@ -733,7 +885,7 @@ class BackupService {
     }
 
     // Check backup age
-    const ageInDays = Math.floor((Date.now() - backup.createdAt.getTime()) / (1000 * 60 * 60 * 24));
+    const ageInDays = Math.floor((Date.now() - backup.startedAt.getTime()) / (1000 * 60 * 60 * 24));
     if (ageInDays > 30) {
       warnings.push(`Backup is ${ageInDays} days old. Consider creating a fresh backup.`);
     }
@@ -784,13 +936,24 @@ class BackupService {
 
   async toggleRetention(id: string, isRetained: boolean): Promise<{ success: boolean; error?: string }> {
     try {
-      await prisma.databaseBackup.update({
-        where: { id },
-        data: {
-          isRetained,
-          expiresAt: isRetained ? null : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-        }
+      // Update JSON metadata
+      await this.metadataManager.updateBackup(id, {
+        expiresAt: isRetained ? null : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
       });
+
+      // Also update database (non-critical)
+      try {
+        await prisma.databaseBackup.update({
+          where: { id },
+          data: {
+            isRetained,
+            expiresAt: isRetained ? null : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+          }
+        });
+      } catch (dbError) {
+        console.warn('Failed to sync retention toggle to database (non-critical):', dbError);
+      }
+
       return { success: true };
     } catch (error) {
       return {
@@ -801,70 +964,42 @@ class BackupService {
   }
 
   async getBackupStats(): Promise<BackupStats> {
-    const [
-      totalBackups,
-      totalSizeResult,
-      successCount,
-      lastBackup,
-      oldestBackup,
-      byStatus,
-      byType
-    ] = await Promise.all([
-      prisma.databaseBackup.count({
-        where: { status: { not: BackupStatus.DELETED } }
-      }),
-      prisma.databaseBackup.aggregate({
-        where: { status: BackupStatus.COMPLETED },
-        _sum: { fileSize: true }
-      }),
-      prisma.databaseBackup.count({
-        where: { status: BackupStatus.COMPLETED }
-      }),
-      prisma.databaseBackup.findFirst({
-        where: { status: BackupStatus.COMPLETED },
-        orderBy: { createdAt: 'desc' },
-        select: { createdAt: true }
-      }),
-      prisma.databaseBackup.findFirst({
-        where: { status: BackupStatus.COMPLETED },
-        orderBy: { createdAt: 'asc' },
-        select: { createdAt: true }
-      }),
-      prisma.databaseBackup.groupBy({
-        by: ['status'],
-        _count: { status: true }
-      }),
-      prisma.databaseBackup.groupBy({
-        by: ['type'],
-        _count: { type: true },
-        where: { status: { not: BackupStatus.DELETED } }
-      })
-    ]);
+    // Get stats from JSON metadata (primary source)
+    const stats = await this.metadataManager.getStats();
+    const allBackups = await this.metadataManager.getAllBackups();
+    
+    // Calculate stats by status
+    const byStatus = Object.values(BackupStatus).map(status => ({
+      status,
+      count: allBackups.filter(b => b.status === status).length
+    })).filter(s => s.count > 0);
+
+    // Calculate stats by type
+    const byType = Object.values(BackupType).map(type => ({
+      type,
+      count: allBackups.filter(b => b.type === type).length
+    })).filter(t => t.count > 0);
 
     return {
-      totalBackups,
-      totalSize: totalSizeResult._sum.fileSize || BigInt(0),
-      successRate: totalBackups > 0 ? (successCount / totalBackups) * 100 : 0,
-      lastBackupAt: lastBackup?.createdAt || null,
-      oldestBackup: oldestBackup?.createdAt || null,
-      byStatus: byStatus.map((s: { status: BackupStatus; _count: { status: number } }) => ({ status: s.status, count: s._count.status })),
-      byType: byType.map((t: { type: BackupType; _count: { type: number } }) => ({ type: t.type, count: t._count.type }))
+      totalBackups: stats.totalBackups,
+      totalSize: stats.totalSize,
+      successRate: stats.totalBackups > 0 ? (stats.successfulBackups / stats.totalBackups) * 100 : 0,
+      lastBackupAt: stats.newestBackup,
+      oldestBackup: stats.oldestBackup,
+      byStatus,
+      byType
     };
   }
 
   async cleanupExpiredBackups(): Promise<{ deleted: number; freedSpace: bigint }> {
-    const expiredBackups = await prisma.databaseBackup.findMany({
-      where: {
-        expiresAt: { lte: new Date() },
-        isRetained: false,
-        status: { not: BackupStatus.DELETED }
-      }
-    });
+    // Get expired backups from JSON metadata
+    const expiredBackups = await this.metadataManager.getExpiredBackups();
 
     let deleted = 0;
     let freedSpace = BigInt(0);
 
     for (const backup of expiredBackups) {
+      // Delete physical file
       if (fs.existsSync(backup.filePath)) {
         try {
           await fsPromises.unlink(backup.filePath);
@@ -874,10 +1009,18 @@ class BackupService {
         }
       }
 
-      await prisma.databaseBackup.update({
-        where: { id: backup.id },
-        data: { status: BackupStatus.DELETED }
-      });
+      // Remove from JSON metadata
+      await this.metadataManager.deleteBackup(backup.id);
+
+      // Also remove from database (non-critical)
+      try {
+        await prisma.databaseBackup.update({
+          where: { id: backup.id },
+          data: { status: BackupStatus.DELETED }
+        });
+      } catch (dbError) {
+        console.warn(`Failed to sync backup deletion to database (non-critical):`, dbError);
+      }
 
       deleted++;
     }
