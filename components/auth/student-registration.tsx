@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
-import { ArrowLeft, Home, BookOpen, User, CreditCard, Check, Eye, EyeOff, GraduationCap } from "lucide-react"
+import { ArrowLeft, Home, BookOpen, User, CreditCard, Check, Eye, EyeOff, GraduationCap, Mail, Phone } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -11,6 +11,8 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem, SelectLa
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import Link from "next/link"
+
+type LoginMethod = "email" | "phone"
 
 interface StudentRegistrationProps {
   onBack: () => void
@@ -24,6 +26,7 @@ interface StudentFormData {
   confirmPassword: string
   phone: string
   gradeId: string
+  loginMethod: LoginMethod
 }
 
 interface SubscriptionPlan {
@@ -61,7 +64,8 @@ export function StudentRegistration({ onBack }: StudentRegistrationProps) {
     password: "",
     confirmPassword: "",
     phone: "",
-    gradeId: ""
+    gradeId: "",
+    loginMethod: "email"
   })
 
   const steps = [
@@ -128,25 +132,39 @@ export function StudentRegistration({ onBack }: StudentRegistrationProps) {
 
   const validateStep = () => {
     if (currentStep === 0) {
-      const { firstName, lastName, email, password, confirmPassword, phone } = studentData
-      if (!firstName || !lastName || !email || !password || !confirmPassword || !phone) {
-        toast.error("Please fill in all fields")
+      const { firstName, lastName, email, password, confirmPassword, phone, loginMethod } = studentData
+      if (!firstName || !lastName || !password || !confirmPassword) {
+        toast.error("Please fill in all required fields")
         return false
       }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        toast.error("Please enter a valid email address")
-        return false
+      
+      // Validate based on selected login method
+      if (loginMethod === "email") {
+        if (!email) {
+          toast.error("Please enter your email address")
+          return false
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          toast.error("Please enter a valid email address")
+          return false
+        }
+      } else {
+        if (!phone) {
+          toast.error("Please enter your phone number")
+          return false
+        }
+        if (phone.replace(/\D/g, '').length < 10) {
+          toast.error("Please enter a valid phone number")
+          return false
+        }
       }
+      
       if (password !== confirmPassword) {
         toast.error("Passwords do not match")
         return false
       }
       if (password.length < 8) {
         toast.error("Password must be at least 8 characters")
-        return false
-      }
-      if (phone.replace(/\D/g, '').length < 10) {
-        toast.error("Please enter a valid phone number")
         return false
       }
     }
@@ -179,21 +197,25 @@ export function StudentRegistration({ onBack }: StudentRegistrationProps) {
 
     setIsLoading(true)
     try {
-      // Format phone number for API
-      const formattedPhone = studentData.phone.startsWith("0") 
-        ? "254" + studentData.phone.slice(1) 
-        : studentData.phone.startsWith("254") 
-          ? studentData.phone 
-          : "254" + studentData.phone
+      // Format phone number for API (only if provided)
+      let formattedPhone = ""
+      if (studentData.phone) {
+        formattedPhone = studentData.phone.startsWith("0") 
+          ? "254" + studentData.phone.slice(1) 
+          : studentData.phone.startsWith("254") 
+            ? studentData.phone 
+            : "254" + studentData.phone
+      }
 
       // Create request payload
       const payload = {
         student: {
           name: `${studentData.firstName} ${studentData.lastName}`,
-          email: studentData.email,
-          phone: formattedPhone,
+          email: studentData.email || undefined,
+          phone: formattedPhone || undefined,
           password: studentData.password,
           gradeId: studentData.gradeId,
+          loginMethod: studentData.loginMethod,
         },
         plan: {
           planId: selectedPlan,
@@ -217,7 +239,8 @@ export function StudentRegistration({ onBack }: StudentRegistrationProps) {
         throw new Error(errorMsg)
       }
 
-      toast.success("Registration successful! You can now log in with your email or phone number.")
+      const loginMethodText = studentData.loginMethod === "email" ? "email address" : "phone number"
+      toast.success(`Registration successful! You can now log in with your ${loginMethodText}.`)
       router.push('/auth/login?role=student&message=registration-success')
     } catch (error) {
       console.error('Registration error:', error)
@@ -295,36 +318,68 @@ export function StudentRegistration({ onBack }: StudentRegistrationProps) {
               </div>
             </div>
 
+            {/* Login Method Selection */}
             <div>
-              <Label htmlFor="email" className="text-sm font-medium text-gray-900 dark:text-gray-100">Email Address</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="john@example.com"
-                value={studentData.email}
-                onChange={(e) => setStudentData({ ...studentData, email: e.target.value })}
-                className="mt-1.5"
-              />
+              <Label htmlFor="loginMethod" className="text-sm font-medium text-gray-900 dark:text-gray-100">Login Method</Label>
+              <Select
+                value={studentData.loginMethod}
+                onValueChange={(value: LoginMethod) => setStudentData({ ...studentData, loginMethod: value })}
+              >
+                <SelectTrigger className="mt-1.5">
+                  <SelectValue placeholder="Select how you want to log in" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="email">
+                    <div className="flex items-center gap-2">
+                      <Mail className="h-4 w-4" />
+                      <span>Email Address</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="phone">
+                    <div className="flex items-center gap-2">
+                      <Phone className="h-4 w-4" />
+                      <span>Phone Number</span>
+                    </div>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                You'll use this email to log in to your account
+                Choose how you'd like to log in to your account
               </p>
             </div>
 
-            <div>
-              <Label htmlFor="phone" className="text-sm font-medium text-gray-900 dark:text-gray-100">Phone Number</Label>
-              <Input
-                id="phone"
-                type="tel"
-                placeholder="0712345678"
-                value={studentData.phone}
-                onChange={(e) => setStudentData({ ...studentData, phone: e.target.value })}
-                className="mt-1.5"
-              />
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                You can also use this phone number to log in
-              </p>
-            </div>
-
+            {/* Conditional Email/Phone Input based on Login Method */}
+            {studentData.loginMethod === "email" ? (
+              <div>
+                <Label htmlFor="email" className="text-sm font-medium text-gray-900 dark:text-gray-100">Email Address</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="john@example.com"
+                  value={studentData.email}
+                  onChange={(e) => setStudentData({ ...studentData, email: e.target.value })}
+                  className="mt-1.5"
+                />
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  You'll use this email to log in to your account
+                </p>
+              </div>
+            ) : (
+              <div>
+                <Label htmlFor="phone" className="text-sm font-medium text-gray-900 dark:text-gray-100">Phone Number</Label>
+                <Input
+                  id="phone"
+                  type="tel"
+                  placeholder="0712345678"
+                  value={studentData.phone}
+                  onChange={(e) => setStudentData({ ...studentData, phone: e.target.value })}
+                  className="mt-1.5"
+                />
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  You'll use this phone number to log in to your account
+                </p>
+              </div>
+            )}
             <div>
               <Label htmlFor="password" className="text-sm font-medium text-gray-900 dark:text-gray-100">Password</Label>
               <div className="relative mt-1.5">
@@ -502,6 +557,8 @@ export function StudentRegistration({ onBack }: StudentRegistrationProps) {
 
       case 3:
         const planDetails = getSelectedPlanDetails()
+        const loginMethodLabel = studentData.loginMethod === "email" ? "Email Address" : "Phone Number"
+        const loginValue = studentData.loginMethod === "email" ? studentData.email : studentData.phone
         return (
           <div className="space-y-6">
             <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4 space-y-4">
@@ -513,12 +570,12 @@ export function StudentRegistration({ onBack }: StudentRegistrationProps) {
                   <span className="font-medium">{studentData.firstName} {studentData.lastName}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Email</span>
-                  <span className="font-medium">{studentData.email}</span>
+                  <span className="text-gray-500">Login Method</span>
+                  <span className="font-medium">{loginMethodLabel}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Phone</span>
-                  <span className="font-medium">{studentData.phone}</span>
+                  <span className="text-gray-500">{loginMethodLabel}</span>
+                  <span className="font-medium">{loginValue}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-500">Grade</span>
@@ -547,7 +604,7 @@ export function StudentRegistration({ onBack }: StudentRegistrationProps) {
             <div className="bg-emerald-50 dark:bg-emerald-900/20 rounded-lg p-4">
               <h4 className="font-medium text-emerald-800 dark:text-emerald-300 mb-2">What's Next?</h4>
               <ul className="text-sm text-emerald-700 dark:text-emerald-400 space-y-1">
-                <li>• You'll be able to log in using your email or phone number</li>
+                <li>• You'll be able to log in using your {studentData.loginMethod === "email" ? "email address" : "phone number"}</li>
                 <li>• Access all exams and study materials for your grade</li>
                 <li>• Track your progress and see your results</li>
                 {planDetails?.trialDays && planDetails.trialDays > 0 && (

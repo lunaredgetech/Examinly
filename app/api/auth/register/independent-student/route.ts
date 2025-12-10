@@ -9,20 +9,32 @@ import { z } from "zod"
  * 
  * This endpoint allows students to register independently without a parent.
  * The student will manage their own subscription and billing.
+ * Students can choose to register with either email or phone number.
  */
 
 const independentStudentRegistrationSchema = z.object({
   student: z.object({
     name: z.string().min(1, "Name is required"),
-    email: z.string().email("Invalid email address"),
-    phone: z.string().min(10, "Phone number must be at least 10 digits"),
+    email: z.string().email("Invalid email address").optional(),
+    phone: z.string().min(10, "Phone number must be at least 10 digits").optional(),
     password: z.string().min(8, "Password must be at least 8 characters"),
     gradeId: z.string().min(1, "Grade is required"),
+    loginMethod: z.enum(["email", "phone"]),
   }),
   plan: z.object({
     planId: z.string().min(1, "Plan is required"),
     billingPeriod: z.enum(["MONTHLY", "PER_TERM", "YEARLY"]),
   }),
+}).refine((data) => {
+  // Ensure the required contact method is provided based on loginMethod
+  if (data.student.loginMethod === "email") {
+    return !!data.student.email
+  } else {
+    return !!data.student.phone
+  }
+}, {
+  message: "Email is required when login method is email, phone is required when login method is phone",
+  path: ["student"],
 })
 
 export async function POST(request: NextRequest) {
@@ -32,28 +44,32 @@ export async function POST(request: NextRequest) {
 
     const { student, plan } = validatedData
 
-    // Check if email already exists
-    const existingEmail = await prisma.user.findUnique({
-      where: { email: student.email.toLowerCase() },
-    })
+    // Check if email already exists (only if provided)
+    if (student.email) {
+      const existingEmail = await prisma.user.findUnique({
+        where: { email: student.email.toLowerCase() },
+      })
 
-    if (existingEmail) {
-      return NextResponse.json(
-        { error: "This email is already registered. Please use a different email or try logging in." },
-        { status: 400 }
-      )
+      if (existingEmail) {
+        return NextResponse.json(
+          { error: "This email is already registered. Please use a different email or try logging in." },
+          { status: 400 }
+        )
+      }
     }
 
-    // Check if phone already exists
-    const existingPhone = await prisma.user.findUnique({
-      where: { phone: student.phone },
-    })
+    // Check if phone already exists (only if provided)
+    if (student.phone) {
+      const existingPhone = await prisma.user.findUnique({
+        where: { phone: student.phone },
+      })
 
-    if (existingPhone) {
-      return NextResponse.json(
-        { error: "This phone number is already registered. Please use a different number or try logging in." },
-        { status: 400 }
-      )
+      if (existingPhone) {
+        return NextResponse.json(
+          { error: "This phone number is already registered. Please use a different number or try logging in." },
+          { status: 400 }
+        )
+      }
     }
 
     // Find the subscription plan
@@ -127,15 +143,15 @@ export async function POST(request: NextRequest) {
       const studentUser = await tx.user.create({
         data: {
           name: student.name,
-          email: student.email.toLowerCase(),
-          phone: student.phone,
+          email: student.email ? student.email.toLowerCase() : null,
+          phone: student.phone || null,
           password: hashedPassword,
           role: Role.STUDENT,
           isSelfManaged: true,
           parentId: null, // No parent for independent students
           classId: classRecord.id,
-          emailVerified: new Date(), // In production, implement email verification
-          phoneVerified: new Date(), // In production, implement phone verification
+          emailVerified: student.email ? new Date() : null, // In production, implement email verification
+          phoneVerified: student.phone ? new Date() : null, // In production, implement phone verification
         },
       })
 
@@ -176,9 +192,11 @@ export async function POST(request: NextRequest) {
       }
     })
 
+    const loginMethodText = student.loginMethod === "email" ? "email address" : "phone number"
+    
     return NextResponse.json({
       success: true,
-      message: "Student registered successfully! You can now log in with your email or phone number.",
+      message: `Student registered successfully! You can now log in with your ${loginMethodText}.`,
       data: result,
     })
   } catch (error) {
