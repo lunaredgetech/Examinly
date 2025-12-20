@@ -325,8 +325,8 @@ model Exam {
   updatedAt     DateTime  @updatedAt
 
   // Relations
-  creator       User      @relation("ExamCreator", fields: [creatorId], references: [id])
-  creatorId     String
+  creator       User?     @relation("ExamCreator", fields: [creatorId], references: [id], onDelete: SetNull)
+  creatorId     String?
   class         Class?    @relation(fields: [classId], references: [id])
   classId       String?   // Made optional to allow saving drafts without class
   course        Course?   @relation(fields: [courseId], references: [id])
@@ -540,8 +540,8 @@ model Invitation {
   token       String    @unique
   expires     DateTime
   createdAt   DateTime  @default(now())
-  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
-  createdById String
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
   used        Boolean   @default(false)
   
   @@index([email])
@@ -564,8 +564,8 @@ model StudyMaterial {
   updatedAt   DateTime  @updatedAt
 
   // Relations
-  creator     User      @relation(fields: [creatorId], references: [id])
-  creatorId   String
+  creator     User?     @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  creatorId   String?
   class       Class?    @relation(fields: [classId], references: [id])
   classId     String?
   course      Course?   @relation(fields: [courseId], references: [id])
@@ -689,7 +689,7 @@ model Notification {
   
   // Recipients
   recipientId  String?             // Specific user recipient
-  recipient    User?               @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  recipient    User?               @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: SetNull)
   
   // Role-based notifications (when recipientId is null)
   targetRole   Role?               // Send to all users with this role

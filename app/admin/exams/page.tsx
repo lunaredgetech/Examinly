@@ -973,7 +973,7 @@ export default function ExamsPage() {
                         )}
                         <div className="flex items-center text-muted-foreground">
                           <User className="h-4 w-4 mr-2" />
-                          Author: {exam.creator.name}
+                          Author: {exam.creator?.name || 'Unknown'}
                         </div>
                         {exam.description && (
                           <p className="text-muted-foreground line-clamp-2">

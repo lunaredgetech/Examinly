@@ -394,7 +394,7 @@ export async function POST(request: NextRequest) {
               type: "EXAM_PUBLISHED",
               priority: "HIGH",
               title: "New Exam Published",
-              message: `${exam.creator.name} has published a new exam: ${exam.title}. Subject: ${exam.subject}. You can now take this exam.`,
+              message: `${exam.creator?.name || 'Unknown'} has published a new exam: ${exam.title}. Subject: ${exam.subject}. You can now take this exam.`,
               recipientId: recipient.id,
               examId: exam.id,
               createdById: session.user.id,

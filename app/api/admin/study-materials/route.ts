@@ -279,7 +279,7 @@ export async function POST(request: NextRequest) {
                 type: "STUDY_MATERIAL_NEW",
                 priority: "MEDIUM",
                 title: "New Study Material Available",
-                message: `${created.creator.name} has added new study material: ${created.title}${created.class ? ` for ${created.class.name}` : created.grade ? ` for ${created.grade.name}` : ''}.`,
+                message: `${created.creator?.name || 'Unknown'} has added new study material: ${created.title}${created.class ? ` for ${created.class.name}` : created.grade ? ` for ${created.grade.name}` : ''}.`,
                 recipientId: recipient.id,
                 studyMaterialId: created.id,
                 createdById: session.user.id,

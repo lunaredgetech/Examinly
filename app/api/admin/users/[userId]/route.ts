@@ -281,7 +281,22 @@ export async function DELETE(
     }
 
     const user = await prisma.user.findUnique({
-      where: { id: params.userId }
+      where: { id: params.userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        _count: {
+          select: {
+            createdExams: true,
+            studyMaterials: true,
+            sentInvitations: true,
+            createdNotifications: true,
+            receivedNotifications: true
+          }
+        }
+      }
     })
 
     if (!user) {
@@ -291,12 +306,31 @@ export async function DELETE(
       )
     }
 
+    // Log what will be affected by the deletion
+    console.log(`Soft deleting user ${user.name} (${user.email}) with role ${user.role}:`, {
+      createdExams: user._count.createdExams,
+      studyMaterials: user._count.studyMaterials,
+      sentInvitations: user._count.sentInvitations,
+      createdNotifications: user._count.createdNotifications,
+      receivedNotifications: user._count.receivedNotifications
+    })
+
+    // Perform the soft delete - relations with SetNull will be handled automatically
     await prisma.user.delete({
       where: { id: params.userId }
     })
 
+    console.log(`Successfully soft deleted user ${user.name} (${user.email})`)
+
     return NextResponse.json({
-      message: "User deleted successfully"
+      message: "User deleted successfully. Content preserved with creator set to 'Unknown'.",
+      affectedContent: {
+        exams: user._count.createdExams,
+        studyMaterials: user._count.studyMaterials,
+        invitations: user._count.sentInvitations,
+        notificationsCreated: user._count.createdNotifications,
+        notificationsReceived: user._count.receivedNotifications
+      }
     })
 
   } catch (error) {

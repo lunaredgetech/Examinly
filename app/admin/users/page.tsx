@@ -246,7 +246,7 @@ export default function UsersPage() {
 
         toast({
           title: "Success",
-          description: "User deleted successfully.",
+          description: "User deleted successfully. Their content has been preserved.",
         })
         
         // Remove user from list
@@ -853,7 +853,8 @@ export default function UsersPage() {
             <AlertDialogTitle>Are you sure you want to delete this user?</AlertDialogTitle>
             <AlertDialogDescription>
               This action cannot be undone. This will permanently delete{" "}
-              <strong>{userToDelete?.name}</strong> ({userToDelete?.email}) and remove all associated data.
+              <strong>{userToDelete?.name}</strong> ({userToDelete?.email}) and remove their account, 
+              but preserve all content they created (exams, study materials, etc.) with the creator shown as "Unknown".
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
