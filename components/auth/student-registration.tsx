@@ -33,9 +33,9 @@ interface SubscriptionPlan {
   id: string
   name: string
   description: string
-  monthlyPrice: number
-  termPrice: number
-  yearlyPrice: number
+  monthlyPrice: number | null
+  termPrice: number | null
+  yearlyPrice: number | null
   trialDays: number
   isPopular: boolean
 }
@@ -275,13 +275,13 @@ export function StudentRegistration({ onBack }: StudentRegistrationProps) {
     let price = 0
     switch (selectedBillingPeriod) {
       case "MONTHLY":
-        price = plan.monthlyPrice
+        price = plan.monthlyPrice || 0
         break
       case "PER_TERM":
-        price = plan.termPrice
+        price = plan.termPrice || 0
         break
       case "YEARLY":
-        price = plan.yearlyPrice
+        price = plan.yearlyPrice || 0
         break
     }
     
@@ -501,13 +501,13 @@ export function StudentRegistration({ onBack }: StudentRegistrationProps) {
                   let price = 0
                   switch (selectedBillingPeriod) {
                     case "MONTHLY":
-                      price = plan.monthlyPrice
+                      price = plan.monthlyPrice || 0
                       break
                     case "PER_TERM":
-                      price = plan.termPrice
+                      price = plan.termPrice || 0
                       break
                     case "YEARLY":
-                      price = plan.yearlyPrice
+                      price = plan.yearlyPrice || 0
                       break
                   }
 

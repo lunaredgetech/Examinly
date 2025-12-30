@@ -334,7 +334,6 @@ class BackupService {
           error: errorMessage,
           completedAt: new Date(),
           metadata: {
-            ...backupMetadata?.metadata,
             duration
           }
         });
