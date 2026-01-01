@@ -445,19 +445,19 @@ export default function UsersPage() {
               <CardTitle>System Users</CardTitle>
               <CardDescription>Manage all users across the platform</CardDescription>
             </div>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="relative">
+            <div className="flex flex-col gap-3 w-full">
+              <div className="relative w-full">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Search users..."
-                  className="pl-8 w-full sm:w-[250px]"
+                  className="pl-8 w-full"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Select value={roleFilter} onValueChange={setRoleFilter}>
-                  <SelectTrigger className="w-[130px]">
+                  <SelectTrigger className="w-full sm:w-[130px]">
                     <span className="flex items-center">
                       <Filter className="mr-2 h-3.5 w-3.5" />
                       <span>Role</span>
@@ -473,7 +473,7 @@ export default function UsersPage() {
                   </SelectContent>
                 </Select>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="w-[130px]">
+                  <SelectTrigger className="w-full sm:w-[130px]">
                     <span className="flex items-center">
                       <Filter className="mr-2 h-3.5 w-3.5" />
                       <span>Status</span>
@@ -791,54 +791,62 @@ export default function UsersPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-4">
                 <div className="flex justify-between items-center p-4 border rounded-lg">
-                  <div className="flex items-center">
-                    <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center mr-3">
+                  <div className="flex items-center flex-1 min-w-0">
+                    <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center mr-3 flex-shrink-0">
                       <Users className="h-5 w-5 text-blue-700" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="font-medium">Super Admin</h3>
                       <p className="text-sm text-muted-foreground">Full system access</p>
                     </div>
                   </div>
-                  <Button variant="outline" size="sm">Manage</Button>
+                  <div className="ml-3 flex-shrink-0">
+                    <Button variant="outline" size="sm">Manage</Button>
+                  </div>
                 </div>
                 <div className="flex justify-between items-center p-4 border rounded-lg">
-                  <div className="flex items-center">
-                    <div className="h-10 w-10 rounded-full bg-purple-100 flex items-center justify-center mr-3">
+                  <div className="flex items-center flex-1 min-w-0">
+                    <div className="h-10 w-10 rounded-full bg-purple-100 flex items-center justify-center mr-3 flex-shrink-0">
                       <Users className="h-5 w-5 text-purple-700" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="font-medium">Examiner</h3>
                       <p className="text-sm text-muted-foreground">Exam creation and management</p>
                     </div>
                   </div>
-                  <Button variant="outline" size="sm">Manage</Button>
+                  <div className="ml-3 flex-shrink-0">
+                    <Button variant="outline" size="sm">Manage</Button>
+                  </div>
                 </div>
               </div>
               <div className="space-y-4">
                 <div className="flex justify-between items-center p-4 border rounded-lg">
-                  <div className="flex items-center">
-                    <div className="h-10 w-10 rounded-full bg-green-100 flex items-center justify-center mr-3">
+                  <div className="flex items-center flex-1 min-w-0">
+                    <div className="h-10 w-10 rounded-full bg-green-100 flex items-center justify-center mr-3 flex-shrink-0">
                       <Users className="h-5 w-5 text-green-700" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="font-medium">Institution Admin</h3>
                       <p className="text-sm text-muted-foreground">Institution management</p>
                     </div>
                   </div>
-                  <Button variant="outline" size="sm">Manage</Button>
+                  <div className="ml-3 flex-shrink-0">
+                    <Button variant="outline" size="sm">Manage</Button>
+                  </div>
                 </div>
                 <div className="flex justify-between items-center p-4 border rounded-lg">
-                  <div className="flex items-center">
-                    <div className="h-10 w-10 rounded-full bg-amber-100 flex items-center justify-center mr-3">
+                  <div className="flex items-center flex-1 min-w-0">
+                    <div className="h-10 w-10 rounded-full bg-amber-100 flex items-center justify-center mr-3 flex-shrink-0">
                       <Users className="h-5 w-5 text-amber-700" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="font-medium">Parent & Student</h3>
                       <p className="text-sm text-muted-foreground">Exam taking and results</p>
                     </div>
                   </div>
-                  <Button variant="outline" size="sm">Manage</Button>
+                  <div className="ml-3 flex-shrink-0">
+                    <Button variant="outline" size="sm">Manage</Button>
+                  </div>
                 </div>
               </div>
             </div>

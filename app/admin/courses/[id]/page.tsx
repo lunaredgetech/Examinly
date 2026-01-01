@@ -79,9 +79,9 @@ export default function CourseDetailPage() {
   if (loading) {
     return (
       <div className="container mx-auto py-6 space-y-6">
-        <div className="flex items-center space-x-4">
-          <Skeleton className="h-10 w-10" />
-          <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+          <Skeleton className="h-10 w-10 flex-shrink-0" />
+          <div className="space-y-2 min-w-0 flex-1">
             <Skeleton className="h-8 w-48" />
             <Skeleton className="h-4 w-64" />
           </div>
@@ -117,20 +117,20 @@ export default function CourseDetailPage() {
   return (
     <div className="container mx-auto py-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => router.push('/admin/courses')}
-            className="flex items-center space-x-2"
+            className="flex items-center gap-2"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Back to Courses</span>
           </Button>
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div
-              className="w-4 h-4 rounded-full shadow-sm"
+              className="w-4 h-4 rounded-full shadow-sm flex-shrink-0"
               style={{ backgroundColor: course.color || '#3B82F6' }}
             />
             <div>

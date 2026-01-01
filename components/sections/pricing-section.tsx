@@ -124,11 +124,6 @@ export function PricingSection() {
               <p className="max-w-[900px] text-lg text-muted-foreground leading-relaxed">
                 Choose the plan that fits your needs. Start with our free trial and upgrade anytime.
               </p>
-              {error && (
-                <p className="text-sm text-amber-600">
-                  Note: Using cached pricing data. Please refresh if plans seem outdated.
-                </p>
-              )}
             </div>
           </div>
         </ScrollReveal>

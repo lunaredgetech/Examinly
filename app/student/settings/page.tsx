@@ -990,41 +990,41 @@ export default function StudentSettings() {
                   </CardHeader>
                   <CardContent className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div className="flex items-center space-x-3 p-4 rounded-xl border bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/20 dark:to-teal-950/20">
+                      <div className="flex flex-wrap items-center gap-3 p-4 rounded-xl border bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/20 dark:to-teal-950/20">
                         <input
                           id="email-notifications"
                           type="checkbox"
-                          className="h-5 w-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
+                          className="h-5 w-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600 flex-shrink-0"
                           defaultChecked
                         />
-                        <div className="flex items-center gap-2">
-                          <Mail className="h-4 w-4 text-emerald-600" />
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Mail className="h-4 w-4 text-emerald-600 flex-shrink-0" />
                           <Label htmlFor="email-notifications" className="text-sm font-medium cursor-pointer">Email</Label>
                         </div>
                       </div>
 
-                      <div className="flex items-center space-x-3 p-4 rounded-xl border hover:bg-muted/30 transition-colors">
+                      <div className="flex flex-wrap items-center gap-3 p-4 rounded-xl border hover:bg-muted/30 transition-colors">
                         <input
                           id="sms-notifications"
                           type="checkbox"
-                          className="h-5 w-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
+                          className="h-5 w-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600 flex-shrink-0"
                           defaultChecked
                         />
-                        <div className="flex items-center gap-2">
-                          <Smartphone className="h-4 w-4 text-muted-foreground" />
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Smartphone className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                           <Label htmlFor="sms-notifications" className="text-sm font-medium cursor-pointer">SMS</Label>
                         </div>
                       </div>
 
-                      <div className="flex items-center space-x-3 p-4 rounded-xl border hover:bg-muted/30 transition-colors">
+                      <div className="flex flex-wrap items-center gap-3 p-4 rounded-xl border hover:bg-muted/30 transition-colors">
                         <input
                           id="push-notifications"
                           type="checkbox"
-                          className="h-5 w-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
+                          className="h-5 w-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600 flex-shrink-0"
                           defaultChecked
                         />
-                        <div className="flex items-center gap-2">
-                          <Bell className="h-4 w-4 text-muted-foreground" />
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Bell className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                           <Label htmlFor="push-notifications" className="text-sm font-medium cursor-pointer">Push</Label>
                         </div>
                       </div>

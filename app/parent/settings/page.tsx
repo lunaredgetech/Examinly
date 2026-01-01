@@ -255,7 +255,7 @@ export default function SettingsPage() {
                   />
                 </div>
               </CardContent>
-              <CardFooter className="flex justify-end space-x-4">
+              <CardFooter className="flex flex-wrap justify-end gap-3 sm:gap-4">
                 <Button 
                   type="button" 
                   variant="outline"

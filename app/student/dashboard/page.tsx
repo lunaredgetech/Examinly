@@ -204,14 +204,64 @@ export default function StudentDashboard() {
     }
   }
 
-  return (
-    <div className="p-6 space-y-6 md:p-8 bg-background">
-      {loading && (
-        <Card>
-          <CardContent className="p-6">Loading dashboard...</CardContent>
+  // Dashboard loading skeleton
+  if (loading) {
+    return (
+      <div className="p-6 space-y-6 md:p-8 bg-background">
+        {/* Welcome Banner Skeleton */}
+        <Card className="border-none bg-gradient-to-r from-emerald-600 to-teal-600 overflow-hidden">
+          <CardContent className="p-6 md:p-8">
+            <div className="space-y-3">
+              <Skeleton className="h-8 w-64 bg-white/20" />
+              <Skeleton className="h-4 w-96 bg-white/20" />
+            </div>
+          </CardContent>
         </Card>
-      )}
+        
+        {/* Stats Grid Skeleton */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((i) => (
+            <Card key={i}>
+              <CardContent className="p-6 space-y-3">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-8 w-16" />
+                <Skeleton className="h-3 w-32" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        
+        {/* Content Skeleton */}
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <Skeleton className="h-5 w-32" />
+              <Skeleton className="h-4 w-48" />
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {[1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-20 w-full" />
+              ))}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <Skeleton className="h-5 w-32" />
+              <Skeleton className="h-4 w-48" />
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {[1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-20 w-full" />
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    )
+  }
 
+  return (
+    <div className="p-6 space-y-6 md:p-8 bg-background overflow-x-hidden max-w-full">
       {error && (
         <Card>
           <CardContent className="p-6 text-destructive">{error}</CardContent>
@@ -231,7 +281,7 @@ export default function StudentDashboard() {
                         Track your academic progress, upcoming exams, and recent activities all in one place.
                       </p>
                     </div>
-                    <div className="flex flex-wrap gap-3">
+                    <div className="flex flex-wrap gap-2 sm:gap-3">
                       <Button className="bg-white text-emerald-700 hover:bg-emerald-50">
                         <BookOpen className="mr-2 h-4 w-4" /> Browse Courses
                       </Button>

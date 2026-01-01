@@ -655,12 +655,17 @@ export default function AdminDashboard() {
       )}
 
       <Tabs defaultValue="exams" className="space-y-6">
-        <TabsList>
-          <TabsTrigger value="exams">Recent Exams</TabsTrigger>
-          {isSuper && <TabsTrigger value="activities">System Activities</TabsTrigger>}
-          {isSuper && <TabsTrigger value="payments">Payment History</TabsTrigger>}
-          {isSuper && <TabsTrigger value="users">Recent Users</TabsTrigger>}
-        </TabsList>
+        <div className="w-full overflow-x-auto">
+          <ScrollArea className="w-full">
+            <TabsList className="inline-flex h-9 w-max min-w-full items-center justify-start rounded-lg p-1 bg-muted text-muted-foreground">
+              <TabsTrigger value="exams" className="flex-shrink-0">Recent Exams</TabsTrigger>
+              {isSuper && <TabsTrigger value="activities" className="flex-shrink-0">System Activities</TabsTrigger>}
+              {isSuper && <TabsTrigger value="payments" className="flex-shrink-0">Payment History</TabsTrigger>}
+              {isSuper && <TabsTrigger value="users" className="flex-shrink-0">Recent Users</TabsTrigger>}
+            </TabsList>
+            <ScrollBar orientation="horizontal" className="h-2" />
+          </ScrollArea>
+        </div>
         
         {/* Recent Exams Tab */}
         <TabsContent value="exams" className="space-y-6">

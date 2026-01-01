@@ -1046,7 +1046,7 @@ export default function ExamsPage() {
                         <CardDescription className="text-base mt-2">
                           {currentExam.description || "No description provided"}
                         </CardDescription>
-                        <div className="flex items-center space-x-4 mt-4">
+                        <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-4">
                           <Badge variant="outline">
                             <Clock className="h-3 w-3 mr-1" />
                             {currentExam.duration} minutes

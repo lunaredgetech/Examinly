@@ -219,7 +219,7 @@ export default function ForgotPasswordPage() {
                 <CardContent className="p-8">
                   {/* Reset Mode Toggle */}
                   <div className="mb-6">
-                    <div className="flex items-center justify-center space-x-4">
+                    <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
                       <button
                         type="button"
                         onClick={() => {

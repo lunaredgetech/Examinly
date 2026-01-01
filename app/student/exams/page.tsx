@@ -366,7 +366,7 @@ export default function StudentExams() {
                 <Input 
                   type="search" 
                   placeholder="Search exams..." 
-                  className="pl-8 w-full sm:w-[200px]" 
+                  className="pl-8 w-full max-w-full sm:max-w-[200px]" 
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />

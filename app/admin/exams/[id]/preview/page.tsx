@@ -168,15 +168,29 @@ export default function AdminExamPreview() {
 
   const renderQuestionOptions = (question: Question) => {
     if (question.type === 'MULTIPLE_CHOICE') {
-      const options = question.options?.options || []
-      const correctAnswers = Array.isArray(question.correctAnswer) 
-        ? question.correctAnswer 
-        : [question.correctAnswer]
+      // Try multiple possible locations for options
+      const options = question.options?.options || question.options || question.answers?.options || []
+      // Try multiple possible locations for correct answer
+      const correctAnswer = question.correctAnswer ?? question.answers?.correctAnswer
+      const correctAnswers = Array.isArray(correctAnswer) 
+        ? correctAnswer 
+        : (correctAnswer != null ? [correctAnswer] : [])
+
+      if (!options || options.length === 0) {
+        return (
+          <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+            <p className="text-sm text-amber-800">No options configured for this question</p>
+          </div>
+        )
+      }
 
       return (
         <div className="space-y-2 mt-3">
-          {options.map((option: string, idx: number) => {
-            const isCorrect = correctAnswers.includes(idx)
+          {options.map((option: any, idx: number) => {
+            // Handle both string options and object options {text, isCorrect, etc}
+            const optionText = typeof option === 'string' ? option : (option?.text || '')
+            const isCorrect = correctAnswers.includes(idx) || option?.isCorrect
+            
             return (
               <div 
                 key={idx} 
@@ -188,7 +202,7 @@ export default function AdminExamPreview() {
               >
                 <div className="flex items-start space-x-2">
                   <span className="font-semibold min-w-[24px]">{String.fromCharCode(65 + idx)}.</span>
-                  <span className="flex-1">{option}</span>
+                  <span className="flex-1">{optionText}</span>
                   {showAnswers && isCorrect && (
                     <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0" />
                   )}
@@ -272,16 +286,16 @@ export default function AdminExamPreview() {
   }
 
   return (
-    <div className="container mx-auto p-6 max-w-7xl">
+    <div className="container mx-auto p-4 sm:p-6 max-w-7xl overflow-x-hidden">
       {/* Header */}
-      <div className="mb-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="mb-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 flex-wrap">
         <Button variant="outline" asChild className="w-full sm:w-auto">
           <Link href="/admin/exams">
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Exams
           </Link>
         </Button>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-wrap">
           <Button 
             variant="outline" 
             onClick={() => setShowAnswers(!showAnswers)}

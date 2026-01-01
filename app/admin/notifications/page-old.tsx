@@ -272,12 +272,17 @@ export default function AdminNotificationCenter() {
       </div>
 
       <Tabs defaultValue="overview" className="space-y-6">
-        <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="create">Create Notification</TabsTrigger>
-          <TabsTrigger value="manage">Manage Notifications</TabsTrigger>
-          <TabsTrigger value="analytics">Analytics</TabsTrigger>
-        </TabsList>
+        <div className="w-full overflow-x-auto">
+          <ScrollArea className="w-full">
+            <TabsList className="inline-flex h-9 w-max min-w-full items-center justify-start rounded-lg p-1 bg-muted text-muted-foreground">
+              <TabsTrigger value="overview" className="flex-shrink-0">Overview</TabsTrigger>
+              <TabsTrigger value="create" className="flex-shrink-0">Create Notification</TabsTrigger>
+              <TabsTrigger value="manage" className="flex-shrink-0">Manage Notifications</TabsTrigger>
+              <TabsTrigger value="analytics" className="flex-shrink-0">Analytics</TabsTrigger>
+            </TabsList>
+            <ScrollBar orientation="horizontal" className="h-2" />
+          </ScrollArea>
+        </div>
 
         <TabsContent value="overview" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

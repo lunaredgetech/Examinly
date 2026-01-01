@@ -472,7 +472,7 @@ export default function StudentResults() {
       </Card>
 
       <Tabs defaultValue="results" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3 md:w-[600px]">
+        <TabsList className="grid w-full grid-cols-3 max-w-full md:max-w-[600px]">
           <TabsTrigger value="results">Results</TabsTrigger>
           <TabsTrigger value="analytics">Analytics</TabsTrigger>
           <TabsTrigger value="recommendations">Improvements</TabsTrigger>
@@ -496,7 +496,7 @@ export default function StudentResults() {
                         <Input 
                           type="search" 
                           placeholder="Search results..." 
-                          className="pl-8 w-full sm:w-[200px]"
+                          className="pl-8 w-full max-w-full sm:max-w-[200px]"
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                         />
@@ -509,7 +509,7 @@ export default function StudentResults() {
                     <div className="flex flex-col gap-1.5">
                       <Label htmlFor="subject-filter" className="text-xs">Subject</Label>
                       <Select value={subjectFilter} onValueChange={setSubjectFilter}>
-                        <SelectTrigger id="subject-filter" className="h-8 w-[160px]">
+                        <SelectTrigger id="subject-filter" className="h-8 w-full sm:w-[140px] md:w-[160px]">
                           <SelectValue placeholder="All Subjects" />
                         </SelectTrigger>
                         <SelectContent>
@@ -523,7 +523,7 @@ export default function StudentResults() {
                     <div className="flex flex-col gap-1.5">
                       <Label htmlFor="status-filter" className="text-xs">Status</Label>
                       <Select value={statusFilter} onValueChange={setStatusFilter}>
-                        <SelectTrigger id="status-filter" className="h-8 w-[160px]">
+                        <SelectTrigger id="status-filter" className="h-8 w-full sm:w-[140px] md:w-[160px]">
                           <SelectValue placeholder="All Status" />
                         </SelectTrigger>
                         <SelectContent>
@@ -537,7 +537,7 @@ export default function StudentResults() {
                     <div className="flex flex-col gap-1.5">
                       <Label htmlFor="date-filter" className="text-xs">Date Range</Label>
                       <Select value={dateRangeFilter} onValueChange={setDateRangeFilter}>
-                        <SelectTrigger id="date-filter" className="h-8 w-[160px]">
+                        <SelectTrigger id="date-filter" className="h-8 w-full sm:w-[140px] md:w-[160px]">
                           <SelectValue placeholder="All Time" />
                         </SelectTrigger>
                         <SelectContent>
@@ -552,7 +552,7 @@ export default function StudentResults() {
                     <div className="flex flex-col gap-1.5">
                       <Label htmlFor="sort-by" className="text-xs">Sort By</Label>
                       <Select value={sortBy} onValueChange={setSortBy}>
-                        <SelectTrigger id="sort-by" className="h-8 w-[160px]">
+                        <SelectTrigger id="sort-by" className="h-8 w-full sm:w-[140px] md:w-[160px]">
                           <SelectValue placeholder="Date (Newest)" />
                         </SelectTrigger>
                         <SelectContent>

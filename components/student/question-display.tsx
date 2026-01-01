@@ -410,7 +410,7 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
               const isChecked = selectedAnswers.includes(index)
               
               return (
-                <div key={index} className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50" style={securityStyles}>
+                <div key={index} className="flex flex-wrap items-center gap-3 p-3 border rounded-lg hover:bg-gray-50" style={securityStyles}>
                   <Checkbox
                     id={`option-${index}`}
                     checked={isChecked}
@@ -443,7 +443,7 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
             const optionLabel = String.fromCharCode(65 + index) // A, B, C...
             
             return (
-              <div key={index} className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50" style={securityStyles}>
+              <div key={index} className="flex flex-wrap items-center gap-3 p-3 border rounded-lg hover:bg-gray-50" style={securityStyles}>
                 <RadioGroupItem value={index.toString()} id={`option-${index}`} />
                 <Label htmlFor={`option-${index}`} className="flex-1 cursor-pointer" style={securityStyles}>
                   <span className="font-medium text-blue-600 mr-2" style={securityStyles}>{optionLabel}.</span>
@@ -475,13 +475,13 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
         className="space-y-2"
         style={securityStyles}
       >
-        <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50" style={securityStyles}>
+        <div className="flex flex-wrap items-center gap-3 p-3 border rounded-lg hover:bg-gray-50" style={securityStyles}>
           <RadioGroupItem value="true" id="true" />
           <Label htmlFor="true" className="flex-1 cursor-pointer font-medium text-green-700" style={securityStyles}>
             True
           </Label>
         </div>
-        <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50" style={securityStyles}>
+        <div className="flex flex-wrap items-center gap-3 p-3 border rounded-lg hover:bg-gray-50" style={securityStyles}>
           <RadioGroupItem value="false" id="false" />
           <Label htmlFor="false" className="flex-1 cursor-pointer font-medium text-red-700" style={securityStyles}>
             False

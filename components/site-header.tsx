@@ -70,9 +70,9 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="flex items-center space-x-4">
+        <div className="flex items-center flex-wrap gap-2 sm:gap-4">
           {/* Desktop CTA Buttons - Hidden on mobile */}
-          <div className="hidden md:flex items-center space-x-3">
+          <div className="hidden md:flex items-center flex-wrap gap-3">
             <ModeToggle />
             <Button
               className="text-muted-foreground hover:text-foreground"

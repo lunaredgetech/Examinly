@@ -274,12 +274,11 @@ export default function ParentDashboard() {
   }))
   
   return (
-    <div className="p-6 space-y-6 md:p-8 bg-background">
-  {loading && <div className="mb-4 text-sm text-muted-foreground">Loading data…</div>}
+    <div className="p-6 space-y-6 md:p-8 bg-background overflow-x-hidden max-w-full">
       {/* Dashboard Tabs */}
       <div>
         <Tabs defaultValue="overview" className="space-y-6" onValueChange={setSelectedTab}>
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 lg:w-[800px] gap-1">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 max-w-full lg:max-w-[800px] gap-1">
             <TabsTrigger value="overview" className="text-xs sm:text-sm">Overview</TabsTrigger>
             <TabsTrigger value="performance" className="text-xs sm:text-sm">Performance</TabsTrigger>
             <TabsTrigger value="activity" className="text-xs sm:text-sm">Activity</TabsTrigger>
@@ -301,7 +300,7 @@ export default function ParentDashboard() {
                         Track your children's academic progress, upcoming exams, and recent activities all in one place.
                       </p>
                     </div>
-                    <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                    <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 w-full sm:w-auto flex-wrap">
                       <AddStudentDialog 
                         trigger={
                           <Button className="bg-white text-emerald-700 hover:bg-emerald-50 w-full sm:w-auto text-sm">

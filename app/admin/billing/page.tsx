@@ -1304,13 +1304,13 @@ function InvoicesTabContent() {
       </div>
 
       {/* Filters */}
-      <div className="flex items-center space-x-4">
-        <div className="flex-1">
+      <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+        <div className="flex-1 min-w-[200px]">
           <Input
             placeholder="Search invoices..."
             value={filters.search}
             onChange={(e) => handleSearch(e.target.value)}
-            className="max-w-sm"
+            className="max-w-sm w-full"
           />
         </div>
         <Select value={filters.status} onValueChange={handleStatusFilter}>
@@ -1673,8 +1673,8 @@ function PaymentMethodsTabContent() {
             <Card key={method.id}>
               <CardContent className="pt-6">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
+                  <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted flex-shrink-0">
                       <CreditCard className="h-5 w-5" />
                     </div>
                     <div>
@@ -1684,7 +1684,7 @@ function PaymentMethodsTabContent() {
                         {method.isDefault && " • Default"}
                         {!method.isActive && " • Inactive"}
                       </div>
-                      <div className="text-xs text-muted-foreground">
+                      <div className="text-xs text-muted-foreground break-words">
                         {method.parentName} ({method.parentEmail})
                       </div>
                     </div>
