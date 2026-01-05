@@ -774,14 +774,14 @@ export default function ExamsPage() {
               Create, manage, and organize your examinations with comprehensive tools
             </p>
           </div>
-          <div className="flex space-x-2">
-            <Button asChild>
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <Button asChild className="w-full sm:w-auto">
               <Link href="/admin/exams/create">
                 <Plus className="mr-2 h-4 w-4" />
                 Create Comprehensive Exam
               </Link>
             </Button>
-            <Button variant="outline" onClick={() => setIsCreateModalOpen(true)}>
+            <Button variant="outline" onClick={() => setIsCreateModalOpen(true)} className="w-full sm:w-auto">
               <Settings className="mr-2 h-4 w-4" />
               Quick Create
             </Button>
@@ -790,20 +790,22 @@ export default function ExamsPage() {
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full max-w-md grid-cols-3">
-            <TabsTrigger value="list">
-              <List className="mr-2 h-4 w-4" />
-              Exams List
-            </TabsTrigger>
-            <TabsTrigger value="builder" disabled={!currentExam}>
-              <Settings className="mr-2 h-4 w-4" />
-              Exam Builder
-            </TabsTrigger>
-            <TabsTrigger value="analytics">
-              <Target className="mr-2 h-4 w-4" />
-              Analytics
-            </TabsTrigger>
-          </TabsList>
+          <div className="overflow-x-auto">
+            <TabsList className="inline-flex h-10 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground w-full min-w-max">
+              <TabsTrigger value="list" className="inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
+                <List className="mr-2 h-4 w-4" />
+                Exams List
+              </TabsTrigger>
+              <TabsTrigger value="builder" disabled={!currentExam} className="inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
+                <Settings className="mr-2 h-4 w-4" />
+                Exam Builder
+              </TabsTrigger>
+              <TabsTrigger value="analytics" className="inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
+                <Target className="mr-2 h-4 w-4" />
+                Analytics
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
           {/* Exams List Tab */}
           <TabsContent value="list" className="mt-6">
@@ -820,7 +822,7 @@ export default function ExamsPage() {
               </div>
               
               <Select value={selectedGrade} onValueChange={setSelectedGrade}>
-                <SelectTrigger className="w-48">
+                <SelectTrigger className="w-full sm:w-48">
                   <SelectValue placeholder="Filter by grade" />
                 </SelectTrigger>
                 <SelectContent>
@@ -841,7 +843,7 @@ export default function ExamsPage() {
 
               {courses.length > 0 && (
                 <Select value={selectedCourse} onValueChange={setSelectedCourse}>
-                  <SelectTrigger className="w-48">
+                  <SelectTrigger className="w-full sm:w-48">
                     <SelectValue placeholder="Filter by course" />
                   </SelectTrigger>
                   <SelectContent>
@@ -868,7 +870,7 @@ export default function ExamsPage() {
               )}
 
               <Select value={selectedAuthor} onValueChange={setSelectedAuthor}>
-                <SelectTrigger className="w-48">
+                <SelectTrigger className="w-full sm:w-48">
                   <SelectValue placeholder="Filter by author" />
                 </SelectTrigger>
                 <SelectContent>
@@ -891,7 +893,7 @@ export default function ExamsPage() {
               </Select>
               
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-32">
+                <SelectTrigger className="w-full sm:w-32">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
                 <SelectContent>
