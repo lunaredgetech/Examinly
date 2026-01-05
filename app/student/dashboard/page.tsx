@@ -261,7 +261,7 @@ export default function StudentDashboard() {
   }
 
   return (
-    <div className="p-6 space-y-6 md:p-8 bg-background overflow-x-hidden max-w-full">
+    <div className="space-y-6">
       {error && (
         <Card>
           <CardContent className="p-6 text-destructive">{error}</CardContent>

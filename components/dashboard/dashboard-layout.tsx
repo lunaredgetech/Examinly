@@ -111,7 +111,7 @@ export function DashboardLayout({
   }
 
   return (
-    <div className="flex min-h-screen w-full flex-col">
+    <div className="min-h-screen w-full">
       {/* Mobile header */}
       <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b bg-background px-4 md:hidden">
         <Link href={`/${dashboardType}/dashboard`} className="flex items-center gap-2">
@@ -140,10 +140,10 @@ export function DashboardLayout({
       </header>
       
       {/* Desktop sidebar and main content */}
-      <div className="flex flex-1">
+      <div className="flex">
         <aside 
           className={cn(
-            "relative hidden border-r bg-muted/40 transition-all duration-300 md:flex md:flex-col sticky top-0 h-screen overflow-y-auto",
+            "fixed left-0 top-0 z-30 hidden h-screen border-r bg-muted/40 transition-all duration-300 md:flex md:flex-col overflow-y-auto",
             isSidebarCollapsed ? "w-[72px]" : "w-[240px]"
           )}
         >
@@ -166,8 +166,13 @@ export function DashboardLayout({
           />
         </aside>
         
-        <main className="flex-1 overflow-y-auto scroll-smooth bg-background">
-          <div className="mx-auto min-h-screen max-w-screen-2xl p-4 md:p-6 lg:p-8">
+        <main 
+          className={cn(
+            "min-h-screen w-full bg-background transition-all duration-300",
+            isSidebarCollapsed ? "md:ml-[72px]" : "md:ml-[240px]"
+          )}
+        >
+          <div className="mx-auto min-h-screen w-full max-w-screen-2xl p-4 md:p-6 lg:p-8">
             {children}
           </div>
         </main>

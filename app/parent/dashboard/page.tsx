@@ -274,7 +274,7 @@ export default function ParentDashboard() {
   }))
   
   return (
-    <div className="p-6 space-y-6 md:p-8 bg-background overflow-x-hidden max-w-full">
+    <div className="space-y-6">
       {/* Dashboard Tabs */}
       <div>
         <Tabs defaultValue="overview" className="space-y-6" onValueChange={setSelectedTab}>
