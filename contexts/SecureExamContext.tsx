@@ -640,18 +640,33 @@ export function SecureExamProvider({ children }: SecureExamProviderProps) {
       // Clear saved data
       localStorage.removeItem(`exam_${state.exam.id}_answers`)
       
-      // Only show score if exam settings allow immediate results
-      const showScore = state.exam?.settings?.showResultsImmediately === true
-      const description = showScore 
-        ? `Your exam has been submitted successfully. Score: ${data.score || 'N/A'}`
-        : 'Your exam has been submitted successfully. Results will be available when released by your instructor.'
+      // Check if exam settings allow immediate results
+      const showScore = state.exam?.settings?.showResultsImmediately !== false // Default to true
       
-      toast({
-        title: 'Exam Submitted',
-        description,
-      })
-      
-      router.push('/student/exams')
+      if (showScore && data.resultId) {
+        // Show detailed score and redirect to answer sheet
+        toast({
+          title: 'Exam Submitted Successfully! 🎉',
+          description: `Score: ${data.score}/${data.totalMarks} (${data.percentage}%) - Grade: ${data.grade}`,
+        })
+        
+        // Redirect to answer sheet to review answers
+        router.push(`/student/results/${data.resultId}/answer-sheet`)
+      } else if (showScore) {
+        // Show score but redirect to results list
+        toast({
+          title: 'Exam Submitted Successfully!',
+          description: `Score: ${data.score}/${data.totalMarks} (${data.percentage}%) - Grade: ${data.grade}`,
+        })
+        router.push('/student/results')
+      } else {
+        // Results not immediately available
+        toast({
+          title: 'Exam Submitted',
+          description: 'Your exam has been submitted successfully. Results will be available when released by your instructor.',
+        })
+        router.push('/student/exams')
+      }
       
     } catch (error) {
       console.error('Submit failed:', error)
@@ -664,7 +679,7 @@ export function SecureExamProvider({ children }: SecureExamProviderProps) {
     } finally {
       dispatch({ type: 'SET_SUBMITTING', payload: false })
     }
-  }, [state.exam?.id, state.answers, state.securityViolations, dispatch, toast, router])
+  }, [state.exam?.id, state.exam?.settings, state.answers, state.securityViolations, dispatch, toast, router])
 
   // Computed properties
   const getQuestionStatus = useCallback((questionId: string): QuestionStatus => {

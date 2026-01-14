@@ -82,6 +82,7 @@ interface UserData {
   status: "active" | "inactive" | "pending"
   emailVerified: Date | null
   createdAt: Date
+  isSelfManaged: boolean
   institution?: {
     id: string
     name: string
@@ -89,10 +90,13 @@ interface UserData {
   parent?: {
     id: string
     name: string
+    email: string
   }
   students?: Array<{
     id: string
     name: string
+    email: string
+    isSelfManaged: boolean
   }>
   _count?: {
     students: number
@@ -130,13 +134,17 @@ export default function UsersPage() {
 
   const [users, setUsers] = useState<UserData[]>([])
   const [examinerStats, setExaminerStats] = useState<any[]>([])
+  const [studentStats, setStudentStats] = useState<any[]>([])
+  const [studentSummary, setStudentSummary] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [examinerLoading, setExaminerLoading] = useState(false)
+  const [studentLoading, setStudentLoading] = useState(false)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState("all")
   const [searchQuery, setSearchQuery] = useState("")
   const [roleFilter, setRoleFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("all")
+  const [parentFilter, setParentFilter] = useState("all") // New filter
   const [selectedUsers, setSelectedUsers] = useState<string[]>([])
   const [deleteUserId, setDeleteUserId] = useState<string | null>(null)
   const [userToDelete, setUserToDelete] = useState<UserData | null>(null)
@@ -174,6 +182,30 @@ export default function UsersPage() {
       })
     } finally {
       setExaminerLoading(false)
+    }
+  }
+
+  // Fetch student statistics
+  const fetchStudentStats = async () => {
+    try {
+      setStudentLoading(true)
+      const response = await fetch('/api/admin/students/stats')
+      
+      if (!response.ok) {
+        throw new Error("Failed to fetch student statistics")
+      }
+      const data = await response.json()
+      setStudentStats(data.students)
+      setStudentSummary(data.summary)
+    } catch (error) {
+      console.error("Error fetching student stats:", error)
+      toast({
+        title: "Error",
+        description: "Failed to load student statistics",
+        variant: "destructive",
+      })
+    } finally {
+      setStudentLoading(false)
     }
   }
 
@@ -215,6 +247,13 @@ export default function UsersPage() {
       fetchExaminerStats()
     }
   }, [activeTab, isSuper, examinerDateRange])
+
+  // Load student stats when students tab is selected
+  useEffect(() => {
+    if (activeTab === "students") {
+      fetchStudentStats()
+    }
+  }, [activeTab])
 
   // Load users on component mount and when filters change
   useEffect(() => {
@@ -300,7 +339,11 @@ export default function UsersPage() {
     const matchesSearch = 
       searchQuery === "" ||
       user.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.email?.toLowerCase().includes(searchQuery.toLowerCase())
+      user.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      user.parent?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      user.parent?.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (user.role === "STUDENT" && !user.parent && user.isSelfManaged && "individual student".includes(searchQuery.toLowerCase())) ||
+      (user.role === "STUDENT" && !user.parent && !user.isSelfManaged && "orphaned student".includes(searchQuery.toLowerCase()))
     
     const matchesRole = 
       roleFilter === "all" || 
@@ -310,8 +353,22 @@ export default function UsersPage() {
       statusFilter === "all" || 
       user.status === statusFilter
     
-    return matchesSearch && matchesRole && matchesStatus
+    const matchesParent = 
+      parentFilter === "all" ||
+      (parentFilter === "with-parent" && user.parent) ||
+      (parentFilter === "individual" && user.isSelfManaged && user.role === "STUDENT") ||
+      (parentFilter === "orphaned" && !user.parent && !user.isSelfManaged && user.role === "STUDENT")
+    
+    return matchesSearch && matchesRole && matchesStatus && matchesParent
   })
+
+  // Helper to get student type display
+  const getStudentTypeDisplay = (user: UserData) => {
+    if (user.role !== "STUDENT") return null
+    if (user.parent) return "Linked to Parent"
+    if (user.isSelfManaged) return "Individual Student"
+    return "Orphaned Student"
+  }
 
   // Helper to format role names
   const formatRole = (role: Role) => {
@@ -449,7 +506,7 @@ export default function UsersPage() {
               <div className="relative w-full">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search users..."
+                  placeholder="Search users, parents, or student types (individual, orphaned)..."
                   className="pl-8 w-full"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -484,6 +541,20 @@ export default function UsersPage() {
                     <SelectItem value="active">Active</SelectItem>
                     <SelectItem value="inactive">Inactive</SelectItem>
                     <SelectItem value="pending">Pending</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={parentFilter} onValueChange={setParentFilter}>
+                  <SelectTrigger className="w-full sm:w-[150px]">
+                    <span className="flex items-center">
+                      <Filter className="mr-2 h-3.5 w-3.5" />
+                      <span>Parent Link</span>
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Students</SelectItem>
+                    <SelectItem value="with-parent">With Parent</SelectItem>
+                    <SelectItem value="individual">Individual Students</SelectItem>
+                    <SelectItem value="orphaned">Orphaned Students</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -528,6 +599,48 @@ export default function UsersPage() {
                 </div>
               </div>
             )}
+            {activeTab === "students" && studentSummary && (
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-4 mb-4">
+                <div className="p-4 border rounded-lg bg-blue-50">
+                  <div className="text-sm text-muted-foreground">Total Students</div>
+                  <div className="text-2xl font-bold text-blue-700">{studentSummary.totalStudents}</div>
+                </div>
+                <div className="p-4 border rounded-lg bg-green-50">
+                  <div className="text-sm text-muted-foreground">Linked to Parents</div>
+                  <div className="text-2xl font-bold text-green-700">{studentSummary.linkedStudents}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {studentSummary.totalStudents > 0 
+                      ? `${Math.round((studentSummary.linkedStudents / studentSummary.totalStudents) * 100)}%`
+                      : '0%'}
+                  </div>
+                </div>
+                <div className="p-4 border rounded-lg bg-purple-50">
+                  <div className="text-sm text-muted-foreground">Individual Students</div>
+                  <div className="text-2xl font-bold text-purple-700">{studentSummary.individualStudents}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {studentSummary.totalStudents > 0 
+                      ? `${Math.round((studentSummary.individualStudents / studentSummary.totalStudents) * 100)}%`
+                      : '0%'}
+                  </div>
+                </div>
+                <div className="p-4 border rounded-lg bg-amber-50">
+                  <div className="text-sm text-muted-foreground">Orphaned</div>
+                  <div className="text-2xl font-bold text-amber-700">{studentSummary.orphanedStudents}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {studentSummary.totalStudents > 0 
+                      ? `${Math.round((studentSummary.orphanedStudents / studentSummary.totalStudents) * 100)}%`
+                      : '0%'}
+                  </div>
+                </div>
+                <div className="p-4 border rounded-lg bg-indigo-50">
+                  <div className="text-sm text-muted-foreground">Avg Score</div>
+                  <div className="text-2xl font-bold text-indigo-700">{studentSummary.averageScore}%</div>
+                  <div className="text-xs text-muted-foreground">
+                    {studentSummary.averageExamsPerStudent} exams/student
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -561,16 +674,23 @@ export default function UsersPage() {
                     <span className="inline xs:hidden">Examiners</span>
                   </TabsTrigger>
                 )}
+                <TabsTrigger value="students" className="flex items-center whitespace-nowrap">
+                  <Users className="mr-1 h-4 w-4 sm:mr-2" />
+                  <span className="hidden xs:inline">Student Analytics</span>
+                  <span className="inline xs:hidden">Students</span>
+                </TabsTrigger>
               </TabsList>
             </div>
 
             {/* All Tabs share the same content, just filtered differently */}
-            {["all", "active", "pending", "inactive", "examiners"].map((tab) => (
+            {["all", "active", "pending", "inactive", "examiners", "students"].map((tab) => (
               <TabsContent key={tab} value={tab} className="m-0">
-                {loading ? (
+                {(loading && activeTab !== "examiners" && activeTab !== "students") || 
+                 (examinerLoading && activeTab === "examiners") ||
+                 (studentLoading && activeTab === "students") ? (
                   <div className="flex items-center justify-center py-8">
                     <Loader2 className="h-6 w-6 animate-spin" />
-                    <span className="ml-2">Loading users...</span>
+                    <span className="ml-2">Loading {activeTab === "examiners" ? "examiners" : activeTab === "students" ? "students" : "users"}...</span>
                   </div>
                 ) : (
                   <div className="mobile-responsive-table">
@@ -587,11 +707,23 @@ export default function UsersPage() {
                             <TableHead>Last Activity</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                           </>
+                        ) : activeTab === "students" ? (
+                          <>
+                            <TableHead className="w-[200px]">Student</TableHead>
+                            <TableHead>Parent</TableHead>
+                            <TableHead>Class/Grade</TableHead>
+                            <TableHead className="text-right">Exams</TableHead>
+                            <TableHead className="text-right">Avg Score</TableHead>
+                            <TableHead>Performance</TableHead>
+                            <TableHead>Subscription</TableHead>
+                            <TableHead>Last Activity</TableHead>
+                          </>
                         ) : (
                           <>
                             <TableHead className="w-[250px]">Name</TableHead>
                             <TableHead>Email</TableHead>
                             <TableHead>Role</TableHead>
+                            <TableHead>Parent</TableHead>
                             <TableHead>Institution</TableHead>
                             <TableHead>Join Date</TableHead>
                             <TableHead>Status</TableHead>
@@ -676,6 +808,152 @@ export default function UsersPage() {
                             )
                           })
                         )
+                      ) : activeTab === "students" ? (
+                        // Render student statistics
+                        studentLoading ? (
+                          // Skeleton loading rows
+                          Array.from({ length: 5 }).map((_, index) => (
+                            <TableRow key={`skeleton-${index}`}>
+                              <TableCell>
+                                <div className="space-y-2">
+                                  <div className="h-4 bg-gray-200 rounded animate-pulse w-32"></div>
+                                  <div className="h-3 bg-gray-200 rounded animate-pulse w-48"></div>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="h-4 bg-gray-200 rounded animate-pulse w-32"></div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="h-4 bg-gray-200 rounded animate-pulse w-24"></div>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="h-4 bg-gray-200 rounded animate-pulse w-12 ml-auto"></div>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="h-4 bg-gray-200 rounded animate-pulse w-12 ml-auto"></div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="h-4 bg-gray-200 rounded animate-pulse w-20"></div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="h-4 bg-gray-200 rounded animate-pulse w-20"></div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="h-4 bg-gray-200 rounded animate-pulse w-20"></div>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        ) : studentStats.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={8} className="text-center py-8 text-gray-500">
+                              No students found.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          studentStats.map((student) => (
+                            <TableRow key={student.id}>
+                              <TableCell>
+                                <div>
+                                  <div className="font-medium">{student.name}</div>
+                                  <div className="text-xs text-muted-foreground">{student.email}</div>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                {student.parent ? (
+                                  <div className="flex flex-col">
+                                    <span className="text-sm font-medium">{student.parent.name}</span>
+                                    <span className="text-xs text-muted-foreground">{student.parent.email}</span>
+                                  </div>
+                                ) : student.isSelfManaged ? (
+                                  <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300">
+                                    Individual Student
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300">
+                                    Orphaned
+                                  </Badge>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {student.class ? (
+                                  <div className="flex flex-col">
+                                    <span className="text-sm font-medium">{student.class.name}</span>
+                                    {student.grade && (
+                                      <span className="text-xs text-muted-foreground">Grade {student.grade.level}</span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">No class</span>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right font-medium">
+                                {student.totalExams}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="flex flex-col items-end">
+                                  <span className={`font-medium ${
+                                    student.averageScore >= 70 ? 'text-green-600' :
+                                    student.averageScore >= 50 ? 'text-yellow-600' :
+                                    'text-red-600'
+                                  }`}>
+                                    {student.averageScore}%
+                                  </span>
+                                  {student.totalExams > 0 && (
+                                    <span className="text-xs text-muted-foreground">
+                                      {student.lowestScore}-{student.highestScore}%
+                                    </span>
+                                  )}
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                {student.performanceTrend === 'improving' ? (
+                                  <Badge className="bg-green-100 text-green-700" variant="secondary">
+                                    ↗ Improving
+                                  </Badge>
+                                ) : student.performanceTrend === 'declining' ? (
+                                  <Badge className="bg-red-100 text-red-700" variant="secondary">
+                                    ↘ Declining
+                                  </Badge>
+                                ) : (
+                                  <Badge className="bg-blue-100 text-blue-700" variant="secondary">
+                                    → Stable
+                                  </Badge>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {student.subscription?.active ? (
+                                  <Badge className="bg-green-100 text-green-700" variant="secondary">
+                                    {student.subscription.plan || 'Active'}
+                                  </Badge>
+                                ) : student.subscription?.status === 'TRIAL' ? (
+                                  <Badge className="bg-blue-100 text-blue-700" variant="secondary">
+                                    Trial
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline">None</Badge>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex flex-col">
+                                  <span className="text-xs text-muted-foreground">
+                                    {student.daysSinceLastActivity === 0 ? 'Today' :
+                                     student.daysSinceLastActivity === 1 ? 'Yesterday' :
+                                     `${student.daysSinceLastActivity}d ago`}
+                                  </span>
+                                  <span className={`text-xs ${
+                                    student.daysSinceLastActivity <= 7 ? 'text-green-600' :
+                                    student.daysSinceLastActivity <= 30 ? 'text-yellow-600' :
+                                    'text-red-600'
+                                  }`}>
+                                    {student.daysSinceLastActivity <= 7 ? 'Active' :
+                                     student.daysSinceLastActivity <= 30 ? 'Recent' :
+                                     'Inactive'}
+                                  </span>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )
                       ) : (
                         // Render regular user data
                         filteredUsers
@@ -694,6 +972,26 @@ export default function UsersPage() {
                               </TableCell>
                             <TableCell>{user.email}</TableCell>
                             <TableCell>{formatRole(user.role)}</TableCell>
+                            <TableCell>
+                              {user.parent ? (
+                                <div className="flex flex-col">
+                                  <span className="text-sm font-medium">{user.parent.name}</span>
+                                  <span className="text-xs text-muted-foreground">{user.parent.email}</span>
+                                </div>
+                              ) : user.role === "STUDENT" ? (
+                                user.isSelfManaged ? (
+                                  <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300">
+                                    Individual Student
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300">
+                                    No Parent
+                                  </Badge>
+                                )
+                              ) : (
+                                <span className="text-xs text-muted-foreground">-</span>
+                              )}
+                            </TableCell>
                             <TableCell>
                               {user.institution ? (
                                 <span className="text-sm">{user.institution.name}</span>
@@ -755,9 +1053,9 @@ export default function UsersPage() {
                           </TableRow>
                         ))
                       )}
-                      {activeTab !== "examiners" && filteredUsers.filter(user => tab === "all" || user.status === tab).length === 0 && !loading && (
+                      {activeTab !== "examiners" && activeTab !== "students" && filteredUsers.filter(user => tab === "all" || user.status === tab).length === 0 && !loading && (
                         <TableRow>
-                          <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                          <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                             No users found matching your criteria
                           </TableCell>
                         </TableRow>
@@ -772,7 +1070,13 @@ export default function UsersPage() {
         </CardContent>
         <CardFooter className="flex justify-between border-t px-6 py-4">
           <div className="text-sm text-muted-foreground">
-            Showing {filteredUsers.length} of {users.length} users
+            {activeTab === "students" ? (
+              <>Showing {studentStats.length} students{studentSummary && ` (${studentSummary.orphanedStudents} orphaned, ${studentSummary.individualStudents} individual, ${studentSummary.linkedStudents} linked)`}</>
+            ) : activeTab === "examiners" ? (
+              <>Showing {examinerStats.length} examiners</>
+            ) : (
+              <>Showing {filteredUsers.length} of {users.length} users</>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" disabled>Previous</Button>

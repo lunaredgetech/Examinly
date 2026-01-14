@@ -93,9 +93,23 @@ export default function ExamPreview() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error || 'Submit failed')
-      toast.toast({ title: 'Submitted', description: `Score: ${data.score ?? 'N/A'}` })
+      
+      // Show success message with score details
+      toast.toast({ 
+        title: 'Exam Submitted Successfully! 🎉', 
+        description: `Score: ${data.score}/${data.totalMarks} (${data.percentage}%) - Grade: ${data.grade}` 
+      })
+      
+      // Clear local storage
       localStorage.removeItem(`exam_${examId}_answers`)
-      router.push('/student/exams')
+      
+      // Redirect to answer sheet to review answers
+      if (data.resultId) {
+        router.push(`/student/results/${data.resultId}/answer-sheet`)
+      } else {
+        // Fallback to results page
+        router.push('/student/results')
+      }
     } catch (err) {
       console.error(err)
       toast.toast({ title: 'Submit failed', description: (err as any)?.message ?? 'An error occurred' })

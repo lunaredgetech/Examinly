@@ -81,6 +81,7 @@ export async function GET(req: NextRequest) {
         emailVerified: true,
         createdAt: true,
         updatedAt: true,
+        isSelfManaged: true,
         institution: {
           select: {
             id: true,
@@ -90,13 +91,16 @@ export async function GET(req: NextRequest) {
         parent: {
           select: {
             id: true,
-            name: true
+            name: true,
+            email: true
           }
         },
         students: {
           select: {
             id: true,
-            name: true
+            name: true,
+            email: true,
+            isSelfManaged: true
           }
         },
         _count: {
