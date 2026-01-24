@@ -1518,7 +1518,7 @@ function BasicInfoStep({ settings, onSettingsChange, grades, courses, classes, c
           {/* Grade and Course dropdowns moved to the top */}
           <div>
             <Label htmlFor="grade">Grade / Class</Label>
-            <Select value={settings.gradeId} onValueChange={(val) => { console.log('Grade select changed:', val); onSettingsChange({ ...settings, gradeId: val }) }}>
+            <Select value={settings.gradeId} onValueChange={(val) => { console.log('Grade select changed:', val); onSettingsChange({ ...settings, gradeId: val, classId: '', courseId: '' }) }}>
               <SelectTrigger id="grade">
                 <SelectValue placeholder="Select grade/class" />
               </SelectTrigger>

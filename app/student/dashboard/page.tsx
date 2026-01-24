@@ -87,7 +87,7 @@ export default function StudentDashboard() {
           duration: s.duration || 0,
           totalMarks: s.totalMarks || 0,
           // map API statuses to component statuses
-          status: (s.status === 'active' ? 'available' : s.status) as Exam['status'],
+          status: s.status as Exam['status'],
           score: s.result?.score ?? undefined,
           completedAt: s.result?.completedAt ?? s.completedAt ?? undefined,
         }))

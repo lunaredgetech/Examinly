@@ -177,10 +177,14 @@ export async function PUT(
     const finalUpdateData: any = { ...updateData }
     let classIdToUse = updateData.classId ?? existingExam.classId
 
-    // If gradeId provided, and no explicit classId, try to resolve one
-    if (!classIdToUse && updateData.gradeId) {
+    // If gradeId is provided, always resolve to a class for that grade
+    if (updateData.gradeId) {
       const resolved = await prisma.class.findFirst({ where: { gradeId: updateData.gradeId } })
-      if (resolved) classIdToUse = resolved.id
+      if (resolved) {
+        classIdToUse = resolved.id
+      } else {
+        return NextResponse.json({ error: 'No class found for the selected grade' }, { status: 400 })
+      }
     }
 
     if (!classIdToUse) return NextResponse.json({ error: 'Class id is required' }, { status: 400 })
@@ -210,8 +214,8 @@ export async function PUT(
     delete finalUpdateData.gradeId
     
     // Convert classId and courseId to Prisma relation format
-    if (updateData.classId) {
-      delete finalUpdateData.classId
+    // Always update class if we have a classIdToUse (especially important when gradeId changed)
+    if (classIdToUse) {
       finalUpdateData.class = { connect: { id: classIdToUse } }
     }
     

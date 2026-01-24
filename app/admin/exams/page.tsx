@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useSearchParams } from "next/navigation"
 import { 
   FileText, 
   Plus, 
@@ -163,6 +164,7 @@ interface QuestionFormData {
 
 export default function ExamsPage() {
   const { data: session } = useSession()
+  const searchParams = useSearchParams()
   
   // Author interface for filtering
   interface Author {
@@ -184,7 +186,10 @@ export default function ExamsPage() {
   const [selectedGrade, setSelectedGrade] = useState("all")
   const [selectedCourse, setSelectedCourse] = useState("all")
   const [selectedAuthor, setSelectedAuthor] = useState("all")
-  const [statusFilter, setStatusFilter] = useState("all")
+  const [statusFilter, setStatusFilter] = useState(() => {
+    const isPublished = searchParams.get('isPublished')
+    return isPublished === 'true' ? 'true' : isPublished === 'false' ? 'false' : 'all'
+  })
   
   // Exam creation state
   const [currentExam, setCurrentExam] = useState<Exam | null>(null)

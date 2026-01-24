@@ -606,22 +606,32 @@ export default function AdminDashboard() {
           <CardDescription>Tools for creating and managing exams</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          <Button className="bg-emerald-600 hover:bg-emerald-700 text-white">
-            <Plus className="mr-2 h-4 w-4" /> Create New Exam
-          </Button>
-          <Button variant="outline">
-            <FileText className="mr-2 h-4 w-4 text-emerald-700" /> Draft Exams
-          </Button>
-          <Button variant="outline">
-            <CheckCircle className="mr-2 h-4 w-4 text-emerald-700" /> Published Exams
-          </Button>
-          <Button variant="outline">
-            <BarChart className="mr-2 h-4 w-4 text-emerald-700" /> Exam Results
-          </Button>
-          <Button variant="outline">
-            <Calendar className="mr-2 h-4 w-4 text-emerald-700" /> Schedule Exam
-          </Button>
-          <Button variant="outline">
+          <Link href="/admin/exam-builder">
+            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white">
+              <Plus className="mr-2 h-4 w-4" /> Create New Exam
+            </Button>
+          </Link>
+          <Link href="/admin/exams?isPublished=false">
+            <Button variant="outline">
+              <FileText className="mr-2 h-4 w-4 text-emerald-700" /> Draft Exams
+            </Button>
+          </Link>
+          <Link href="/admin/exams?isPublished=true">
+            <Button variant="outline">
+              <CheckCircle className="mr-2 h-4 w-4 text-emerald-700" /> Published Exams
+            </Button>
+          </Link>
+          <Link href="/admin/exams">
+            <Button variant="outline">
+              <BarChart className="mr-2 h-4 w-4 text-emerald-700" /> Exam Results
+            </Button>
+          </Link>
+          <Link href="/admin/schedules">
+            <Button variant="outline">
+              <Calendar className="mr-2 h-4 w-4 text-emerald-700" /> Schedule Exam
+            </Button>
+          </Link>
+          <Button variant="outline" disabled>
             <Settings className="mr-2 h-4 w-4 text-emerald-700" /> Question Bank
           </Button>
         </CardContent>
