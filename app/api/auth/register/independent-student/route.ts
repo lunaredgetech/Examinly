@@ -15,8 +15,9 @@ import { z } from "zod"
 const independentStudentRegistrationSchema = z.object({
   student: z.object({
     name: z.string().min(1, "Name is required"),
-    email: z.string().email("Invalid email address").optional(),
-    phone: z.string().min(10, "Phone number must be at least 10 digits").optional(),
+    // Allow empty string to be converted to undefined, then validate if present
+    email: z.string().email("Invalid email address").optional().or(z.literal("")).transform(val => val === "" ? undefined : val),
+    phone: z.string().min(10, "Phone number must be at least 10 digits").optional().or(z.literal("")).transform(val => val === "" ? undefined : val),
     password: z.string().min(8, "Password must be at least 8 characters"),
     gradeId: z.string().min(1, "Grade is required"),
     loginMethod: z.enum(["email", "phone"]),

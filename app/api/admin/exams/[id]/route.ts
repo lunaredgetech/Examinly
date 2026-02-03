@@ -216,6 +216,7 @@ export async function PUT(
     // Convert classId and courseId to Prisma relation format
     // Always update class if we have a classIdToUse (especially important when gradeId changed)
     if (classIdToUse) {
+      delete finalUpdateData.classId
       finalUpdateData.class = { connect: { id: classIdToUse } }
     }
     
