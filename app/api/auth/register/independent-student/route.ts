@@ -15,9 +15,15 @@ import { z } from "zod"
 const independentStudentRegistrationSchema = z.object({
   student: z.object({
     name: z.string().min(1, "Name is required"),
-    // Allow empty string to be converted to undefined, then validate if present
-    email: z.string().email("Invalid email address").optional().or(z.literal("")).transform(val => val === "" ? undefined : val),
-    phone: z.string().min(10, "Phone number must be at least 10 digits").optional().or(z.literal("")).transform(val => val === "" ? undefined : val),
+    // Preprocess to convert empty strings to undefined, then validate if present
+    email: z.preprocess(
+      (val) => (val === "" || val === undefined || val === null) ? undefined : val,
+      z.string().email("Invalid email address").optional()
+    ),
+    phone: z.preprocess(
+      (val) => (val === "" || val === undefined || val === null) ? undefined : val,
+      z.string().min(10, "Phone number must be at least 10 digits").optional()
+    ),
     password: z.string().min(8, "Password must be at least 8 characters"),
     gradeId: z.string().min(1, "Grade is required"),
     loginMethod: z.enum(["email", "phone"]),
@@ -41,17 +47,29 @@ const independentStudentRegistrationSchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
+    
+    // Debug logging
+    console.log("[Registration Debug] Raw body received:", JSON.stringify(body, null, 2))
+    console.log("[Registration Debug] Email value:", body.student?.email, "Type:", typeof body.student?.email)
+    console.log("[Registration Debug] Phone value:", body.student?.phone, "Type:", typeof body.student?.phone)
+    console.log("[Registration Debug] Login method:", body.student?.loginMethod)
+    
     const validatedData = independentStudentRegistrationSchema.parse(body)
 
     const { student, plan } = validatedData
+    
+    // Debug after validation
+    console.log("[Registration Debug] After validation - Email:", student.email, "Phone:", student.phone)
 
     // Check if email already exists (only if provided)
     if (student.email) {
+      console.log("[Registration Debug] Checking email:", student.email)
       const existingEmail = await prisma.user.findUnique({
         where: { email: student.email.toLowerCase() },
       })
 
       if (existingEmail) {
+        console.log("[Registration Debug] Email already exists:", student.email)
         return NextResponse.json(
           { error: "This email is already registered. Please use a different email or try logging in." },
           { status: 400 }
@@ -61,11 +79,13 @@ export async function POST(request: NextRequest) {
 
     // Check if phone already exists (only if provided)
     if (student.phone) {
+      console.log("[Registration Debug] Checking phone:", student.phone)
       const existingPhone = await prisma.user.findUnique({
         where: { phone: student.phone },
       })
 
       if (existingPhone) {
+        console.log("[Registration Debug] Phone already exists:", student.phone)
         return NextResponse.json(
           { error: "This phone number is already registered. Please use a different number or try logging in." },
           { status: 400 }

@@ -207,21 +207,33 @@ export function StudentRegistration({ onBack }: StudentRegistrationProps) {
             : "254" + studentData.phone
       }
 
-      // Create request payload
+      // Create request payload - only include the field based on loginMethod
+      const studentPayload: any = {
+        name: `${studentData.firstName} ${studentData.lastName}`,
+        password: studentData.password,
+        gradeId: studentData.gradeId,
+        loginMethod: studentData.loginMethod,
+      }
+
+      // Only add email if loginMethod is email
+      if (studentData.loginMethod === "email") {
+        studentPayload.email = studentData.email
+      } else {
+        // Only add phone if loginMethod is phone
+        studentPayload.phone = formattedPhone
+      }
+
       const payload = {
-        student: {
-          name: `${studentData.firstName} ${studentData.lastName}`,
-          email: studentData.email || undefined,
-          phone: formattedPhone || undefined,
-          password: studentData.password,
-          gradeId: studentData.gradeId,
-          loginMethod: studentData.loginMethod,
-        },
+        student: studentPayload,
         plan: {
           planId: selectedPlan,
           billingPeriod: selectedBillingPeriod,
         },
       }
+
+      // Debug logging
+      console.log("[Frontend Debug] Login method:", studentData.loginMethod)
+      console.log("[Frontend Debug] Payload being sent:", JSON.stringify(payload, null, 2))
 
       // Call the API endpoint
       const response = await fetch('/api/auth/register/independent-student', {
