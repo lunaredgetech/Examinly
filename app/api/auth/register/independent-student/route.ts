@@ -61,6 +61,11 @@ export async function POST(request: NextRequest) {
     // Debug after validation
     console.log("[Registration Debug] After validation - Email:", student.email, "Phone:", student.phone)
 
+    // Determine credential type for dynamic error messages
+    const isPhoneRegistration = !student.email && student.phone
+    const credentialType = isPhoneRegistration ? "number" : "email"
+    const credentialName = isPhoneRegistration ? "This phone number" : "This email"
+
     // Check if email already exists (only if provided)
     if (student.email) {
       console.log("[Registration Debug] Checking email:", student.email)
@@ -71,7 +76,7 @@ export async function POST(request: NextRequest) {
       if (existingEmail) {
         console.log("[Registration Debug] Email already exists:", student.email)
         return NextResponse.json(
-          { error: "This email is already registered. Please use a different email or try logging in." },
+          { error: `This email is already registered. Please use a different email or try logging in.` },
           { status: 400 }
         )
       }
@@ -87,7 +92,7 @@ export async function POST(request: NextRequest) {
       if (existingPhone) {
         console.log("[Registration Debug] Phone already exists:", student.phone)
         return NextResponse.json(
-          { error: "This phone number is already registered. Please use a different number or try logging in." },
+          { error: `This phone number is already registered. Please use a different number or try logging in.` },
           { status: 400 }
         )
       }

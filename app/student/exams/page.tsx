@@ -19,6 +19,8 @@ interface Exam {
   id: string
   title: string
   subject: string
+  term?: string | null
+  examType?: string | null
   duration: number
   totalMarks: number
   status: "upcoming" | "available" | "in-progress" | "completed" | "missed"
@@ -46,6 +48,8 @@ export default function StudentExams() {
   const [searchQuery, setSearchQuery] = useState("")
   const [subjectFilter, setSubjectFilter] = useState("all")
   const [assignmentFilter, setAssignmentFilter] = useState<'all' | 'assigned' | 'unassigned'>('all')
+  const [termFilter, setTermFilter] = useState("all")
+  const [examTypeFilter, setExamTypeFilter] = useState("all")
   const [sortOption, setSortOption] = useState<'newest' | 'oldest' | 'upcoming'>('newest')
   const [loading, setLoading] = useState(true)
   
@@ -70,6 +74,8 @@ export default function StudentExams() {
             id: e.id,
             title: e.title,
             subject: e.subject,
+            term: e.term ?? null,
+            examType: e.examType ?? null,
             duration: e.duration,
             totalMarks: e.totalMarks,
             status: e.status,
@@ -140,6 +146,14 @@ export default function StudentExams() {
       filtered = filtered.filter(exam => exam.subject === subjectFilter)
     }
 
+    if (termFilter !== "all") {
+      filtered = filtered.filter(exam => exam.term === termFilter)
+    }
+
+    if (examTypeFilter !== "all") {
+      filtered = filtered.filter(exam => exam.examType === examTypeFilter)
+    }
+
     const getCreatedAtValue = (exam: Exam) => exam.createdAt ? new Date(exam.createdAt).getTime() : 0
     const getScheduledAtValue = (exam: Exam) => exam.scheduledAt ? new Date(exam.scheduledAt).getTime() : Number.POSITIVE_INFINITY
 
@@ -157,7 +171,7 @@ export default function StudentExams() {
     })
 
     setFilteredExams(sorted)
-  }, [selectedTab, exams, searchQuery, subjectFilter, assignmentFilter, sortOption])
+  }, [selectedTab, exams, searchQuery, subjectFilter, assignmentFilter, termFilter, examTypeFilter, sortOption])
 
   const upcomingExams = filteredExams.filter(exam => exam.status === "upcoming")
   const availableExams = filteredExams.filter(exam => exam.status === "available")
@@ -392,6 +406,34 @@ export default function StudentExams() {
                   <SelectItem value="unassigned">Not assigned</SelectItem>
                 </SelectContent>
               </Select>
+              <Select value={termFilter} onValueChange={setTermFilter}>
+                <SelectTrigger className="w-full sm:w-[150px]">
+                  <SelectValue placeholder="Term" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Terms</SelectItem>
+                  <SelectItem value="TERM_1">Term 1</SelectItem>
+                  <SelectItem value="TERM_2">Term 2</SelectItem>
+                  <SelectItem value="TERM_3">Term 3</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={examTypeFilter} onValueChange={setExamTypeFilter}>
+                <SelectTrigger className="w-full sm:w-[170px]">
+                  <SelectValue placeholder="Exam Type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="ASSIGNMENT">Assignment</SelectItem>
+                  <SelectItem value="CAT">CAT</SelectItem>
+                  <SelectItem value="MID_TERM">Mid-Term</SelectItem>
+                  <SelectItem value="END_TERM">End-Term</SelectItem>
+                  <SelectItem value="FINAL_EXAM">Final Exam</SelectItem>
+                  <SelectItem value="MOCK_EXAM">Mock Exam</SelectItem>
+                  <SelectItem value="QUIZ">Quiz</SelectItem>
+                  <SelectItem value="PROJECT">Project</SelectItem>
+                  <SelectItem value="PRACTICAL">Practical</SelectItem>
+                </SelectContent>
+              </Select>
               <Select value={sortOption} onValueChange={(value: 'newest' | 'oldest' | 'upcoming') => setSortOption(value)}>
                 <SelectTrigger className="w-full sm:w-[180px]">
                   <SelectValue placeholder="Sort exams" />
@@ -439,6 +481,10 @@ export default function StudentExams() {
                               <div>
                                 <h3 className="text-base sm:text-lg font-semibold line-clamp-2 mb-1">{exam.title}</h3>
                                 <p className="text-sm text-muted-foreground">{exam.subject}</p>
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {exam.term && <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">{exam.term.replace('_', ' ')}</Badge>}
+                                  {exam.examType && <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">{exam.examType.replace(/_/g, ' ')}</Badge>}
+                                </div>
                               </div>
                             </div>
                           </div>
@@ -542,6 +588,10 @@ export default function StudentExams() {
                               {getStatusBadge(exam.status)}
                               <h3 className="text-lg font-semibold">{exam.title}</h3>
                               <p className="text-sm text-muted-foreground">{exam.subject}</p>
+                              <div className="flex flex-wrap gap-1">
+                                {exam.term && <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">{exam.term.replace('_', ' ')}</Badge>}
+                                {exam.examType && <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">{exam.examType.replace(/_/g, ' ')}</Badge>}
+                              </div>
                             </div>
                           </div>
                           <div className="p-4 md:p-6 bg-muted/30 md:col-span-3">
@@ -614,6 +664,10 @@ export default function StudentExams() {
                               {getStatusBadge(exam.status)}
                               <h3 className="text-lg font-semibold">{exam.title}</h3>
                               <p className="text-sm text-muted-foreground">{exam.subject}</p>
+                              <div className="flex flex-wrap gap-1">
+                                {exam.term && <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">{exam.term.replace('_', ' ')}</Badge>}
+                                {exam.examType && <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">{exam.examType.replace(/_/g, ' ')}</Badge>}
+                              </div>
                             </div>
                           </div>
                           <div className="p-4 md:p-6 bg-muted/30 md:col-span-3">
@@ -682,7 +736,260 @@ export default function StudentExams() {
               )}
             </TabsContent>
             
-            {/* Similar content for other tabs... */}
+            {/* Available tab */}
+            <TabsContent value="available" className="space-y-4">
+              {availableExams.length > 0 ? (
+                <div className="grid gap-4">
+                  {availableExams.map(exam => (
+                    <Card key={exam.id} className="overflow-hidden hover:shadow-md transition-shadow touch-manipulation">
+                      <CardContent className="p-0">
+                        <div className="grid grid-cols-1 md:grid-cols-4">
+                          <div className="p-4 md:p-6 md:border-r border-b md:border-b-0">
+                            <div className="space-y-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {getStatusBadge(exam.status)}
+                                {exam.assigned ? (
+                                  <Badge className="bg-emerald-100 text-emerald-700 text-xs" variant="secondary">Assigned</Badge>
+                                ) : (
+                                  <Badge className="bg-muted text-muted-foreground text-xs" variant="outline">Not assigned</Badge>
+                                )}
+                              </div>
+                              <div>
+                                <h3 className="text-base sm:text-lg font-semibold line-clamp-2 mb-1">{exam.title}</h3>
+                                <p className="text-sm text-muted-foreground">{exam.subject}</p>
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {exam.term && <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">{exam.term.replace('_', ' ')}</Badge>}
+                                  {exam.examType && <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">{exam.examType.replace(/_/g, ' ')}</Badge>}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="p-4 md:p-6 bg-muted/30 md:col-span-3">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+                              <div className="space-y-1">
+                                <p className="text-xs sm:text-sm font-medium text-muted-foreground">Duration</p>
+                                <div className="flex items-center text-xs sm:text-sm">
+                                  <Clock className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                  <span>{exam.duration}min</span>
+                                </div>
+                              </div>
+                              <div className="space-y-1">
+                                <p className="text-xs sm:text-sm font-medium text-muted-foreground">Total Marks</p>
+                                <div className="flex items-center text-xs sm:text-sm">
+                                  <Trophy className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                  <span>{exam.totalMarks}</span>
+                                </div>
+                              </div>
+                              {(exam.attemptNumber || exam.maxAttempts) && (
+                                <div className="space-y-1">
+                                  <p className="text-xs sm:text-sm font-medium text-muted-foreground">Attempts</p>
+                                  <div className="flex items-center text-xs sm:text-sm">
+                                    <Eye className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                    <span>{exam.attemptNumber || 0}/{exam.maxAttempts === -1 ? '∞' : exam.maxAttempts}</span>
+                                  </div>
+                                </div>
+                              )}
+                              <div className="space-y-1 hidden sm:block">
+                                <p className="text-xs sm:text-sm font-medium text-muted-foreground">Due Date</p>
+                                <div className="flex items-center text-xs sm:text-sm">
+                                  <Calendar className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                  <span className="truncate">{exam.dueDate || 'No due date'}</span>
+                                </div>
+                              </div>
+                              <div className="flex items-start justify-end sm:justify-start md:justify-end col-span-2 sm:col-span-1">
+                                <div className="w-full sm:w-auto min-w-[120px]">
+                                  {React.cloneElement(getActionButton(exam), { className: `${getActionButton(exam).props.className} min-h-[44px] touch-manipulation w-full sm:w-auto` })}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-10">
+                  <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-muted mb-4">
+                    <PlayCircle className="h-6 w-6 text-muted-foreground" />
+                  </div>
+                  <h3 className="text-lg font-semibold mb-2">No Available Exams</h3>
+                  <p className="text-muted-foreground">
+                    There are no exams available for you to take right now.
+                  </p>
+                </div>
+              )}
+            </TabsContent>
+            
+            {/* In Progress tab */}
+            <TabsContent value="in-progress" className="space-y-4">
+              {inProgressExams.length > 0 ? (
+                <div className="grid gap-4">
+                  {inProgressExams.map(exam => (
+                    <Card key={exam.id} className="overflow-hidden hover:shadow-md transition-shadow touch-manipulation">
+                      <CardContent className="p-0">
+                        <div className="grid grid-cols-1 md:grid-cols-4">
+                          <div className="p-4 md:p-6 md:border-r border-b md:border-b-0">
+                            <div className="space-y-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {getStatusBadge(exam.status)}
+                                {exam.assigned ? (
+                                  <Badge className="bg-emerald-100 text-emerald-700 text-xs" variant="secondary">Assigned</Badge>
+                                ) : (
+                                  <Badge className="bg-muted text-muted-foreground text-xs" variant="outline">Not assigned</Badge>
+                                )}
+                              </div>
+                              <div>
+                                <h3 className="text-base sm:text-lg font-semibold line-clamp-2 mb-1">{exam.title}</h3>
+                                <p className="text-sm text-muted-foreground">{exam.subject}</p>
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {exam.term && <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">{exam.term.replace('_', ' ')}</Badge>}
+                                  {exam.examType && <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">{exam.examType.replace(/_/g, ' ')}</Badge>}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="p-4 md:p-6 bg-muted/30 md:col-span-3">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+                              <div className="space-y-1">
+                                <p className="text-xs sm:text-sm font-medium text-muted-foreground">Duration</p>
+                                <div className="flex items-center text-xs sm:text-sm">
+                                  <Clock className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                  <span>{exam.duration}min</span>
+                                </div>
+                              </div>
+                              <div className="space-y-1">
+                                <p className="text-xs sm:text-sm font-medium text-muted-foreground">Total Marks</p>
+                                <div className="flex items-center text-xs sm:text-sm">
+                                  <Trophy className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                  <span>{exam.totalMarks}</span>
+                                </div>
+                              </div>
+                              {(exam.attemptNumber || exam.maxAttempts) && (
+                                <div className="space-y-1">
+                                  <p className="text-xs sm:text-sm font-medium text-muted-foreground">Attempts</p>
+                                  <div className="flex items-center text-xs sm:text-sm">
+                                    <Eye className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                    <span>{exam.attemptNumber || 0}/{exam.maxAttempts === -1 ? '∞' : exam.maxAttempts}</span>
+                                  </div>
+                                </div>
+                              )}
+                              <div className="space-y-1 hidden sm:block">
+                                <p className="text-xs sm:text-sm font-medium text-muted-foreground">Due Date</p>
+                                <div className="flex items-center text-xs sm:text-sm">
+                                  <Calendar className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                  <span className="truncate">{exam.dueDate || 'No due date'}</span>
+                                </div>
+                              </div>
+                              <div className="flex items-start justify-end sm:justify-start md:justify-end col-span-2 sm:col-span-1">
+                                <div className="w-full sm:w-auto min-w-[120px]">
+                                  {React.cloneElement(getActionButton(exam), { className: `${getActionButton(exam).props.className} min-h-[44px] touch-manipulation w-full sm:w-auto` })}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-10">
+                  <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-muted mb-4">
+                    <PlayCircle className="h-6 w-6 text-muted-foreground" />
+                  </div>
+                  <h3 className="text-lg font-semibold mb-2">No In-Progress Exams</h3>
+                  <p className="text-muted-foreground">
+                    You don't have any exams in progress at the moment.
+                  </p>
+                </div>
+              )}
+            </TabsContent>
+            
+            {/* Missed tab */}
+            <TabsContent value="missed" className="space-y-4">
+              {missedExams.length > 0 ? (
+                <div className="grid gap-4">
+                  {missedExams.map(exam => (
+                    <Card key={exam.id} className="overflow-hidden hover:shadow-md transition-shadow touch-manipulation">
+                      <CardContent className="p-0">
+                        <div className="grid grid-cols-1 md:grid-cols-4">
+                          <div className="p-4 md:p-6 md:border-r border-b md:border-b-0">
+                            <div className="space-y-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {getStatusBadge(exam.status)}
+                                {exam.assigned ? (
+                                  <Badge className="bg-emerald-100 text-emerald-700 text-xs" variant="secondary">Assigned</Badge>
+                                ) : (
+                                  <Badge className="bg-muted text-muted-foreground text-xs" variant="outline">Not assigned</Badge>
+                                )}
+                              </div>
+                              <div>
+                                <h3 className="text-base sm:text-lg font-semibold line-clamp-2 mb-1">{exam.title}</h3>
+                                <p className="text-sm text-muted-foreground">{exam.subject}</p>
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {exam.term && <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">{exam.term.replace('_', ' ')}</Badge>}
+                                  {exam.examType && <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">{exam.examType.replace(/_/g, ' ')}</Badge>}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="p-4 md:p-6 bg-muted/30 md:col-span-3">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+                              <div className="space-y-1">
+                                <p className="text-xs sm:text-sm font-medium text-muted-foreground">Duration</p>
+                                <div className="flex items-center text-xs sm:text-sm">
+                                  <Clock className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                  <span>{exam.duration}min</span>
+                                </div>
+                              </div>
+                              <div className="space-y-1">
+                                <p className="text-xs sm:text-sm font-medium text-muted-foreground">Total Marks</p>
+                                <div className="flex items-center text-xs sm:text-sm">
+                                  <Trophy className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                  <span>{exam.totalMarks}</span>
+                                </div>
+                              </div>
+                              {(exam.attemptNumber || exam.maxAttempts) && (
+                                <div className="space-y-1">
+                                  <p className="text-xs sm:text-sm font-medium text-muted-foreground">Attempts</p>
+                                  <div className="flex items-center text-xs sm:text-sm">
+                                    <Eye className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                    <span>{exam.attemptNumber || 0}/{exam.maxAttempts === -1 ? '∞' : exam.maxAttempts}</span>
+                                  </div>
+                                </div>
+                              )}
+                              <div className="space-y-1 hidden sm:block">
+                                <p className="text-xs sm:text-sm font-medium text-muted-foreground">Missed On</p>
+                                <div className="flex items-center text-xs sm:text-sm">
+                                  <Calendar className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                  <span className="truncate">{exam.scheduledDate || 'N/A'}</span>
+                                </div>
+                              </div>
+                              <div className="flex items-start justify-end sm:justify-start md:justify-end col-span-2 sm:col-span-1">
+                                <div className="w-full sm:w-auto min-w-[120px]">
+                                  {React.cloneElement(getActionButton(exam), { className: `${getActionButton(exam).props.className} min-h-[44px] touch-manipulation w-full sm:w-auto` })}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-10">
+                  <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-muted mb-4">
+                    <AlertCircle className="h-6 w-6 text-muted-foreground" />
+                  </div>
+                  <h3 className="text-lg font-semibold mb-2">No Missed Exams</h3>
+                  <p className="text-muted-foreground">
+                    You haven't missed any exams. Keep up the good work!
+                  </p>
+                </div>
+              )}
+            </TabsContent>
           </Tabs>
         </CardContent>
         <CardFooter className="flex flex-col sm:flex-row gap-3 sm:gap-0 sm:justify-between border-t pt-6">

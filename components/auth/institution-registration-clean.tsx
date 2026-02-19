@@ -127,7 +127,7 @@ export function InstitutionRegistration({ onBack }: InstitutionRegistrationProps
       let errorMessage = "Registration failed. Please try again.";
       
       if (error instanceof Error) {
-        if (error.message.includes("Email already registered")) {
+        if (error.message.includes("Email already registered") || error.message.includes("email is already registered")) {
           errorMessage = "This email is already registered. Please use a different email or try logging in.";
         } else if (error.message.includes("Validation error")) {
           errorMessage = "Please check your information and try again.";

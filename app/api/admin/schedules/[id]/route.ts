@@ -72,18 +72,15 @@ export async function PUT(
       select: { name: true }
     })
 
-    // Generate status based on visibility and results
+    // Generate status based on visibility only
+    // Admin controls visibility, no automatic "completed" status
     const resultCount = await prisma.examResult.count({
       where: { examId: updatedExam.id }
     })
 
     let status: "draft" | "scheduled" | "released" | "active" | "completed" | "cancelled" = "draft"
-    if (updatedExam.isVisible && updatedExam.isPublished) {
-      status = resultCount > 0 ? "completed" : "released"
-    } else if (updatedExam.isPublished) {
-      status = "scheduled"
-    } else {
-      status = "draft"
+    if (updatedExam.isPublished) {
+      status = "released"
     }
 
     // Return updated schedule data

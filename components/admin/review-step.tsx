@@ -32,6 +32,8 @@ interface ExamSettings {
   title: string
   description: string
   subject: string
+  term: string
+  examType: string
   duration: number
   totalMarks: number
   passMarks: number
@@ -134,6 +136,18 @@ export function ReviewStep({
                 {examSettings.description && (
                   <p className="text-sm text-muted-foreground mt-2">{examSettings.description}</p>
                 )}
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {examSettings.term && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                      {examSettings.term.replace('_', ' ')}
+                    </span>
+                  )}
+                  {examSettings.examType && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-800">
+                      {examSettings.examType.replace(/_/g, ' ')}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-2">

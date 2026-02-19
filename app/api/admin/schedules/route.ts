@@ -69,15 +69,12 @@ export async function GET(request: NextRequest) {
 
     // Transform exams to include scheduling information with real data
     const examSchedules = exams.map((exam) => {
-      // Generate scheduling status based on exam properties and results
+      // Generate scheduling status based on exam properties only
+      // Admin controls visibility, no automatic "completed" status
       let scheduleStatus: "draft" | "scheduled" | "released" | "active" | "completed" | "cancelled" = "draft"
       
       if (exam.isPublished) {
-        if (exam._count.results > 0) {
-          scheduleStatus = "completed"
-        } else {
-          scheduleStatus = "released"
-        }
+        scheduleStatus = "released"
       }
 
       return {

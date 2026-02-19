@@ -188,6 +188,9 @@ export function SiteFooter() {
           <p className="text-sm text-gray-600 dark:text-gray-400">
             &copy; {new Date().getFullYear()} Excellenta. All rights reserved.
           </p>
+          <p className="text-sm text-blue-600 text-center">
+            Developed by <a href="https://lunaredge.co.ke" target="_blank" rel="noopener noreferrer" className="underline hover:text-blue-800 dark:hover:text-blue-300">Lunaredge</a>
+          </p>
           <div className="flex gap-6">
             <Link
               href="#terms"

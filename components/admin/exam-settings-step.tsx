@@ -13,6 +13,8 @@ interface ExamSettings {
   title: string
   description: string
   subject: string
+  term: string
+  examType: string
   duration: number
   totalMarks: number
   passMarks: number

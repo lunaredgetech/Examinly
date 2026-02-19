@@ -153,6 +153,8 @@ export async function GET(request: NextRequest) {
         examId: exam.id,
         title: exam.title,
         subject: exam.subject,
+        term: exam.term,
+        examType: exam.examType,
         class: classInfo?.name || 'Unknown Class',
         grade: `Grade ${Math.floor(Math.random() * 12) + 1}`,
         examDate: examDate.toISOString(),

@@ -72,6 +72,7 @@ interface UserData {
   id: string
   name: string
   email: string
+  phone?: string | null
   role: string
   status: "active" | "inactive" | "pending"
   joinDate: string
@@ -130,7 +131,7 @@ interface DashboardStats {
 }
 
 export default function AdminDashboard() {
-  const { data: session } = useSession()
+  const { data: session, status, update } = useSession()
   const router = useRouter()
   const [stats, setStats] = useState<DashboardStats>({
     totalUsers: 0,
@@ -238,6 +239,9 @@ export default function AdminDashboard() {
   }
 
   useEffect(() => {
+    // Force session refresh to ensure we have the current user's data
+    update().catch(err => console.error('Failed to refresh session:', err))
+    
     fetchDashboardStats()
     fetchRecentExams()
     fetchRecentUsers()
@@ -987,7 +991,7 @@ export default function AdminDashboard() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
+                    <TableHead>Email / Phone</TableHead>
                     <TableHead>Role</TableHead>
                     <TableHead>Join Date</TableHead>
                     <TableHead>Status</TableHead>
@@ -1006,7 +1010,18 @@ export default function AdminDashboard() {
                     users.map((user) => (
                       <TableRow key={user.id}>
                         <TableCell className="font-medium">{user.name}</TableCell>
-                        <TableCell>{user.email}</TableCell>
+                        <TableCell>
+                          {user.email ? (
+                            user.email
+                          ) : user.phone ? (
+                            <div className="flex flex-col">
+                              <span>{user.phone}</span>
+                              <span className="text-xs text-muted-foreground">Phone</span>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">No contact</span>
+                          )}
+                        </TableCell>
                         <TableCell>{user.role.replace("_", " ")}</TableCell>
                         <TableCell>{user.joinDate}</TableCell>
                         <TableCell>{getStatusBadge(user.status)}</TableCell>

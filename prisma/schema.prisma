@@ -74,6 +74,26 @@ enum MediaType {
   DOCUMENT
 }
 
+// Academic term for categorization
+enum AcademicTerm {
+  TERM_1
+  TERM_2
+  TERM_3
+}
+
+// Type of examination
+enum ExamType {
+  ASSIGNMENT
+  CAT            // Continuous Assessment Test
+  MID_TERM
+  END_TERM
+  FINAL_EXAM
+  MOCK_EXAM
+  QUIZ
+  PROJECT
+  PRACTICAL
+}
+
 model Account {
   id                String  @id @default(cuid())
   userId            String
@@ -311,6 +331,8 @@ model Exam {
   title         String
   description   String?
   subject       String
+  term          AcademicTerm? // Academic term (Term 1, Term 2, Term 3)
+  examType      ExamType?     // Type of exam (Assignment, CAT, Final, etc.)
   duration      Int       // in minutes
   totalMarks    Int
   passMarks     Int

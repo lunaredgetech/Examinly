@@ -100,7 +100,7 @@ export async function GET(
 
     const userWithStatus = {
       ...user,
-      status: user.emailVerified ? 'active' : 'pending'
+      status: (user.emailVerified || user.phoneVerified) ? 'active' : 'pending'
     }
 
     return NextResponse.json({ user: userWithStatus })
@@ -237,7 +237,7 @@ export async function PUT(
     return NextResponse.json({
       user: {
         ...updatedUser,
-        status: updatedUser.emailVerified ? 'active' : 'pending'
+        status: (updatedUser.emailVerified || updatedUser.phoneVerified) ? 'active' : 'pending'
       }
     })
 

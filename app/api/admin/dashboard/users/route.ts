@@ -57,8 +57,10 @@ export async function GET(req: NextRequest) {
         id: true,
         name: true,
         email: true,
+        phone: true,
         role: true,
         emailVerified: true,
+        phoneVerified: true,
         createdAt: true,
         institution: {
           select: {
@@ -85,19 +87,43 @@ export async function GET(req: NextRequest) {
       take: limit
     })
 
-    // Format the users data
-    const formattedUsers = recentUsers.map(user => ({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      status: user.emailVerified ? 'active' : 'pending',
-      joinDate: user.createdAt.toISOString().split('T')[0],
-      institution: user.institution?.name || null,
-      parentName: user.parent?.name || null,
-      studentsCount: user._count.students,
-      examResultsCount: user._count.examResults,
-      createdAt: user.createdAt
+    // Get detailed exam results for students to calculate actual marks earned
+    const formattedUsers = await Promise.all(recentUsers.map(async (user) => {
+      let totalMarksEarned = 0
+      let examResultsCount = user._count.examResults
+
+      // For students, calculate actual marks earned from completed exams
+      if (user.role === Role.STUDENT) {
+        const completedResults = await prisma.examResult.findMany({
+          where: {
+            studentId: user.id,
+            completedAt: { not: null },
+            isLatestAttempt: true  // Only count latest attempts
+          },
+          select: {
+            score: true
+          }
+        })
+        
+        totalMarksEarned = completedResults.reduce((sum, result) => sum + (result.score || 0), 0)
+        examResultsCount = completedResults.length // Show only completed, latest attempts
+      }
+
+      return {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        status: (user.emailVerified || user.phoneVerified) ? 'active' : 'pending',
+        joinDate: user.createdAt.toISOString().split('T')[0],
+        institution: user.institution?.name || null,
+        parentName: user.parent?.name || null,
+        studentsCount: user._count.students,
+        examResultsCount: examResultsCount,
+        totalMarksEarned: totalMarksEarned, // Add actual marks earned
+        createdAt: user.createdAt
+      }
     }))
 
     return NextResponse.json({

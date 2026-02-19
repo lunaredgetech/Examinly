@@ -46,6 +46,8 @@ const createExamSchema = z.object({
   // Frontend uses a single Grade/Class dropdown. Accept gradeId and require it.
   gradeId: z.string().optional(), // Made optional for drafts
   courseId: z.string().optional(), // Made optional for drafts
+  term: z.enum(['TERM_1', 'TERM_2', 'TERM_3']).optional().nullable(),
+  examType: z.enum(['ASSIGNMENT', 'CAT', 'MID_TERM', 'END_TERM', 'FINAL_EXAM', 'MOCK_EXAM', 'QUIZ', 'PROJECT', 'PRACTICAL']).optional().nullable(),
   maxAttempts: z.number().int().optional().default(-1),
   instructions: z.string().optional(),
   timeWarnings: z.array(z.number()).optional(),
@@ -76,9 +78,13 @@ export async function GET(request: NextRequest) {
   const gradeId = searchParams.get('gradeId')
     const isPublished = searchParams.get('isPublished')
     const creatorId = searchParams.get('creatorId')
+    const term = searchParams.get('term')
+    const examType = searchParams.get('examType')
 
     const where: any = {}
     if (courseId) where.courseId = courseId
+    if (term) where.term = term
+    if (examType) where.examType = examType
     if (classId) where.classId = classId
     if (gradeId) {
       where.class = {
@@ -339,6 +345,8 @@ export async function POST(request: NextRequest) {
         title: examData.title,
         description: examData.description ?? undefined,
         subject: subjectToUse,
+        term: examData.term ?? undefined,
+        examType: examData.examType ?? undefined,
         duration: examData.duration ?? 60,
         totalMarks: examData.totalMarks ?? 0,
         passMarks: examData.passMarks ?? 0,

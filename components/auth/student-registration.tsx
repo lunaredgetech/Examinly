@@ -262,10 +262,17 @@ export function StudentRegistration({ onBack }: StudentRegistrationProps) {
       if (error instanceof Error) {
         errorMessage = error.message
         
+        // Dynamic error message based on login method
+        const credentialType = studentData.loginMethod === "phone" ? "number" : "email"
+        const credentialName = studentData.loginMethod === "phone" ? "This phone number" : "This email"
+        
         if (error.message.toLowerCase().includes("email") && error.message.toLowerCase().includes("already")) {
-          errorMessage = "This email is already registered. Please use a different email or try logging in."
+          errorMessage = `${credentialName} is already registered. Please use a different ${credentialType} or try logging in.`
         } else if (error.message.toLowerCase().includes("phone") && error.message.toLowerCase().includes("already")) {
-          errorMessage = "This phone number is already registered. Please use a different number or try logging in."
+          errorMessage = `${credentialName} is already registered. Please use a different ${credentialType} or try logging in.`
+        } else if (error.message.toLowerCase().includes("already")) {
+          // Catch-all for any "already registered" error
+          errorMessage = `${credentialName} is already registered. Please use a different ${credentialType} or try logging in.`
         }
       }
       

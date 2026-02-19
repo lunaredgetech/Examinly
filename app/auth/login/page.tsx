@@ -78,12 +78,18 @@ export default function LoginPage() {
       })
 
       if (result?.error) {
-        let errorMessage = "Wrong email or password"
+        // Dynamic error message based on login type
+        const credentialType = payload.loginType === "phone" ? "number" : payload.loginType === "username" ? "username" : "email"
+        const defaultError = `Wrong ${credentialType} or password`
+        
+        let errorMessage = defaultError
 
         if (result.error.includes("User not found")) {
-          errorMessage = "Wrong email or password"
+          errorMessage = defaultError
         } else if (result.error.includes("Invalid password")) {
-          errorMessage = "Wrong email or password"
+          errorMessage = defaultError
+        } else if (result.error.includes("Invalid credentials")) {
+          errorMessage = defaultError
         } else if (result.error.includes("Invalid role")) {
           errorMessage = "Please select the correct account type"
         } else if (result.error.includes("must login with")) {
@@ -91,7 +97,7 @@ export default function LoginPage() {
         } else if (result.error.includes("Admin users must use the administrator login form")) {
           errorMessage = "Administrator accounts must use the admin login form"
         } else {
-          errorMessage = "Wrong email or password"
+          errorMessage = defaultError
         }
 
   toast.error("Login failed", {
@@ -99,17 +105,30 @@ export default function LoginPage() {
           id: "login-toast",
         })
       } else if (result?.ok) {
-  toast.success("Login successful", {
+        toast.success("Login successful", {
           description: "Redirecting to dashboard...",
           id: "login-toast",
         })
 
+        // Clear any cached session data
+        if (typeof window !== 'undefined') {
+          // Clear localStorage except theme preference
+          const theme = localStorage.getItem('excellenta-theme')
+          localStorage.clear()
+          if (theme) localStorage.setItem('excellenta-theme', theme)
+          
+          // Clear sessionStorage
+          sessionStorage.clear()
+        }
+
+        // Force fresh session fetch
         const session = await getSession()
         if (session?.user) {
           const dashboardPath = getRoleDashboardPath(session.user.role)
-          window.location.href = dashboardPath
+          // Use replace to prevent back button showing old session
+          window.location.replace(dashboardPath)
         } else {
-          window.location.href = callbackUrl
+          window.location.replace(callbackUrl)
         }
       }
     } catch (error) {

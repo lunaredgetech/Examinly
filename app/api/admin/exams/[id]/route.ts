@@ -16,6 +16,8 @@ const updateExamSchema = z.object({
   classId: z.string().optional(),
   gradeId: z.string().optional(),
   courseId: z.string().min(1, "Course ID is required").optional(),
+  term: z.enum(['TERM_1', 'TERM_2', 'TERM_3']).optional().nullable(),
+  examType: z.enum(['ASSIGNMENT', 'CAT', 'MID_TERM', 'END_TERM', 'FINAL_EXAM', 'MOCK_EXAM', 'QUIZ', 'PROJECT', 'PRACTICAL']).optional().nullable(),
   questions: z.array(z.any()).optional(),
 })
 
@@ -161,6 +163,14 @@ export async function PUT(
 
     if (!existingExam) {
       return NextResponse.json({ error: "Exam not found or access denied" }, { status: 404 })
+    }
+
+    // CRITICAL: Only SUPER_ADMIN can edit published exams
+    // Examiners can only edit drafts (unpublished exams)
+    if (session.user.role === "EXAMINER" && existingExam.isPublished) {
+      return NextResponse.json({ 
+        error: "Cannot edit published exam. Only super administrators can modify published exams. Please contact an administrator if changes are needed." 
+      }, { status: 403 })
     }
 
     // Validate that pass marks don't exceed total marks

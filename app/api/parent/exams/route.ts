@@ -190,6 +190,8 @@ export async function GET(request: NextRequest) {
       id: e.id,
       title: e.title,
       subject: e.subject,
+      term: (e as any).term ?? null,
+      examType: (e as any).examType ?? null,
   scheduledDate: e.scheduledDate ?? (e.schedules && e.schedules.length > 0 ? e.schedules[0].examDate : null),
   classId: (e as any).class?.id ?? null,
   class: (e as any).class?.name ?? null,

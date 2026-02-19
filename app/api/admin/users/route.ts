@@ -58,10 +58,12 @@ export async function GET(req: NextRequest) {
       where.OR = where.OR ? [
         ...where.OR,
         { name: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } }
+        { email: { contains: search, mode: 'insensitive' } },
+        { phone: { contains: search, mode: 'insensitive' } }
       ] : [
         { name: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } }
+        { email: { contains: search, mode: 'insensitive' } },
+        { phone: { contains: search, mode: 'insensitive' } }
       ]
     }
 
@@ -77,8 +79,10 @@ export async function GET(req: NextRequest) {
         id: true,
         name: true,
         email: true,
+        phone: true,
         role: true,
         emailVerified: true,
+        phoneVerified: true,
         createdAt: true,
         updatedAt: true,
         isSelfManaged: true,
@@ -120,7 +124,7 @@ export async function GET(req: NextRequest) {
     // Add computed status
     const usersWithStatus = users.map(user => ({
       ...user,
-      status: user.emailVerified ? 'active' : 'pending'
+      status: (user.emailVerified || user.phoneVerified) ? 'active' : 'pending'
     }))
 
     // Apply status filter after computing status
@@ -301,7 +305,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       user: {
         ...newUser,
-        status: newUser.emailVerified ? 'active' : 'pending'
+        status: (newUser.emailVerified || newUser.phoneVerified) ? 'active' : 'pending'
       }
     })
 

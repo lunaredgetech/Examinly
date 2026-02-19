@@ -118,6 +118,8 @@ interface Exam {
   title: string
   description?: string
   subject: string
+  term?: string | null
+  examType?: string | null
   duration: number
   totalMarks: number
   passMarks: number
@@ -190,6 +192,8 @@ export default function ExamsPage() {
     const isPublished = searchParams.get('isPublished')
     return isPublished === 'true' ? 'true' : isPublished === 'false' ? 'false' : 'all'
   })
+  const [termFilter, setTermFilter] = useState("all")
+  const [examTypeFilter, setExamTypeFilter] = useState("all")
   
   // Exam creation state
   const [currentExam, setCurrentExam] = useState<Exam | null>(null)
@@ -239,7 +243,7 @@ export default function ExamsPage() {
 
   useEffect(() => {
     fetchExams()
-  }, [selectedGrade, selectedCourse, selectedAuthor, statusFilter])
+  }, [selectedGrade, selectedCourse, selectedAuthor, statusFilter, termFilter, examTypeFilter])
 
   // Load questions when currentExam changes and we're in builder tab
   useEffect(() => {
@@ -352,6 +356,8 @@ export default function ExamsPage() {
       if (selectedCourse !== 'all') params.append('courseId', selectedCourse)
       if (selectedAuthor !== 'all') params.append('creatorId', selectedAuthor)
       if (statusFilter !== 'all') params.append('isPublished', statusFilter)
+      if (termFilter !== 'all') params.append('term', termFilter)
+      if (examTypeFilter !== 'all') params.append('examType', examTypeFilter)
 
       const url = `/api/admin/exams${params.toString() ? `?${params.toString()}` : ''}`
       const response = await fetch(url)
@@ -907,6 +913,36 @@ export default function ExamsPage() {
                   <SelectItem value="false">Draft</SelectItem>
                 </SelectContent>
               </Select>
+
+              <Select value={termFilter} onValueChange={setTermFilter}>
+                <SelectTrigger className="w-full sm:w-36">
+                  <SelectValue placeholder="Term" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Terms</SelectItem>
+                  <SelectItem value="TERM_1">Term 1</SelectItem>
+                  <SelectItem value="TERM_2">Term 2</SelectItem>
+                  <SelectItem value="TERM_3">Term 3</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select value={examTypeFilter} onValueChange={setExamTypeFilter}>
+                <SelectTrigger className="w-full sm:w-40">
+                  <SelectValue placeholder="Exam Type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="ASSIGNMENT">Assignment</SelectItem>
+                  <SelectItem value="CAT">CAT</SelectItem>
+                  <SelectItem value="MID_TERM">Mid-Term</SelectItem>
+                  <SelectItem value="END_TERM">End-Term</SelectItem>
+                  <SelectItem value="FINAL_EXAM">Final Exam</SelectItem>
+                  <SelectItem value="MOCK_EXAM">Mock Exam</SelectItem>
+                  <SelectItem value="QUIZ">Quiz</SelectItem>
+                  <SelectItem value="PROJECT">Project</SelectItem>
+                  <SelectItem value="PRACTICAL">Practical</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Exams Grid */}
@@ -925,6 +961,16 @@ export default function ExamsPage() {
                             <Badge variant={exam.isPublished ? "default" : "secondary"}>
                               {exam.isPublished ? "Published" : "Draft"}
                             </Badge>
+                            {exam.term && (
+                              <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                                {exam.term.replace('_', ' ')}
+                              </Badge>
+                            )}
+                            {exam.examType && (
+                              <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
+                                {exam.examType.replace(/_/g, ' ')}
+                              </Badge>
+                            )}
                           </div>
                         </div>
                         <DropdownMenu>
@@ -1026,7 +1072,7 @@ export default function ExamsPage() {
                 <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                 <h3 className="text-lg font-medium">No exams found</h3>
                 <p className="text-muted-foreground mb-4">
-                  {searchQuery || selectedGrade !== 'all' || selectedCourse !== 'all' || selectedAuthor !== 'all' || statusFilter !== 'all' 
+                  {searchQuery || selectedGrade !== 'all' || selectedCourse !== 'all' || selectedAuthor !== 'all' || statusFilter !== 'all' || termFilter !== 'all' || examTypeFilter !== 'all' 
                     ? 'Try adjusting your filters or search query.' 
                     : 'Create your first exam to get started.'}
                 </p>

@@ -78,6 +78,7 @@ interface UserData {
   id: string
   name: string
   email: string
+  phone?: string | null
   role: Role
   status: "active" | "inactive" | "pending"
   emailVerified: Date | null
@@ -721,7 +722,7 @@ export default function UsersPage() {
                         ) : (
                           <>
                             <TableHead className="w-[250px]">Name</TableHead>
-                            <TableHead>Email</TableHead>
+                            <TableHead>Email / Phone</TableHead>
                             <TableHead>Role</TableHead>
                             <TableHead>Parent</TableHead>
                             <TableHead>Institution</TableHead>
@@ -970,7 +971,20 @@ export default function UsersPage() {
                                   )}
                                 </div>
                               </TableCell>
-                            <TableCell>{user.email}</TableCell>
+                            <TableCell>
+                              {user.email ? (
+                                <div className="flex flex-col">
+                                  <span>{user.email}</span>
+                                </div>
+                              ) : user.phone ? (
+                                <div className="flex flex-col">
+                                  <span>{user.phone}</span>
+                                  <span className="text-xs text-muted-foreground">Phone</span>
+                                </div>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">No contact</span>
+                              )}
+                            </TableCell>
                             <TableCell>{formatRole(user.role)}</TableCell>
                             <TableCell>
                               {user.parent ? (

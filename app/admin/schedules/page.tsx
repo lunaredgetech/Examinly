@@ -493,7 +493,6 @@ export default function AdminSchedulesPage() {
                         <Switch
                           checked={schedule.isVisible}
                           onCheckedChange={(checked) => handleToggleVisibility(schedule.id, checked)}
-                          disabled={schedule.status === "completed" || schedule.status === "cancelled"}
                         />
                       </TableCell>
                       <TableCell>

@@ -79,6 +79,8 @@ interface ExamSettings {
   title: string
   description: string
   subject: string
+  term: string
+  examType: string
   duration: number
   totalMarks: number
   passMarks: number
@@ -262,11 +264,15 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
   // Ref to track if we're loading exam data (to prevent clearing courseId)
   const isLoadingExamData = useRef(false)
   const isRestoringAutoSave = useRef(false)
+  // Ref to prevent auto-save from re-writing data after a successful server save
+  const isSaveCancelled = useRef(false)
   
   const [examSettings, setExamSettings] = useState<ExamSettings>({
     title: '',
     description: '',
     subject: '',
+    term: '',
+    examType: '',
     duration: 60,
     totalMarks: 100,
     passMarks: 50,
@@ -346,7 +352,7 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
     return `exam_builder_${examId || 'new'}`
   }, [examId])
 
-  // Check for auto-saved data on mount
+  // Check for auto-saved data on mount (check both current key and 'new' key for previously-saved exams)
   useEffect(() => {
     if (initialLoading || isLoadingExamData.current) return
     
@@ -356,18 +362,50 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
       if (saved && saved.data) {
         setRecoveryTimestamp(saved.timestamp)
         setShowRecoveryDialog(true)
+        return
       }
     }
-  }, [initialLoading, getAutoSaveKey])
+    
+    // If on create page, also check if there's stale data under 'new' key
+    // that has a serverExamId (meaning the exam was already saved successfully)
+    if (!examId) {
+      const newKey = 'exam_builder_new'
+      if (hasAutoSave(newKey)) {
+        const saved = loadFromLocalStorage<{ examSettings: ExamSettings; questions: Question[]; serverExamId?: string }>(newKey)
+        if (saved?.data?.serverExamId) {
+          // This data belongs to an already-saved exam — discard it silently
+          console.info('[auto-save] Discarding stale auto-save for already-saved exam:', saved.data.serverExamId)
+          removeFromLocalStorage(newKey)
+        } else if (saved && saved.data) {
+          setRecoveryTimestamp(saved.timestamp)
+          setShowRecoveryDialog(true)
+        }
+      }
+    }
+  }, [initialLoading, getAutoSaveKey, examId])
 
   // Restore auto-saved data
   const restoreAutoSave = useCallback(() => {
     try {
       isRestoringAutoSave.current = true
       const autoSaveKey = getAutoSaveKey()
-      const saved = loadFromLocalStorage<{ examSettings: ExamSettings; questions: Question[] }>(autoSaveKey)
+      const saved = loadFromLocalStorage<{ examSettings: ExamSettings; questions: Question[]; serverExamId?: string }>(autoSaveKey)
       
       if (saved && saved.data) {
+        // If the auto-saved data has a serverExamId, the exam was already saved to the server.
+        // Redirect to the edit page instead of creating a duplicate.
+        if (saved.data.serverExamId && !examId) {
+          removeFromLocalStorage(autoSaveKey)
+          setShowRecoveryDialog(false)
+          isRestoringAutoSave.current = false
+          toast({
+            title: 'Exam Already Saved',
+            description: 'Redirecting to edit the previously saved exam.',
+          })
+          router.push(`/admin/exams/${saved.data.serverExamId}`)
+          return
+        }
+        
         const { examSettings: savedSettings, questions: savedQuestions } = saved.data
         
         if (savedSettings) {
@@ -403,7 +441,7 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
       })
       isRestoringAutoSave.current = false
     }
-  }, [getAutoSaveKey, toast])
+  }, [getAutoSaveKey, toast, examId, router])
 
   // Discard auto-saved data
   const discardAutoSave = useCallback(() => {
@@ -418,11 +456,16 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
 
   // Save to localStorage
   const saveToLocal = useCallback(() => {
+    // Don't auto-save if a server save already completed (prevents race condition duplication)
+    if (isSaveCancelled.current) return
+    
     try {
       const autoSaveKey = getAutoSaveKey()
       const dataToSave = {
         examSettings,
         questions,
+        // Preserve the examId so restore knows this exam already exists on server
+        ...(examId ? { serverExamId: examId } : {}),
       }
       
       const success = saveToLocalStorage(autoSaveKey, dataToSave)
@@ -433,12 +476,12 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
     } catch (error) {
       console.error('Auto-save failed:', error)
     }
-  }, [examSettings, questions, getAutoSaveKey])
+  }, [examSettings, questions, getAutoSaveKey, examId])
 
-  // Debounced auto-save function
+  // Debounced auto-save function (with cancel support)
   const debouncedAutoSave = useCallback(
     debounce(() => {
-      if (!isLoadingExamData.current && !isRestoringAutoSave.current && !loading) {
+      if (!isLoadingExamData.current && !isRestoringAutoSave.current && !loading && !isSaveCancelled.current) {
         saveToLocal()
       }
     }, 30000), // 30 seconds
@@ -447,7 +490,7 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
 
   // Trigger auto-save when exam settings or questions change
   useEffect(() => {
-    if (initialLoading || isLoadingExamData.current || isRestoringAutoSave.current) return
+    if (initialLoading || isLoadingExamData.current || isRestoringAutoSave.current || isSaveCancelled.current) return
     
     // Mark as having unsaved changes
     setHasUnsavedChanges(true)
@@ -456,13 +499,29 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
     debouncedAutoSave()
   }, [examSettings, questions, initialLoading, debouncedAutoSave])
 
-  // Clear auto-save on successful server save
+  // Cancel debounced auto-save on unmount to prevent writes after navigation
+  useEffect(() => {
+    return () => {
+      debouncedAutoSave.cancel()
+    }
+  }, [debouncedAutoSave])
+
+  // Clear auto-save on successful server save and prevent further auto-saves
   const clearAutoSave = useCallback(() => {
+    // 1. Cancel any pending debounced auto-save timer
+    debouncedAutoSave.cancel()
+    // 2. Set flag to block any future auto-save writes
+    isSaveCancelled.current = true
+    // 3. Remove stored data
     const autoSaveKey = getAutoSaveKey()
     removeFromLocalStorage(autoSaveKey)
+    // Also clean up the 'new' key if we're on an edit page (in case it was left over)
+    if (examId) {
+      removeFromLocalStorage('exam_builder_new')
+    }
     setHasUnsavedChanges(false)
     setLastAutoSaveTime(null)
-  }, [getAutoSaveKey])
+  }, [getAutoSaveKey, debouncedAutoSave, examId])
 
   // Warn before leaving page with unsaved changes
   useEffect(() => {
@@ -519,6 +578,8 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
         title: exam.title || '',
         description: exam.description || '',
         subject: exam.subject || '',
+        term: exam.term || '',
+        examType: exam.examType || '',
         duration: exam.duration || 60,
         totalMarks: exam.totalMarks || 100,
         passMarks: exam.passMarks || 50,
@@ -722,6 +783,17 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
     setLoading(true)
     console.debug('handleSaveExam start', { publish, examId, loading: false, questionsLength: questions.length, isDraft: !publish })
     try {
+      // Prevent examiners from editing published exams
+      if (session?.user?.role === "EXAMINER" && examSettings.isPublished && examId) {
+        toast({
+          title: 'Cannot Edit Published Exam',
+          description: 'Published exams can only be edited by super administrators.',
+          variant: 'destructive',
+        })
+        setLoading(false)
+        return
+      }
+
       // Client-side validation: Different rules for drafts vs published exams
       // For DRAFTS: Only require title (allow incomplete exams)
       // For PUBLISH: Require all fields
@@ -779,6 +851,9 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
         // Ensure server-required 'subject' field is populated. Use explicit subject if provided,
         // otherwise derive from selected course name if available.
         subject: sanitizedSettings.subject || selectedCourse?.name || '',
+        // Send term and examType (null if not selected, so existing values are preserved)
+        term: sanitizedSettings.term || null,
+        examType: sanitizedSettings.examType || null,
     // Send both fields separately. Do NOT coerce classId to gradeId —
     // the server will resolve gradeId when necessary.
     classId: sanitizedSettings.classId || undefined,
@@ -845,8 +920,23 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
       if (response.ok) {
         console.info('Exam saved/published successfully', { publish, status: response.status, body: responseBody })
         
+        // Cancel pending auto-save timer FIRST, before clearing, to prevent race condition
+        debouncedAutoSave.cancel()
+        isSaveCancelled.current = true
+        
         // Clear auto-save after successful server save
         clearAutoSave()
+        
+        // If this was a new exam, also store the server ID so that any stale
+        // auto-save data left behind can be detected and discarded on next visit
+        const createdExam = responseBody?.exam ?? null
+        if (!examId && createdExam?.id) {
+          // Briefly mark the auto-save key with the server ID so that if any
+          // stale write sneaks through, the restore logic will redirect instead of duplicate
+          try {
+            saveToLocalStorage(getAutoSaveKey(), { serverExamId: createdExam.id })
+          } catch (_) { /* best-effort */ }
+        }
         
         // Different success messages for draft vs published
         const successMessage = publish 
@@ -859,7 +949,6 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
         })
         // Prefer to notify the caller with the created exam object when available
         try {
-          const createdExam = responseBody?.exam ?? null
           if (onSuccess) {
             onSuccess(createdExam)
           } else if (createdExam) {
@@ -1556,6 +1645,43 @@ function BasicInfoStep({ settings, onSettingsChange, grades, courses, classes, c
           </div>
 
           {/* Subject removed - now derived from selected course */}
+
+          {/* Term and Exam Type */}
+          <div>
+            <Label htmlFor="term">Academic Term</Label>
+            <Select value={settings.term || '__none__'} onValueChange={(val) => onSettingsChange({ ...settings, term: val === '__none__' ? '' : val })}>
+              <SelectTrigger id="term">
+                <SelectValue placeholder="Select term (optional)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">No Term</SelectItem>
+                <SelectItem value="TERM_1">Term 1</SelectItem>
+                <SelectItem value="TERM_2">Term 2</SelectItem>
+                <SelectItem value="TERM_3">Term 3</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label htmlFor="examType">Exam Type</Label>
+            <Select value={settings.examType || '__none__'} onValueChange={(val) => onSettingsChange({ ...settings, examType: val === '__none__' ? '' : val })}>
+              <SelectTrigger id="examType">
+                <SelectValue placeholder="Select type (optional)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">No Type</SelectItem>
+                <SelectItem value="ASSIGNMENT">Assignment</SelectItem>
+                <SelectItem value="CAT">CAT</SelectItem>
+                <SelectItem value="MID_TERM">Mid-Term</SelectItem>
+                <SelectItem value="END_TERM">End-Term</SelectItem>
+                <SelectItem value="FINAL_EXAM">Final Exam</SelectItem>
+                <SelectItem value="MOCK_EXAM">Mock Exam</SelectItem>
+                <SelectItem value="QUIZ">Quiz</SelectItem>
+                <SelectItem value="PROJECT">Project</SelectItem>
+                <SelectItem value="PRACTICAL">Practical</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
           <div className="md:col-span-2">
             <Label htmlFor="description">Description</Label>

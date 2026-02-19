@@ -17,6 +17,8 @@ interface Exam {
   id: string
   title: string
   subject: string
+  term?: string | null
+  examType?: string | null
   duration: number
   totalMarks: number
   status: "available" | "in-progress" | "completed" | "upcoming" | "missed"
@@ -84,6 +86,8 @@ export default function StudentDashboard() {
           id: s.examId || s.id,
           title: s.title,
           subject: s.subject,
+          term: s.term ?? null,
+          examType: s.examType ?? null,
           duration: s.duration || 0,
           totalMarks: s.totalMarks || 0,
           // map API statuses to component statuses
@@ -357,9 +361,13 @@ export default function StudentDashboard() {
                     <CardContent className="p-4 sm:p-5">
                       <div className="mb-4">
                         <h4 className="text-base sm:text-lg font-semibold mb-2 line-clamp-2">{exam.title}</h4>
-                        <Badge className="mb-3 bg-emerald-100 text-emerald-700 text-xs" variant="secondary">
-                          {exam.subject}
-                        </Badge>
+                        <div className="flex flex-wrap gap-1 mb-3">
+                          <Badge className="bg-emerald-100 text-emerald-700 text-xs" variant="secondary">
+                            {exam.subject}
+                          </Badge>
+                          {exam.term && <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">{exam.term.replace('_', ' ')}</Badge>}
+                          {exam.examType && <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">{exam.examType.replace(/_/g, ' ')}</Badge>}
+                        </div>
                         <div className="space-y-2">
                           <div className="flex items-center text-xs sm:text-sm text-muted-foreground">
                             <Clock className="mr-2 h-3 w-3 sm:h-4 sm:w-4 shrink-0" /> 

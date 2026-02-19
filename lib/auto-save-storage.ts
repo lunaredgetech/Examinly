@@ -161,23 +161,38 @@ export function clearOldAutoSaves(daysOld: number = 7): number {
 }
 
 /**
- * Create a debounced function
+ * Create a debounced function with a cancel() method
  */
+export interface DebouncedFunction<T extends (...args: any[]) => any> {
+  (...args: Parameters<T>): void
+  cancel: () => void
+}
+
 export function debounce<T extends (...args: any[]) => any>(
   func: T,
   delay: number
-): (...args: Parameters<T>) => void {
+): DebouncedFunction<T> {
   let timeoutId: NodeJS.Timeout | null = null
   
-  return function(this: any, ...args: Parameters<T>) {
+  const debounced = function(this: any, ...args: Parameters<T>) {
     if (timeoutId) {
       clearTimeout(timeoutId)
     }
     
     timeoutId = setTimeout(() => {
       func.apply(this, args)
+      timeoutId = null
     }, delay)
+  } as DebouncedFunction<T>
+
+  debounced.cancel = () => {
+    if (timeoutId) {
+      clearTimeout(timeoutId)
+      timeoutId = null
+    }
   }
+
+  return debounced
 }
 
 /**

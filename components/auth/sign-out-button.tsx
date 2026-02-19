@@ -39,7 +39,21 @@ export function SignOutButton({
   const [isOpen, setIsOpen] = useState(false)
 
   const handleSignOut = async () => {
-    await signOut({ callbackUrl: "/" })
+    // Clear all session data and force redirect to login
+    await signOut({ 
+      callbackUrl: "/auth/login",
+      redirect: true 
+    })
+    
+    // Force clear any client-side cached data
+    if (typeof window !== 'undefined') {
+      // Clear localStorage
+      localStorage.clear()
+      // Clear sessionStorage
+      sessionStorage.clear()
+      // Force reload to clear any cached state
+      window.location.href = '/auth/login'
+    }
   }
 
   // Create class names based on variant and size

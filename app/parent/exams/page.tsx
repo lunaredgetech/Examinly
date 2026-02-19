@@ -18,6 +18,8 @@ type ParentExam = {
   id: string
   title: string
   subject: string | null
+  term?: string | null
+  examType?: string | null
   scheduledDate: string | null
   scheduledAt?: string | null
   classId: string | null
@@ -75,6 +77,8 @@ export default function ExamsPage() {
   const [actionLoading, setActionLoading] = React.useState(false)
   const [searchTerm, setSearchTerm] = React.useState("")
   const [assignmentFilter, setAssignmentFilter] = React.useState<'all' | 'assigned' | 'unassigned'>('all')
+  const [termFilter, setTermFilter] = React.useState("all")
+  const [examTypeFilter, setExamTypeFilter] = React.useState("all")
   const [sortOption, setSortOption] = React.useState<'newest' | 'oldest' | 'upcoming'>('newest')
 
   const isExamAssignedToStudent = React.useCallback((exam: ParentExam, studentId: string | null | undefined) => {
@@ -197,6 +201,14 @@ export default function ExamsPage() {
     filteredExams = filteredExams.filter(exam => isAssignedForContext(exam))
   } else if (assignmentFilter === 'unassigned') {
     filteredExams = filteredExams.filter(exam => !isAssignedForContext(exam))
+  }
+
+  if (termFilter !== 'all') {
+    filteredExams = filteredExams.filter(exam => exam.term === termFilter)
+  }
+
+  if (examTypeFilter !== 'all') {
+    filteredExams = filteredExams.filter(exam => exam.examType === examTypeFilter)
   }
 
   const getCreatedAtValue = (exam: ParentExam) => exam.createdAt ? new Date(exam.createdAt).getTime() : 0
@@ -511,6 +523,34 @@ export default function ExamsPage() {
             <SelectItem value="upcoming">Upcoming soonest</SelectItem>
           </SelectContent>
         </Select>
+        <Select value={termFilter} onValueChange={setTermFilter}>
+          <SelectTrigger className="w-full md:w-44">
+            <SelectValue placeholder="Term" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Terms</SelectItem>
+            <SelectItem value="TERM_1">Term 1</SelectItem>
+            <SelectItem value="TERM_2">Term 2</SelectItem>
+            <SelectItem value="TERM_3">Term 3</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={examTypeFilter} onValueChange={setExamTypeFilter}>
+          <SelectTrigger className="w-full md:w-48">
+            <SelectValue placeholder="Exam Type" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Types</SelectItem>
+            <SelectItem value="ASSIGNMENT">Assignment</SelectItem>
+            <SelectItem value="CAT">CAT</SelectItem>
+            <SelectItem value="MID_TERM">Mid-Term</SelectItem>
+            <SelectItem value="END_TERM">End-Term</SelectItem>
+            <SelectItem value="FINAL_EXAM">Final Exam</SelectItem>
+            <SelectItem value="MOCK_EXAM">Mock Exam</SelectItem>
+            <SelectItem value="QUIZ">Quiz</SelectItem>
+            <SelectItem value="PROJECT">Project</SelectItem>
+            <SelectItem value="PRACTICAL">Practical</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="flex flex-col md:flex-row md:items-center gap-3 mt-3">
@@ -629,6 +669,12 @@ export default function ExamsPage() {
                   </div>
                   <CardDescription>
                     {exam.subject} {exam.course ? `- ${exam.course}` : ''}
+                    {(exam.term || exam.examType) && (
+                      <span className="flex flex-wrap gap-1 mt-1">
+                        {exam.term && <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">{exam.term.replace('_', ' ')}</Badge>}
+                        {exam.examType && <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">{exam.examType.replace(/_/g, ' ')}</Badge>}
+                      </span>
+                    )}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="pb-4">
