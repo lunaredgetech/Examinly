@@ -59,7 +59,10 @@ export default function ExamPreview() {
         setExam(data.exam)
         const saved = localStorage.getItem(`exam_${examId}_answers`)
         if (saved) {
-          try { setAnswers(JSON.parse(saved)) } catch (_) {}
+          try {
+            const parsed = JSON.parse(saved)
+            setAnswers(parsed?.answers ?? parsed)
+          } catch (_) {}
         }
       } catch (err) {
         console.error(err)

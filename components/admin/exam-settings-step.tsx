@@ -111,6 +111,16 @@ export function ExamSettingsStep({ settings, onSettingsChange }: ExamSettingsSte
 
             <div className="space-y-4">
               <div>
+                <Label className="text-sm font-medium">Duration (minutes)</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  value={settings.duration}
+                  onChange={(e) => updateSettings({ duration: parseInt(e.target.value) || 0 })}
+                />
+              </div>
+
+              <div>
                 <Label className="text-sm font-medium">Time Warnings (minutes before end)</Label>
                 <p className="text-xs text-muted-foreground mb-2">When to warn students about time running out</p>
                 <div className="flex flex-wrap gap-2">

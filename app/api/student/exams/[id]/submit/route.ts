@@ -74,6 +74,14 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         examId, 
         completedAt: null
       },
+      include: {
+        answers: {
+          select: {
+            questionId: true,
+            answer: true,
+          }
+        }
+      },
       orderBy: { attemptNumber: 'desc' }
     })
 
@@ -103,6 +111,13 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       return NextResponse.json({ error: 'Exam not found' }, { status: 404 })
     }
 
+    // Merge in any previously autosaved answers to avoid losing progress if payload is partial.
+    const savedAnswers: Record<string, any> = {}
+    for (const saved of activeAttempt.answers) {
+      savedAnswers[saved.questionId] = saved.answer
+    }
+    const finalAnswers = { ...savedAnswers, ...studentAnswers }
+
     // Grade each answer and calculate totals
     let totalMarks = 0
     let marksObtained = 0
@@ -111,7 +126,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     for (const question of exam.questions) {
       totalMarks += question.marks
       
-      const studentAnswer = studentAnswers[question.id]
+      const studentAnswer = finalAnswers[question.id]
       const isCorrect = compareAnswers(studentAnswer, question.correctAnswer, question.type)
       const marksAwarded = isCorrect ? question.marks : 0
       
@@ -157,11 +172,31 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       }
     })
 
-    // Save all graded answers
-    await prisma.answer.createMany({
-      data: gradedAnswers,
-      skipDuplicates: true
-    })
+    // Persist grading onto existing autosaved rows (or create missing rows) for consistent answer sheets/reports.
+    await prisma.$transaction(
+      gradedAnswers.map((graded) =>
+        prisma.answer.upsert({
+          where: {
+            questionId_examResultId: {
+              questionId: graded.questionId,
+              examResultId: activeAttempt.id,
+            },
+          },
+          update: {
+            answer: graded.answer,
+            isCorrect: graded.isCorrect,
+            marksAwarded: graded.marksAwarded,
+          },
+          create: {
+            questionId: graded.questionId,
+            examResultId: activeAttempt.id,
+            answer: graded.answer,
+            isCorrect: graded.isCorrect,
+            marksAwarded: graded.marksAwarded,
+          },
+        })
+      )
+    )
 
     return NextResponse.json({ 
       success: true, 

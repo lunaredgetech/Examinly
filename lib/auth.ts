@@ -4,6 +4,7 @@ import CredentialsProvider from "next-auth/providers/credentials"
 import bcrypt from "bcryptjs"
 import { prisma } from "@/lib/prisma"
 import { Role } from "@prisma/client"
+import { formatPhoneForApi } from "@/lib/phone-utils"
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
@@ -22,44 +23,65 @@ export const authOptions: NextAuthOptions = {
         }
 
         const { identifier, password, loginType, role } = credentials
+        const rawIdentifier = String(identifier).trim()
+        const normalizedEmail = rawIdentifier.toLowerCase()
+        const digitsOnly = rawIdentifier.replace(/\D/g, "")
+        const inferredLoginType = (() => {
+          if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawIdentifier)) return "email"
+          if (/^(?:\+?254|0)?[17]\d{8}$/.test(rawIdentifier) || /^(?:254|0)?[17]\d{8}$/.test(digitsOnly)) return "phone"
+          return "username"
+        })()
+        const effectiveLoginType =
+          loginType === "email" || loginType === "phone" || loginType === "username"
+            ? loginType
+            : inferredLoginType
 
         let user = null
 
         try {
           // Determine search criteria based on login type
-          if (loginType === "email") {
-            console.log(`Looking for user with email: ${identifier}`)
+          if (effectiveLoginType === "email") {
+            console.log(`Looking for user with email: ${rawIdentifier}`)
             user = await prisma.user.findUnique({
-              where: { email: identifier.toLowerCase() },
+              where: { email: normalizedEmail },
               include: {
                 institution: true,
                 parent: true,
                 class: true,
               },
             })
-            if (!user) console.log(`No user found with email: ${identifier}`)
-          } else if (loginType === "phone") {
-            console.log(`Looking for user with phone: ${identifier}`)
-            user = await prisma.user.findUnique({
-              where: { phone: identifier },
+            if (!user) console.log(`No user found with email: ${rawIdentifier}`)
+          } else if (effectiveLoginType === "phone") {
+            console.log(`Looking for user with phone: ${rawIdentifier}`)
+            const normalizedPhone = formatPhoneForApi(rawIdentifier)
+            const phoneCandidates = Array.from(
+              new Set([
+                rawIdentifier,
+                digitsOnly,
+                normalizedPhone,
+                normalizedPhone.startsWith("254") ? `+${normalizedPhone}` : normalizedPhone,
+              ].filter(Boolean))
+            )
+            user = await prisma.user.findFirst({
+              where: { phone: { in: phoneCandidates } },
               include: {
                 institution: true,
                 parent: true,
                 class: true,
               },
             })
-            if (!user) console.log(`No user found with phone: ${identifier}`)
-          } else if (loginType === "username") {
-            console.log(`Looking for user with username: ${identifier}`)
+            if (!user) console.log(`No user found with phone: ${rawIdentifier}`)
+          } else if (effectiveLoginType === "username") {
+            console.log(`Looking for user with username: ${rawIdentifier}`)
             user = await prisma.user.findUnique({
-              where: { username: identifier },
+              where: { username: rawIdentifier },
               include: {
                 institution: true,
                 parent: true,
                 class: true,
               },
             })
-            if (!user) console.log(`No user found with username: ${identifier}`)
+            if (!user) console.log(`No user found with username: ${rawIdentifier}`)
           }
 
           if (!user) {
@@ -94,14 +116,14 @@ export const authOptions: NextAuthOptions = {
             case Role.EXAMINER:
             case Role.INSTITUTION_ADMIN:
               // These roles must login with email
-              if (loginType !== "email") {
+              if (effectiveLoginType !== "email") {
                 throw new Error("Admin users must login with email")
               }
               break
 
             case Role.PARENT:
               // Parents can login with email or phone
-              if (loginType !== "email" && loginType !== "phone") {
+              if (effectiveLoginType !== "email" && effectiveLoginType !== "phone") {
                 throw new Error("Parents must login with email or phone")
               }
               break
@@ -111,12 +133,12 @@ export const authOptions: NextAuthOptions = {
               // Parent-managed students must login with username
               if ((user as any).isSelfManaged) {
                 // Self-managed students can login with email or phone
-                if (loginType !== "email" && loginType !== "phone") {
+                if (effectiveLoginType !== "email" && effectiveLoginType !== "phone") {
                   throw new Error("Please login with your email or phone number")
                 }
               } else {
                 // Parent-managed students must login with username
-                if (loginType !== "username") {
+                if (effectiveLoginType !== "username") {
                   throw new Error("Students must login with username")
                 }
               }

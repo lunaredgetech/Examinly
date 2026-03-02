@@ -59,8 +59,20 @@ export default function LoginPage() {
         student: "STUDENT"
       }
 
+      const detectLoginType = (value: string): LoginType => {
+        const normalized = value.trim()
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) return "email"
+        if (/^(?:\+?254|0)?[17]\d{8}$/.test(normalized) || /^(?:254|0)?[17]\d{8}$/.test(normalized.replace(/\D/g, ""))) return "phone"
+        return "username"
+      }
+
+      const effectiveLoginType: LoginType =
+        payload.userType === "student"
+          ? detectLoginType(payload.identifier)
+          : payload.loginType
+
       let formattedIdentifier = payload.identifier
-      if (payload.loginType === "phone") {
+      if (effectiveLoginType === "phone") {
         formattedIdentifier = formatPhoneForApi(payload.identifier)
       }
 
@@ -72,14 +84,14 @@ export default function LoginPage() {
       const result = await signIn("credentials", {
         identifier: formattedIdentifier,
         password: payload.password,
-        loginType: payload.loginType,
+        loginType: effectiveLoginType,
         role: roleMap[payload.userType],
         redirect: false,
       })
 
       if (result?.error) {
         // Dynamic error message based on login type
-        const credentialType = payload.loginType === "phone" ? "number" : payload.loginType === "username" ? "username" : "email"
+        const credentialType = effectiveLoginType === "phone" ? "number" : effectiveLoginType === "username" ? "username" : "email"
         const defaultError = `Wrong ${credentialType} or password`
         
         let errorMessage = defaultError
@@ -149,6 +161,10 @@ export default function LoginPage() {
 
 
   const getInputIcon = () => {
+    if (loginData.userType === "student") {
+      return <User className="h-4 w-4" />
+    }
+
     switch (loginData.loginType) {
       case "email":
         return <Mail className="h-4 w-4" />
@@ -160,6 +176,10 @@ export default function LoginPage() {
   }
 
   const getPlaceholder = () => {
+    if (loginData.userType === "student") {
+      return "Enter email, phone number, or username"
+    }
+
     switch (loginData.loginType) {
       case "email":
         return "Enter your email address"
@@ -191,7 +211,7 @@ export default function LoginPage() {
           icon: <GraduationCap className="h-5 w-5" />,
           title: "Student",
           description: "For students accessing their exam accounts",
-          loginTypes: ["email", "phone", "username"] as LoginType[]
+          loginTypes: ["username"] as LoginType[]
         }
       default:
         return {
@@ -268,7 +288,7 @@ export default function LoginPage() {
                   onValueChange={(value: string) => setLoginData((prev) => ({
                     ...prev,
                     userType: value as UserType,
-                    loginType: getUserTypeInfo(value as UserType).loginTypes[0]
+                    loginType: value === "student" ? "username" : getUserTypeInfo(value as UserType).loginTypes[0]
                   }))}
                   className="w-full"
                 >
@@ -294,7 +314,7 @@ export default function LoginPage() {
 
                     <form onSubmit={handleUserLogin} className="space-y-4">
                       {/* Login Type Selection */}
-                      {currentUserInfo.loginTypes.length > 1 && (
+                      {loginData.userType !== "student" && currentUserInfo.loginTypes.length > 1 && (
                         <div className="space-y-2">
                           <Label htmlFor="loginType">Login Method</Label>
                           <Select
@@ -323,7 +343,9 @@ export default function LoginPage() {
                       {/* Identifier Input */}
                       <div className="space-y-2">
                         <Label htmlFor="identifier">
-                          {loginData.loginType.charAt(0).toUpperCase() + loginData.loginType.slice(1)}
+                          {loginData.userType === "student"
+                            ? "Email, phone number, or username"
+                            : loginData.loginType.charAt(0).toUpperCase() + loginData.loginType.slice(1)}
                         </Label>
                         <div className="relative">
                           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
@@ -331,7 +353,7 @@ export default function LoginPage() {
                           </div>
                           <Input
                             id="identifier"
-                            type={loginData.loginType === "email" ? "email" : "text"}
+                            type={loginData.userType === "student" ? "text" : loginData.loginType === "email" ? "email" : "text"}
                             placeholder={getPlaceholder()}
                             value={loginData.identifier}
                             onChange={(e: ChangeEvent<HTMLInputElement>) => setLoginData((prev) => ({ ...prev, identifier: e.target.value }))}
@@ -391,8 +413,7 @@ export default function LoginPage() {
                     {loginData.userType === "student" && (
                       <div className="p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg border border-emerald-200 dark:border-emerald-800">
                         <p className="text-sm text-emerald-700 dark:text-emerald-300">
-                          <strong>Students:</strong> If you registered independently, use your email or phone number. 
-                          Otherwise, use the username provided by your parent or institution.
+                          <strong>Students:</strong> Enter email, phone number, or username in one field and the system will detect it automatically.
                         </p>
                       </div>
                     )}

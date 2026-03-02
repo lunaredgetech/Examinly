@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
       marksObtained: r.score,
       percentage: Number(r.percentage ?? 0),
       grade: r.grade ?? '',
-      status: r.completedAt ? ((Number(r.percentage ?? 0) >= (r.exam?.passMarks ?? 0)) ? 'passed' : 'failed') : 'review',
+      status: r.completedAt ? ((Number(r.score ?? 0) >= (r.exam?.passMarks ?? 0)) ? 'passed' : 'failed') : 'review',
       feedback: null,
       sections: []
     }))
