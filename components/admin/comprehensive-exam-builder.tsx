@@ -825,6 +825,13 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
           setLoading(false)
           return
         }
+        // ensure a course is also chosen when publishing
+        if (!examSettings.courseId) {
+          console.warn('Validation failed: missing courseId', { examSettings })
+          toast({ title: 'Validation', description: 'Please select a course before publishing', variant: 'destructive' })
+          setLoading(false)
+          return
+        }
         if (questions.length === 0) {
           console.warn('Validation failed: no questions', { questionsLength: questions.length })
           toast({ title: 'Validation', description: 'Please add at least one question before publishing', variant: 'destructive' })
