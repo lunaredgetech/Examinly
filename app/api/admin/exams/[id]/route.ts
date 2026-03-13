@@ -173,6 +173,12 @@ export async function PUT(
       }, { status: 403 })
     }
 
+    if (session.user.role === "EXAMINER" && existingExam.approvalStatus === "SUBMITTED") {
+      return NextResponse.json({
+        error: "Cannot edit submitted exam. Please contact an administrator if changes are needed."
+      }, { status: 403 })
+    }
+
     // Validate that pass marks don't exceed total marks
     const totalMarks = updateData.totalMarks || existingExam.totalMarks
     const passMarks = updateData.passMarks || existingExam.passMarks
@@ -220,6 +226,9 @@ export async function PUT(
       }
     }
 
+    const publishRequested = (updateData as any).isPublished === true
+    const unpublishRequested = (updateData as any).isPublished === false
+
     // Remove gradeId from finalUpdateData as it's not a direct field on Exam model
     delete finalUpdateData.gradeId
     
@@ -241,10 +250,15 @@ export async function PUT(
     // Remove questions from updateData since we handle them separately
     delete finalUpdateData.questions
 
-    // If caller sets isPublished true and did not specify isVisible, make it visible by default
-    // But for EXAMINER role, keep it hidden even when published
-    if ((updateData as any).isPublished === true && (updateData as any).isVisible === undefined) {
-      finalUpdateData.isVisible = session.user.role === "SUPER_ADMIN" ? true : false
+    if (publishRequested) {
+      const status = session.user.role === "EXAMINER" ? "SUBMITTED" : "PUBLISHED"
+      finalUpdateData.approvalStatus = status
+      finalUpdateData.isPublished = status === "PUBLISHED"
+      finalUpdateData.isVisible = status === "PUBLISHED"
+    } else if (unpublishRequested) {
+      finalUpdateData.approvalStatus = "DRAFT"
+      finalUpdateData.isPublished = false
+      finalUpdateData.isVisible = false
     }
 
     const updatedExam = await prisma.$transaction(async (tx) => {
@@ -328,6 +342,56 @@ export async function PUT(
         _count: { select: { questions: true, results: true } },
       }
     })
+
+    if (
+      publishRequested &&
+      session.user.role !== "EXAMINER" &&
+      existingExam.approvalStatus !== "PUBLISHED" &&
+      completeExam?.isVisible
+    ) {
+      try {
+        const recipients = await prisma.user.findMany({
+          where: {
+            OR: [
+              { classId: completeExam.classId, role: "STUDENT" },
+              {
+                role: "PARENT",
+                students: {
+                  some: { classId: completeExam.classId }
+                }
+              }
+            ]
+          },
+          select: { id: true, role: true }
+        })
+
+        const notificationPromises = recipients.map(recipient =>
+          prisma.notification.create({
+            data: {
+              type: "EXAM_PUBLISHED",
+              priority: "HIGH",
+              title: "New Exam Published",
+              message: `${completeExam.creator?.name || 'Unknown'} has published a new exam: ${completeExam.title}. Subject: ${completeExam.subject}. You can now take this exam.`,
+              recipientId: recipient.id,
+              examId: completeExam.id,
+              createdById: session.user.id,
+              metadata: {
+                examTitle: completeExam.title,
+                subject: completeExam.subject,
+                duration: completeExam.duration,
+                totalMarks: completeExam.totalMarks,
+                className: completeExam.class?.name || 'N/A',
+                courseName: completeExam.course?.name || 'N/A'
+              }
+            }
+          })
+        )
+
+        await Promise.allSettled(notificationPromises)
+      } catch (notificationError) {
+        console.error("Error creating exam notification:", notificationError)
+      }
+    }
 
     return NextResponse.json({ exam: completeExam })
   } catch (error) {

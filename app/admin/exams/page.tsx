@@ -123,6 +123,7 @@ interface Exam {
   duration: number
   totalMarks: number
   passMarks: number
+  approvalStatus?: 'DRAFT' | 'SUBMITTED' | 'PUBLISHED'
   isPublished: boolean
   createdAt: string
   grade?: Grade
@@ -189,8 +190,12 @@ export default function ExamsPage() {
   const [selectedCourse, setSelectedCourse] = useState("all")
   const [selectedAuthor, setSelectedAuthor] = useState("all")
   const [statusFilter, setStatusFilter] = useState(() => {
+    const approvalStatus = searchParams.get('approvalStatus')
+    if (approvalStatus === 'PUBLISHED' || approvalStatus === 'SUBMITTED' || approvalStatus === 'DRAFT') {
+      return approvalStatus
+    }
     const isPublished = searchParams.get('isPublished')
-    return isPublished === 'true' ? 'true' : isPublished === 'false' ? 'false' : 'all'
+    return isPublished === 'true' ? 'PUBLISHED' : isPublished === 'false' ? 'DRAFT' : 'all'
   })
   const [termFilter, setTermFilter] = useState("all")
   const [examTypeFilter, setExamTypeFilter] = useState("all")
@@ -355,7 +360,7 @@ export default function ExamsPage() {
       if (selectedGrade !== 'all') params.append('gradeId', selectedGrade)
       if (selectedCourse !== 'all') params.append('courseId', selectedCourse)
       if (selectedAuthor !== 'all') params.append('creatorId', selectedAuthor)
-      if (statusFilter !== 'all') params.append('isPublished', statusFilter)
+      if (statusFilter !== 'all') params.append('approvalStatus', statusFilter)
       if (termFilter !== 'all') params.append('term', termFilter)
       if (examTypeFilter !== 'all') params.append('examType', examTypeFilter)
 
@@ -631,6 +636,22 @@ export default function ExamsPage() {
 
   const deleteQuestion = (questionId: string) => {
     setQuestions(questions.filter(q => q.id !== questionId))
+  }
+
+  const getApprovalStatus = (exam: Exam) => (
+    exam.approvalStatus ?? (exam.isPublished ? 'PUBLISHED' : 'DRAFT')
+  )
+
+  const getStatusLabel = (status: string) => {
+    if (status === 'PUBLISHED') return 'Published'
+    if (status === 'SUBMITTED') return 'Submitted'
+    return 'Draft'
+  }
+
+  const getStatusVariant = (status: string) => {
+    if (status === 'PUBLISHED') return 'default'
+    if (status === 'SUBMITTED') return 'outline'
+    return 'secondary'
   }
 
   const filteredExams = exams.filter(exam => {
@@ -909,8 +930,9 @@ export default function ExamsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All</SelectItem>
-                  <SelectItem value="true">Published</SelectItem>
-                  <SelectItem value="false">Draft</SelectItem>
+                  <SelectItem value="PUBLISHED">Published</SelectItem>
+                  <SelectItem value="SUBMITTED">Submitted</SelectItem>
+                  <SelectItem value="DRAFT">Draft</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -958,8 +980,8 @@ export default function ExamsPage() {
                             {exam.course && (
                               <Badge variant="outline">{exam.course.code}</Badge>
                             )}
-                            <Badge variant={exam.isPublished ? "default" : "secondary"}>
-                              {exam.isPublished ? "Published" : "Draft"}
+                            <Badge variant={getStatusVariant(getApprovalStatus(exam))}>
+                              {getStatusLabel(getApprovalStatus(exam))}
                             </Badge>
                             {exam.term && (
                               <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
@@ -1054,7 +1076,7 @@ export default function ExamsPage() {
                       </div>
                     </CardContent>
                     
-                    {!exam.isPublished && (
+                    {getApprovalStatus(exam) === 'DRAFT' && (
                       <CardFooter className="border-t pt-4">
                         <Button asChild className="w-full">
                           <Link href={`/admin/exams/${exam.id}`}>
@@ -1108,8 +1130,8 @@ export default function ExamsPage() {
                             <Target className="h-3 w-3 mr-1" />
                             {currentExam.totalMarks} marks
                           </Badge>
-                          <Badge variant={currentExam.isPublished ? "default" : "secondary"}>
-                            {currentExam.isPublished ? "Published" : "Draft"}
+                          <Badge variant={getStatusVariant(getApprovalStatus(currentExam))}>
+                            {getStatusLabel(getApprovalStatus(currentExam))}
                           </Badge>
                         </div>
                       </div>
@@ -1238,7 +1260,7 @@ export default function ExamsPage() {
 
           {/* Analytics Tab */}
           <TabsContent value="analytics" className="mt-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium">Total Exams</CardTitle>
@@ -1255,9 +1277,21 @@ export default function ExamsPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold text-green-600">
-                    {exams.filter(e => e.isPublished).length}
+                    {exams.filter(e => getApprovalStatus(e) === 'PUBLISHED').length}
                   </div>
                   <p className="text-xs text-muted-foreground">Active exams</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">Submitted</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-blue-600">
+                    {exams.filter(e => getApprovalStatus(e) === 'SUBMITTED').length}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Awaiting approval</p>
                 </CardContent>
               </Card>
 
@@ -1267,7 +1301,7 @@ export default function ExamsPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold text-yellow-600">
-                    {exams.filter(e => !e.isPublished).length}
+                    {exams.filter(e => getApprovalStatus(e) === 'DRAFT').length}
                   </div>
                   <p className="text-xs text-muted-foreground">Work in progress</p>
                 </CardContent>

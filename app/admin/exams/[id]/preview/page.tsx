@@ -56,6 +56,7 @@ interface Exam {
   duration: number
   totalMarks: number
   passMarks: number
+  approvalStatus?: 'DRAFT' | 'SUBMITTED' | 'PUBLISHED'
   isPublished: boolean
   createdAt: string
   updatedAt: string
@@ -91,6 +92,22 @@ export default function AdminExamPreview() {
   const [exam, setExam] = useState<Exam | null>(null)
   const [loading, setLoading] = useState(true)
   const [showAnswers, setShowAnswers] = useState(true)
+
+  const getApprovalStatus = (value: Exam | null) => (
+    value?.approvalStatus ?? (value?.isPublished ? 'PUBLISHED' : 'DRAFT')
+  )
+
+  const getStatusLabel = (status: string) => {
+    if (status === 'PUBLISHED') return 'Published'
+    if (status === 'SUBMITTED') return 'Submitted'
+    return 'Draft'
+  }
+
+  const getStatusVariant = (status: string) => {
+    if (status === 'PUBLISHED') return 'default'
+    if (status === 'SUBMITTED') return 'outline'
+    return 'secondary'
+  }
 
   useEffect(() => {
     let mounted = true
@@ -335,8 +352,8 @@ export default function AdminExamPreview() {
                 </CardDescription>
               )}
             </div>
-            <Badge variant={exam.isPublished ? "default" : "secondary"} className="self-start sm:ml-4">
-              {exam.isPublished ? "Published" : "Draft"}
+            <Badge variant={getStatusVariant(getApprovalStatus(exam))} className="self-start sm:ml-4">
+              {getStatusLabel(getApprovalStatus(exam))}
             </Badge>
           </div>
         </CardHeader>

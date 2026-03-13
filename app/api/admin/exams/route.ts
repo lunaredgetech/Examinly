@@ -77,6 +77,7 @@ export async function GET(request: NextRequest) {
   const classId = searchParams.get('classId')
   const gradeId = searchParams.get('gradeId')
     const isPublished = searchParams.get('isPublished')
+    const approvalStatus = searchParams.get('approvalStatus')
     const creatorId = searchParams.get('creatorId')
     const term = searchParams.get('term')
     const examType = searchParams.get('examType')
@@ -91,7 +92,11 @@ export async function GET(request: NextRequest) {
         gradeId: gradeId
       }
     }
-    if (isPublished !== null) where.isPublished = isPublished === 'true'
+    if (approvalStatus) {
+      where.approvalStatus = approvalStatus
+    } else if (isPublished !== null) {
+      where.isPublished = isPublished === 'true'
+    }
     
     // Filter exams by creator for examiners - they should only see exams they created
     if (session.user.role === "EXAMINER") {
@@ -181,7 +186,13 @@ export async function POST(request: NextRequest) {
     }, { status: 400 })
   }
 
-    const isDraft = !examData.isPublished
+    const publishRequested = examData.isPublished === true
+    const isDraft = !publishRequested
+    const approvalStatus = publishRequested
+      ? (session.user.role === "EXAMINER" ? "SUBMITTED" : "PUBLISHED")
+      : "DRAFT"
+    const isPublished = approvalStatus === "PUBLISHED"
+    const isVisible = approvalStatus === "PUBLISHED"
 
     // Validate that pass marks don't exceed total marks
     if (examData.passMarks > examData.totalMarks) {
@@ -350,11 +361,9 @@ export async function POST(request: NextRequest) {
         duration: examData.duration ?? 60,
         totalMarks: examData.totalMarks ?? 0,
         passMarks: examData.passMarks ?? 0,
-        isPublished: examData.isPublished ?? false,
-        // When an exam is published: SUPER_ADMIN makes it visible by default, EXAMINER makes it hidden
-        isVisible: examData.isPublished 
-          ? (session.user.role === "SUPER_ADMIN" ? true : false)
-          : false,
+        approvalStatus,
+        isPublished,
+        isVisible,
         maxAttempts: examData.maxAttempts ?? -1,
         creatorId: session.user.id,
         // For drafts, classId and courseId are optional
@@ -377,7 +386,7 @@ export async function POST(request: NextRequest) {
     })
 
     // Create notification if exam is published
-    if (examData.isPublished && exam.isVisible) {
+    if (approvalStatus === "PUBLISHED" && exam.isVisible) {
       try {
         // Notify students and parents in the same class
         const recipients = await prisma.user.findMany({

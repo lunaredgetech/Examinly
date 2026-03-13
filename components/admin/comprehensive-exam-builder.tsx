@@ -946,8 +946,9 @@ export function ComprehensiveExamBuilder({ examId, onSuccess }: ComprehensiveExa
         }
         
         // Different success messages for draft vs published
+        const isExaminer = session?.user?.role === "EXAMINER"
         const successMessage = publish 
-          ? 'Exam published successfully' 
+          ? (isExaminer ? 'Exam submitted successfully. Await admin approval.' : 'Exam published successfully')
           : 'Draft saved successfully. You can continue editing later.'
         
         toast({

@@ -19,6 +19,7 @@ interface Grade {
 interface Exam {
   id: string
   title: string
+  approvalStatus?: 'DRAFT' | 'SUBMITTED' | 'PUBLISHED'
   isPublished: boolean
   createdAt: string
 }
@@ -74,6 +75,22 @@ export default function CourseDetailPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const getApprovalStatus = (exam: Exam) => (
+    exam.approvalStatus ?? (exam.isPublished ? 'PUBLISHED' : 'DRAFT')
+  )
+
+  const getStatusLabel = (status: string) => {
+    if (status === 'PUBLISHED') return 'Published'
+    if (status === 'SUBMITTED') return 'Submitted'
+    return 'Draft'
+  }
+
+  const getStatusVariant = (status: string) => {
+    if (status === 'PUBLISHED') return 'default'
+    if (status === 'SUBMITTED') return 'outline'
+    return 'secondary'
   }
 
   if (loading) {
@@ -239,10 +256,10 @@ export default function CourseDetailPage() {
                       </div>
                       <div className="flex items-center space-x-2">
                         <Badge
-                          variant={exam.isPublished ? "default" : "secondary"}
+                          variant={getStatusVariant(getApprovalStatus(exam))}
                           className="text-xs"
                         >
-                          {exam.isPublished ? 'Published' : 'Draft'}
+                          {getStatusLabel(getApprovalStatus(exam))}
                         </Badge>
                       </div>
                     </div>
@@ -268,13 +285,19 @@ export default function CourseDetailPage() {
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">Published Exams</span>
                 <span className="font-semibold">
-                  {course.exams.filter(exam => exam.isPublished).length}
+                  {course.exams.filter(exam => getApprovalStatus(exam) === 'PUBLISHED').length}
+                </span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-sm text-muted-foreground">Submitted Exams</span>
+                <span className="font-semibold">
+                  {course.exams.filter(exam => getApprovalStatus(exam) === 'SUBMITTED').length}
                 </span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">Draft Exams</span>
                 <span className="font-semibold">
-                  {course.exams.filter(exam => !exam.isPublished).length}
+                  {course.exams.filter(exam => getApprovalStatus(exam) === 'DRAFT').length}
                 </span>
               </div>
               <div className="flex justify-between items-center">

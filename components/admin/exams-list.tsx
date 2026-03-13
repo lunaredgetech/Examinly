@@ -67,6 +67,7 @@ interface Exam {
   duration: number
   totalMarks: number
   passMarks: number
+  approvalStatus?: 'DRAFT' | 'SUBMITTED' | 'PUBLISHED'
   isPublished: boolean
   createdAt: string
   creator: Creator
@@ -122,7 +123,7 @@ export function ExamsList() {
       const params = new URLSearchParams()
       if (gradeFilter !== 'all') params.append('gradeId', gradeFilter)
       if (courseFilter !== 'all') params.append('courseId', courseFilter)
-      if (statusFilter !== 'all') params.append('isPublished', statusFilter)
+      if (statusFilter !== 'all') params.append('approvalStatus', statusFilter)
 
       const url = `/api/admin/exams${params.toString() ? `?${params.toString()}` : ''}`
       const response = await fetch(url)
@@ -171,6 +172,22 @@ export function ExamsList() {
         variant: 'destructive',
       })
     }
+  }
+
+  const getApprovalStatus = (exam: Exam) => (
+    exam.approvalStatus ?? (exam.isPublished ? 'PUBLISHED' : 'DRAFT')
+  )
+
+  const getStatusLabel = (status: string) => {
+    if (status === 'PUBLISHED') return 'Published'
+    if (status === 'SUBMITTED') return 'Submitted'
+    return 'Draft'
+  }
+
+  const getStatusVariant = (status: string) => {
+    if (status === 'PUBLISHED') return 'default'
+    if (status === 'SUBMITTED') return 'outline'
+    return 'secondary'
   }
 
   const filteredExams = exams.filter(exam => 
@@ -292,8 +309,9 @@ export function ExamsList() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All</SelectItem>
-            <SelectItem value="true">Published</SelectItem>
-            <SelectItem value="false">Draft</SelectItem>
+            <SelectItem value="PUBLISHED">Published</SelectItem>
+            <SelectItem value="SUBMITTED">Submitted</SelectItem>
+            <SelectItem value="DRAFT">Draft</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -308,8 +326,8 @@ export function ExamsList() {
                   <CardTitle className="text-lg leading-tight">{exam.title}</CardTitle>
                   <div className="flex items-center space-x-2">
                     <Badge variant="outline">{exam.course.code}</Badge>
-                    <Badge variant={exam.isPublished ? "default" : "secondary"}>
-                      {exam.isPublished ? "Published" : "Draft"}
+                    <Badge variant={getStatusVariant(getApprovalStatus(exam))}>
+                      {getStatusLabel(getApprovalStatus(exam))}
                     </Badge>
                   </div>
                 </div>

@@ -94,6 +94,12 @@ enum ExamType {
   PRACTICAL
 }
 
+enum ExamApprovalStatus {
+  DRAFT
+  SUBMITTED
+  PUBLISHED
+}
+
 model Account {
   id                String  @id @default(cuid())
   userId            String
@@ -336,6 +342,7 @@ model Exam {
   duration      Int       // in minutes
   totalMarks    Int
   passMarks     Int
+  approvalStatus ExamApprovalStatus @default(DRAFT)
   isPublished   Boolean   @default(false)
   isVisible     Boolean   @default(true)
   scheduledDate DateTime? // When the exam is scheduled to be taken

@@ -63,6 +63,7 @@ interface ExamData {
   id: string
   title: string
   subject: string | null
+  approvalStatus?: 'DRAFT' | 'SUBMITTED' | 'PUBLISHED'
   isPublished: boolean
   isVisible: boolean
   totalMarks: number
@@ -98,6 +99,22 @@ export function ExaminerDetailModal({ examiner, isOpen, onClose }: ExaminerDetai
   const [exams, setExams] = useState<ExamData[]>([])
   const [loading, setLoading] = useState(false)
   const [activeTab, setActiveTab] = useState("overview")
+
+  const getApprovalStatus = (exam: ExamData) => (
+    exam.approvalStatus ?? (exam.isPublished ? 'PUBLISHED' : 'DRAFT')
+  )
+
+  const getStatusLabel = (status: string) => {
+    if (status === 'PUBLISHED') return 'Published'
+    if (status === 'SUBMITTED') return 'Submitted'
+    return 'Draft'
+  }
+
+  const getStatusVariant = (status: string) => {
+    if (status === 'PUBLISHED') return 'default'
+    if (status === 'SUBMITTED') return 'outline'
+    return 'secondary'
+  }
 
   useEffect(() => {
     if (isOpen && examiner) {
@@ -308,8 +325,8 @@ export function ExaminerDetailModal({ examiner, isOpen, onClose }: ExaminerDetai
                             <TableCell>{exam.subject || "Not specified"}</TableCell>
                             <TableCell>
                               <div className="flex gap-1">
-                                <Badge variant={exam.isPublished ? "default" : "secondary"}>
-                                  {exam.isPublished ? "Published" : "Draft"}
+                                <Badge variant={getStatusVariant(getApprovalStatus(exam))}>
+                                  {getStatusLabel(getApprovalStatus(exam))}
                                 </Badge>
                                 {exam.isVisible ? (
                                   <Eye className="h-4 w-4 text-green-600" />
