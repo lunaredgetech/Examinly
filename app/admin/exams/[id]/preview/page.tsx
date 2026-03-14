@@ -93,9 +93,10 @@ export default function AdminExamPreview() {
   const [loading, setLoading] = useState(true)
   const [showAnswers, setShowAnswers] = useState(true)
 
-  const getApprovalStatus = (value: Exam | null) => (
-    value?.approvalStatus ?? (value?.isPublished ? 'PUBLISHED' : 'DRAFT')
-  )
+  const getApprovalStatus = (value: Exam | null) => {
+    if (value?.isPublished) return 'PUBLISHED'
+    return value?.approvalStatus ?? 'DRAFT'
+  }
 
   const getStatusLabel = (status: string) => {
     if (status === 'PUBLISHED') return 'Published'

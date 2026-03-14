@@ -100,9 +100,10 @@ export function ExaminerDetailModal({ examiner, isOpen, onClose }: ExaminerDetai
   const [loading, setLoading] = useState(false)
   const [activeTab, setActiveTab] = useState("overview")
 
-  const getApprovalStatus = (exam: ExamData) => (
-    exam.approvalStatus ?? (exam.isPublished ? 'PUBLISHED' : 'DRAFT')
-  )
+  const getApprovalStatus = (exam: ExamData) => {
+    if (exam.isPublished) return 'PUBLISHED'
+    return exam.approvalStatus ?? 'DRAFT'
+  }
 
   const getStatusLabel = (status: string) => {
     if (status === 'PUBLISHED') return 'Published'

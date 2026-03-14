@@ -185,6 +185,7 @@ export default function ExamsPage() {
   const [authors, setAuthors] = useState<Author[]>([])
   const [loading, setLoading] = useState(true)
   const [savingQuestions, setSavingQuestions] = useState(false)
+  const [publishingExamId, setPublishingExamId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedGrade, setSelectedGrade] = useState("all")
   const [selectedCourse, setSelectedCourse] = useState("all")
@@ -565,6 +566,36 @@ export default function ExamsPage() {
     // Note: the toast will remain until action taken or dismissed
   }
 
+  const publishSubmittedExam = async (examId: string) => {
+    try {
+      setPublishingExamId(examId)
+      const response = await fetch(`/api/admin/exams/${examId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isPublished: true }),
+      })
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => null)
+        throw new Error(error?.error || `Failed to publish exam (status ${response.status})`)
+      }
+
+      toast({
+        title: 'Exam Published',
+        description: 'The exam is now published and visible to students immediately.',
+      })
+      await fetchExams()
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: (error as Error)?.message || 'Failed to publish exam',
+        variant: 'destructive',
+      })
+    } finally {
+      setPublishingExamId(null)
+    }
+  }
+
   const addQuestion = () => {
     const filteredOptions = questionFormData.type === 'MULTIPLE_CHOICE'
       ? questionFormData.options.filter(opt => opt.trim())
@@ -638,9 +669,11 @@ export default function ExamsPage() {
     setQuestions(questions.filter(q => q.id !== questionId))
   }
 
-  const getApprovalStatus = (exam: Exam) => (
-    exam.approvalStatus ?? (exam.isPublished ? 'PUBLISHED' : 'DRAFT')
-  )
+  const getApprovalStatus = (exam: Exam) => {
+    // Backward compatibility: legacy published rows may still have approvalStatus=DRAFT.
+    if (exam.isPublished) return 'PUBLISHED'
+    return exam.approvalStatus ?? 'DRAFT'
+  }
 
   const getStatusLabel = (status: string) => {
     if (status === 'PUBLISHED') return 'Published'
@@ -1018,6 +1051,12 @@ export default function ExamsPage() {
                                 Preview
                               </Link>
                             </DropdownMenuItem>
+                            {session?.user?.role !== "EXAMINER" && getApprovalStatus(exam) === 'SUBMITTED' && (
+                              <DropdownMenuItem onClick={() => publishSubmittedExam(exam.id)}>
+                                <CheckCircle className="h-4 w-4 mr-2" />
+                                {publishingExamId === exam.id ? 'Publishing...' : 'Publish Exam'}
+                              </DropdownMenuItem>
+                            )}
                             <DropdownMenuItem>
                               <Copy className="h-4 w-4 mr-2" />
                               Duplicate
@@ -1083,6 +1122,27 @@ export default function ExamsPage() {
                             <Edit3 className="h-4 w-4 mr-2" />
                             Continue Editing Draft
                           </Link>
+                        </Button>
+                      </CardFooter>
+                    )}
+                    {session?.user?.role !== "EXAMINER" && getApprovalStatus(exam) === 'SUBMITTED' && (
+                      <CardFooter className="border-t pt-4">
+                        <Button
+                          className="w-full"
+                          onClick={() => publishSubmittedExam(exam.id)}
+                          disabled={publishingExamId === exam.id}
+                        >
+                          {publishingExamId === exam.id ? (
+                            <>
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              Publishing...
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle className="h-4 w-4 mr-2" />
+                              Publish Exam
+                            </>
+                          )}
                         </Button>
                       </CardFooter>
                     )}

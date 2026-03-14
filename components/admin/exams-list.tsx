@@ -174,9 +174,10 @@ export function ExamsList() {
     }
   }
 
-  const getApprovalStatus = (exam: Exam) => (
-    exam.approvalStatus ?? (exam.isPublished ? 'PUBLISHED' : 'DRAFT')
-  )
+  const getApprovalStatus = (exam: Exam) => {
+    if (exam.isPublished) return 'PUBLISHED'
+    return exam.approvalStatus ?? 'DRAFT'
+  }
 
   const getStatusLabel = (status: string) => {
     if (status === 'PUBLISHED') return 'Published'
