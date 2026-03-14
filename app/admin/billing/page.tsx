@@ -227,6 +227,7 @@ type PlanFormData = {
   isActive: boolean
   isVisible: boolean
   trialDays: string
+  sortOrder: string
 }
 
 const createDefaultPlanFormData = (): PlanFormData => ({
@@ -247,7 +248,8 @@ const createDefaultPlanFormData = (): PlanFormData => ({
   ctaText: "",
   isActive: true,
   isVisible: true,
-  trialDays: "0"
+  trialDays: "0",
+  sortOrder: ""
 })
 
 // Plans Tab Component
@@ -288,14 +290,16 @@ function PlansTabContent() {
     fetchPlans()
   }, [])
 
-  const filteredPlans = plans.filter(plan => {
-    const matchesSearch = plan.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         (plan.description && plan.description.toLowerCase().includes(searchTerm.toLowerCase()))
-    const matchesStatus = filterStatus === "all" || 
-                         (filterStatus === "active" && plan.isActive) ||
-                         (filterStatus === "inactive" && !plan.isActive)
-    return matchesSearch && matchesStatus
-  })
+  const filteredPlans = plans
+    .filter(plan => {
+      const matchesSearch = plan.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                           (plan.description && plan.description.toLowerCase().includes(searchTerm.toLowerCase()))
+      const matchesStatus = filterStatus === "all" || 
+                           (filterStatus === "active" && plan.isActive) ||
+                           (filterStatus === "inactive" && !plan.isActive)
+      return matchesSearch && matchesStatus
+    })
+    .sort((a, b) => a.sortOrder - b.sortOrder)
 
   const validateForm = (data: PlanFormData): Record<string, string> => {
     const errors: Record<string, string> = {}
@@ -332,6 +336,13 @@ function PlansTabContent() {
     const trialDays = Number(data.trialDays)
     if (Number.isNaN(trialDays) || trialDays < 0) {
       errors.trialDays = "Trial days cannot be negative"
+    }
+
+    if (data.sortOrder.trim()) {
+      const sortOrder = Number(data.sortOrder)
+      if (Number.isNaN(sortOrder) || sortOrder < 0 || !Number.isInteger(sortOrder)) {
+        errors.sortOrder = "Display order must be a whole number 0 or greater"
+      }
     }
     
     return errors
@@ -371,7 +382,8 @@ function PlansTabContent() {
         isVisible: formData.isVisible,
         isPopular: formData.isPopular,
         ctaText: formData.ctaText,
-        trialDays: Number(formData.trialDays)
+        trialDays: Number(formData.trialDays),
+        sortOrder: formData.sortOrder.trim() ? Number(formData.sortOrder) : undefined
       }
 
       console.log("Sending API request with payload:", payload)
@@ -436,7 +448,8 @@ function PlansTabContent() {
         isVisible: formData.isVisible,
         isPopular: formData.isPopular,
         ctaText: formData.ctaText,
-        trialDays: Number(formData.trialDays)
+        trialDays: Number(formData.trialDays),
+        sortOrder: formData.sortOrder.trim() ? Number(formData.sortOrder) : undefined
       }
 
       const response = await fetch(`/api/admin/subscription-plans/${selectedPlan.id}`, {
@@ -507,7 +520,8 @@ function PlansTabContent() {
       ctaText: plan.ctaText || "",
       isActive: plan.isActive,
       isVisible: plan.isVisible,
-      trialDays: String(plan.trialDays)
+      trialDays: String(plan.trialDays),
+      sortOrder: String(plan.sortOrder)
     })
     setFormErrors({})
     setIsEditModalOpen(true)
@@ -558,6 +572,7 @@ function PlansTabContent() {
           <TableHeader>
             <TableRow>
               <TableHead>Plan Name</TableHead>
+              <TableHead>Order</TableHead>
               <TableHead>Pricing</TableHead>
               <TableHead>Features</TableHead>
               <TableHead>Status</TableHead>
@@ -568,13 +583,13 @@ function PlansTabContent() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={6} className="h-24 text-center">
+                <TableCell colSpan={7} className="h-24 text-center">
                   Loading plans...
                 </TableCell>
               </TableRow>
             ) : filteredPlans.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="h-24 text-center">
+                <TableCell colSpan={7} className="h-24 text-center">
                   No plans found.
                 </TableCell>
               </TableRow>
@@ -594,6 +609,9 @@ function PlansTabContent() {
                       <div className="text-sm text-muted-foreground">{plan.description || "No description"}</div>
                       <div className="text-xs text-muted-foreground">Grades {plan.minGrade}-{plan.maxGrade}</div>
                     </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{plan.sortOrder}</Badge>
                   </TableCell>
                   <TableCell>
                     <div className="text-sm">{prices || "No pricing"}</div>
@@ -788,7 +806,7 @@ function PlansTabContent() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="trialDays">Trial Days</Label>
                   <Input
@@ -801,6 +819,21 @@ function PlansTabContent() {
                     className={formErrors.trialDays ? "border-red-500" : ""}
                   />
                   {formErrors.trialDays && <p className="text-sm text-red-500">{formErrors.trialDays}</p>}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="sortOrder">Display Order</Label>
+                  <Input
+                    id="sortOrder"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={formData.sortOrder}
+                    onChange={(e) => setFormData(prev => ({ ...prev, sortOrder: e.target.value }))}
+                    placeholder="Auto if empty"
+                    className={formErrors.sortOrder ? "border-red-500" : ""}
+                  />
+                  {formErrors.sortOrder && <p className="text-sm text-red-500">{formErrors.sortOrder}</p>}
                 </div>
                 
                 <div className="space-y-2">
@@ -1062,7 +1095,7 @@ function PlansTabContent() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="edit-trialDays">Trial Days</Label>
                   <Input
@@ -1075,6 +1108,21 @@ function PlansTabContent() {
                     className={formErrors.trialDays ? "border-red-500" : ""}
                   />
                   {formErrors.trialDays && <p className="text-sm text-red-500">{formErrors.trialDays}</p>}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="edit-sortOrder">Display Order</Label>
+                  <Input
+                    id="edit-sortOrder"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={formData.sortOrder}
+                    onChange={(e) => setFormData(prev => ({ ...prev, sortOrder: e.target.value }))}
+                    placeholder="Auto if empty"
+                    className={formErrors.sortOrder ? "border-red-500" : ""}
+                  />
+                  {formErrors.sortOrder && <p className="text-sm text-red-500">{formErrors.sortOrder}</p>}
                 </div>
                 
                 <div className="space-y-2">

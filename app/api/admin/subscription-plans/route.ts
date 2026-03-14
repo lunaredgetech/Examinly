@@ -36,6 +36,7 @@ const createPlanSchema = z.object({
   marketingFeatures: z.array(z.string()).optional(),
   limitations: z.array(z.string()).optional(),
   trialDays: z.number().int().min(0).default(0),
+  sortOrder: z.number().int().min(0).optional(),
 })
 
 const toDecimal = (value?: number | null) =>
@@ -242,11 +243,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Get the next sort order
     const maxSortOrder = await prisma.subscriptionPlan.findFirst({
       orderBy: { sortOrder: "desc" },
       select: { sortOrder: true }
     })
+
+    const nextSortOrder = (maxSortOrder?.sortOrder || 0) + 1
 
     // Create the subscription plan
     const plan = await prisma.subscriptionPlan.create({
@@ -271,7 +273,7 @@ export async function POST(request: NextRequest) {
         marketingFeatures: validatedData.marketingFeatures,
         limitations: validatedData.limitations,
         trialDays: validatedData.trialDays,
-        sortOrder: (maxSortOrder?.sortOrder || 0) + 1,
+        sortOrder: validatedData.sortOrder ?? nextSortOrder,
       },
       include: {
         _count: {

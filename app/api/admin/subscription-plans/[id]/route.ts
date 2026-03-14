@@ -34,6 +34,7 @@ const updatePlanSchema = z.object({
   marketingFeatures: z.array(z.string()).optional(),
   limitations: z.array(z.string()).optional(),
   trialDays: z.number().int().min(0).optional(),
+  sortOrder: z.number().int().min(0).optional(),
 })
 
 interface RouteParams {
@@ -204,6 +205,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     if (validatedData.marketingFeatures !== undefined) data.marketingFeatures = validatedData.marketingFeatures
     if (validatedData.limitations !== undefined) data.limitations = validatedData.limitations
     if (validatedData.trialDays !== undefined) data.trialDays = validatedData.trialDays
+    if (validatedData.sortOrder !== undefined) data.sortOrder = validatedData.sortOrder
 
     if (validatedData.gradeRange) {
       data.minGrade = validatedData.gradeRange.min
