@@ -2,6 +2,12 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { prisma } from '@/lib/prisma'
 import { authOptions } from '@/lib/auth'
+import {
+  extractRubricFromMetadata,
+  getAiGradingConfig,
+  gradeSubjectiveAnswer,
+  isSubjectiveQuestionType,
+} from '@/lib/ai-grading'
 
 // Helper function to compare answers
 function compareAnswers(studentAnswer: any, correctAnswer: any, questionType: string): boolean {
@@ -57,6 +63,18 @@ function compareAnswers(studentAnswer: any, correctAnswer: any, questionType: st
   }
 }
 
+function normalizeAnswerToText(answer: unknown): string {
+  if (answer === null || answer === undefined) return ''
+  if (typeof answer === 'string') return answer
+  if (typeof answer === 'number' || typeof answer === 'boolean') return String(answer)
+  if (Array.isArray(answer)) return answer.map((item) => normalizeAnswerToText(item)).join(' | ')
+  try {
+    return JSON.stringify(answer)
+  } catch {
+    return String(answer)
+  }
+}
+
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     const session = await getServerSession(authOptions)
@@ -100,7 +118,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
             type: true,
             marks: true,
             correctAnswer: true,
-            options: true
+            options: true,
+            metadata: true,
           },
           orderBy: { order: 'asc' }
         }
@@ -122,16 +141,42 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     let totalMarks = 0
     let marksObtained = 0
     const gradedAnswers: any[] = []
+    const aiGradingConfig = getAiGradingConfig()
 
     for (const question of exam.questions) {
       totalMarks += question.marks
       
       const studentAnswer = finalAnswers[question.id]
-      const isCorrect = compareAnswers(studentAnswer, question.correctAnswer, question.type)
-      const marksAwarded = isCorrect ? question.marks : 0
+      let isCorrect = false
+      let marksAwarded = 0
+
+      if (isSubjectiveQuestionType(question.type) && aiGradingConfig.enabled) {
+        try {
+          const aiResult = await gradeSubjectiveAnswer(
+            {
+              questionType: question.type,
+              questionText: question.question,
+              studentAnswer: normalizeAnswerToText(studentAnswer),
+              maxMarks: question.marks,
+              rubric: extractRubricFromMetadata(question.metadata),
+              referenceAnswer: question.correctAnswer,
+            },
+            aiGradingConfig
+          )
+          marksAwarded = Math.max(0, Math.min(question.marks, Math.round(aiResult.awardedMarks)))
+          isCorrect = marksAwarded > 0
+        } catch (aiError) {
+          console.error('AI grading failed, falling back to deterministic grading:', aiError)
+          isCorrect = compareAnswers(studentAnswer, question.correctAnswer, question.type)
+          marksAwarded = isCorrect ? question.marks : 0
+        }
+      } else {
+        isCorrect = compareAnswers(studentAnswer, question.correctAnswer, question.type)
+        marksAwarded = isCorrect ? question.marks : 0
+      }
       
-      if (isCorrect) {
-        marksObtained += question.marks
+      if (marksAwarded > 0) {
+        marksObtained += marksAwarded
       }
 
       gradedAnswers.push({

@@ -21,6 +21,116 @@ const updateExamSchema = z.object({
   questions: z.array(z.any()).optional(),
 })
 
+class QuestionUpdateBlockedError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'QuestionUpdateBlockedError'
+  }
+}
+
+type ExistingQuestionForCompare = {
+  question: string
+  type: string
+  marks: number
+  order: number
+  difficulty: string | null
+  options: unknown
+  correctAnswer: unknown
+  explanation: string | null
+  settings: unknown
+  tags: string[]
+  metadata: unknown
+  questionMedia: Array<{
+    type: string
+    url: string
+    filename: string
+    mimeType: string
+    size: number | null
+    alt: string | null
+    caption: string | null
+    order: number
+  }>
+}
+
+function stableStringify(value: any): string {
+  if (value === null || value === undefined) return String(value)
+  if (typeof value !== 'object') return JSON.stringify(value)
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
+  const keys = Object.keys(value).sort()
+  const pairs = keys.map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`)
+  return `{${pairs.join(',')}}`
+}
+
+function normalizeIncomingQuestion(q: any, idx: number) {
+  const media = Array.isArray(q.media)
+    ? q.media.map((m: any, mIdx: number) => ({
+        type: m.type,
+        url: m.url,
+        filename: m.filename,
+        mimeType: m.mimeType ?? '',
+        size: m.size ?? null,
+        alt: m.caption ?? null,
+        caption: m.caption ?? null,
+        order: m.order ?? mIdx,
+      }))
+    : []
+
+  return {
+    question: q.question,
+    type: q.type,
+    marks: q.marks ?? 1,
+    order: q.order ?? idx + 1,
+    difficulty: q.difficulty ?? 'MEDIUM',
+    options: q.answers?.options ?? q.content?.options ?? null,
+    correctAnswer: q.answers?.correctAnswer ?? q.content?.correctAnswer ?? null,
+    explanation: q.explanation ?? null,
+    settings: q.settings ?? null,
+    tags: q.tags ?? [],
+    metadata: q.metadata ?? q.content?.metadata ?? null,
+    questionMedia: media,
+  }
+}
+
+function normalizeExistingQuestion(q: ExistingQuestionForCompare) {
+  return {
+    question: q.question,
+    type: q.type,
+    marks: q.marks ?? 1,
+    order: q.order,
+    difficulty: q.difficulty ?? 'MEDIUM',
+    options: q.options ?? null,
+    correctAnswer: q.correctAnswer ?? null,
+    explanation: q.explanation ?? null,
+    settings: q.settings ?? null,
+    tags: q.tags ?? [],
+    metadata: q.metadata ?? null,
+    questionMedia: (q.questionMedia ?? []).map((m, idx) => ({
+      type: m.type,
+      url: m.url,
+      filename: m.filename,
+      mimeType: m.mimeType ?? '',
+      size: m.size ?? null,
+      alt: m.alt ?? null,
+      caption: m.caption ?? null,
+      order: m.order ?? idx,
+    })),
+  }
+}
+
+function hasQuestionPayloadChanged(existing: ExistingQuestionForCompare[], incoming: any[]): boolean {
+  if (existing.length !== incoming.length) return true
+
+  for (let i = 0; i < existing.length; i += 1) {
+    const existingNormalized = normalizeExistingQuestion(existing[i])
+    const incomingNormalized = normalizeIncomingQuestion(incoming[i], i)
+    if (stableStringify(existingNormalized) !== stableStringify(incomingNormalized)) {
+      return true
+    }
+  }
+
+  return false
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -244,11 +354,36 @@ export async function PUT(
       finalUpdateData.course = { connect: { id: updateData.courseId } }
     }
 
-    // Handle questions replacement if provided: for simplicity, delete existing questions and recreate
+    // Handle questions replacement if provided.
     const questionsPayload = updateData.questions ?? null
+    let shouldReplaceQuestions = false
     
     // Remove questions from updateData since we handle them separately
     delete finalUpdateData.questions
+
+    if (questionsPayload) {
+      const existingQuestions = await prisma.question.findMany({
+        where: { examId: params.id },
+        orderBy: { order: 'asc' },
+        include: {
+          questionMedia: {
+            orderBy: { order: 'asc' },
+            select: {
+              type: true,
+              url: true,
+              filename: true,
+              mimeType: true,
+              size: true,
+              alt: true,
+              caption: true,
+              order: true,
+            },
+          },
+        },
+      })
+
+      shouldReplaceQuestions = hasQuestionPayloadChanged(existingQuestions as ExistingQuestionForCompare[], questionsPayload)
+    }
 
     if (publishRequested) {
       const status = session.user.role === "EXAMINER" ? "SUBMITTED" : "PUBLISHED"
@@ -268,7 +403,19 @@ export async function PUT(
         data: finalUpdateData as any,
       })
 
-      if (questionsPayload) {
+      if (shouldReplaceQuestions && questionsPayload) {
+        const linkedAnswers = await tx.answer.count({
+          where: {
+            question: {
+              examId: params.id,
+            },
+          },
+        })
+
+        if (linkedAnswers > 0) {
+          throw new QuestionUpdateBlockedError('This exam already has student attempts. Update title/details only, or duplicate the exam to change questions.')
+        }
+
         console.debug('[api/admin/exams/[id]] replacing questions', {
           examId: params.id,
           questionCount: questionsPayload.length,
@@ -400,6 +547,10 @@ export async function PUT(
         error: "Validation error", 
         details: error.errors 
       }, { status: 400 })
+    }
+
+    if (error instanceof QuestionUpdateBlockedError) {
+      return NextResponse.json({ error: error.message }, { status: 409 })
     }
 
     console.error("Error updating exam:", error)
