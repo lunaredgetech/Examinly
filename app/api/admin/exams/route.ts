@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { authOptions } from "@/lib/auth"
+import { buildPersistedCorrectAnswer, buildPersistedQuestionMetadata } from "@/lib/question-persistence"
 import { ensureSecurityDefaults } from "@/lib/utils"
 
 // Define validation schema for creating/updating exams
@@ -330,11 +331,11 @@ export async function POST(request: NextRequest) {
           difficulty: validatedQuestion.difficulty ?? 'MEDIUM',
           // Prioritize answers field over content field for options and correctAnswer
           options: validatedQuestion.answers?.options ?? validatedQuestion.content?.options ?? null,
-          correctAnswer: validatedQuestion.answers?.correctAnswer ?? validatedQuestion.content?.correctAnswer ?? null,
+          correctAnswer: buildPersistedCorrectAnswer(validatedQuestion),
           explanation: validatedQuestion.explanation ?? null,
           settings: validatedQuestion.settings ?? null,
           tags: validatedQuestion.tags ?? [],
-          metadata: validatedQuestion.metadata ?? validatedQuestion.content?.metadata ?? null,
+          metadata: buildPersistedQuestionMetadata(validatedQuestion),
           questionMedia: processedMedia,
         }
       })

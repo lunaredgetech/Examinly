@@ -3,14 +3,22 @@ import { getServerSession } from 'next-auth'
 import { prisma } from '@/lib/prisma'
 import { authOptions } from '@/lib/auth'
 import {
-  extractRubricFromMetadata,
-  getAiGradingConfig,
+  extractSubjectiveQuestionContext,
   gradeSubjectiveAnswer,
   isSubjectiveQuestionType,
 } from '@/lib/ai-grading'
+import { getEffectiveAiGradingConfig } from '@/lib/ai-grading/server-config'
 
 // Helper function to compare answers
-function compareAnswers(studentAnswer: any, correctAnswer: any, questionType: string): boolean {
+function compareAnswers(
+  studentAnswer: any,
+  correctAnswer: any,
+  questionType: string,
+  options?: {
+    alternativeAnswers?: string[]
+    caseSensitive?: boolean
+  }
+): boolean {
   // Handle null/undefined student answers
   if (studentAnswer === null || studentAnswer === undefined || studentAnswer === '') {
     return false
@@ -41,11 +49,25 @@ function compareAnswers(studentAnswer: any, correctAnswer: any, questionType: st
       return studentBool === correctBool
 
     case 'SHORT_ANSWER':
+      {
+        const normalize = (value: unknown) => {
+          const text = String(value ?? '').trim()
+          return options?.caseSensitive ? text : text.toLowerCase()
+        }
+
+        const acceptedAnswers = [
+          correctAnswer,
+          ...(options?.alternativeAnswers ?? []),
+        ]
+          .filter((value) => value !== null && value !== undefined && String(value).trim() !== '')
+          .map((value) => normalize(value))
+
+        return acceptedAnswers.includes(normalize(studentAnswer))
+      }
+
     case 'ESSAY':
-      // For text answers, do case-insensitive comparison and trim whitespace
-      const studentText = String(studentAnswer).toLowerCase().trim()
-      const correctText = String(correctAnswer).toLowerCase().trim()
-      return studentText === correctText
+      // Essay fallback is intentionally conservative. We only grant full credit on an exact reference match.
+      return String(studentAnswer).toLowerCase().trim() === String(correctAnswer).toLowerCase().trim()
 
     case 'FILL_IN_THE_BLANK':
       // Similar to short answer but might have multiple blanks
@@ -61,6 +83,17 @@ function compareAnswers(studentAnswer: any, correctAnswer: any, questionType: st
       // For unknown types, do a simple equality check
       return studentAnswer === correctAnswer
   }
+}
+
+function getSubjectiveCorrectness(
+  marksAwarded: number,
+  maxMarks: number,
+  reviewFlag?: boolean
+): boolean | null {
+  if (reviewFlag) return null
+  if (marksAwarded <= 0) return false
+  if (marksAwarded >= maxMarks) return true
+  return null
 }
 
 function normalizeAnswerToText(answer: unknown): string {
@@ -141,16 +174,17 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     let totalMarks = 0
     let marksObtained = 0
     const gradedAnswers: any[] = []
-    const aiGradingConfig = getAiGradingConfig()
+    const aiGradingConfig = await getEffectiveAiGradingConfig()
 
     for (const question of exam.questions) {
       totalMarks += question.marks
       
       const studentAnswer = finalAnswers[question.id]
-      let isCorrect = false
+      let isCorrect: boolean | null = false
       let marksAwarded = 0
 
       if (isSubjectiveQuestionType(question.type) && aiGradingConfig.enabled) {
+        const subjectiveContext = extractSubjectiveQuestionContext(question.metadata, question.correctAnswer)
         try {
           const aiResult = await gradeSubjectiveAnswer(
             {
@@ -158,20 +192,44 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
               questionText: question.question,
               studentAnswer: normalizeAnswerToText(studentAnswer),
               maxMarks: question.marks,
-              rubric: extractRubricFromMetadata(question.metadata),
-              referenceAnswer: question.correctAnswer,
+              rubric: subjectiveContext.rubric,
+              rubricText: subjectiveContext.rubricText,
+              referenceAnswer: subjectiveContext.referenceAnswer,
+              expectedLength: subjectiveContext.expectedLength,
+              maxWords: subjectiveContext.maxWords,
+              alternativeAnswers: subjectiveContext.alternativeAnswers,
+              caseSensitive: subjectiveContext.caseSensitive,
             },
             aiGradingConfig
           )
           marksAwarded = Math.max(0, Math.min(question.marks, Math.round(aiResult.awardedMarks)))
-          isCorrect = marksAwarded > 0
+          isCorrect = getSubjectiveCorrectness(marksAwarded, question.marks, aiResult.reviewFlag)
         } catch (aiError) {
           console.error('AI grading failed, falling back to deterministic grading:', aiError)
-          isCorrect = compareAnswers(studentAnswer, question.correctAnswer, question.type)
+          isCorrect = compareAnswers(
+            studentAnswer,
+            subjectiveContext.referenceAnswer,
+            question.type,
+            {
+              alternativeAnswers: subjectiveContext.alternativeAnswers,
+              caseSensitive: subjectiveContext.caseSensitive,
+            }
+          )
           marksAwarded = isCorrect ? question.marks : 0
         }
       } else {
-        isCorrect = compareAnswers(studentAnswer, question.correctAnswer, question.type)
+        const subjectiveContext = isSubjectiveQuestionType(question.type)
+          ? extractSubjectiveQuestionContext(question.metadata, question.correctAnswer)
+          : null
+        isCorrect = compareAnswers(
+          studentAnswer,
+          subjectiveContext?.referenceAnswer ?? question.correctAnswer,
+          question.type,
+          {
+            alternativeAnswers: subjectiveContext?.alternativeAnswers,
+            caseSensitive: subjectiveContext?.caseSensitive,
+          }
+        )
         marksAwarded = isCorrect ? question.marks : 0
       }
       

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export type SupportedAiProvider = 'openai' | 'anthropic'
+export type SupportedAiProvider = 'openai' | 'anthropic' | 'groq'
 
 export const subjectiveQuestionTypeSchema = z.enum(['SHORT_ANSWER', 'ESSAY'])
 export type SubjectiveQuestionType = z.infer<typeof subjectiveQuestionTypeSchema>
@@ -28,7 +28,12 @@ export interface SubjectiveGradingRequest {
   studentAnswer: string
   maxMarks: number
   rubric?: QuestionRubric
+  rubricText?: string
   referenceAnswer?: unknown
+  expectedLength?: number
+  maxWords?: number
+  alternativeAnswers?: string[]
+  caseSensitive?: boolean
   provider?: SupportedAiProvider
   model?: string
   temperature?: number
@@ -62,7 +67,9 @@ export interface AiGradingConfig {
   provider: SupportedAiProvider
   openAiApiKey?: string
   anthropicApiKey?: string
+  groqApiKey?: string
   openAiModel: string
   anthropicModel: string
+  groqModel: string
   temperature: number
 }

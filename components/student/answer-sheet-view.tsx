@@ -258,21 +258,24 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
     return String(answer).trim()
   }
 
-  const getQuestionStatusIcon = (isCorrect: boolean | null) => {
-    if (isCorrect === true) return <CheckCircle className="w-5 h-5 text-emerald-600" />
-    if (isCorrect === false) return <XCircle className="w-5 h-5 text-red-600" />
-    return <AlertCircle className="w-5 h-5 text-yellow-600" />
+  const getQuestionOutcome = (isCorrect: boolean | null, marksAwarded: number, totalMarks: number) => {
+    if (marksAwarded > 0 && marksAwarded < totalMarks) return 'partial'
+    if (isCorrect === true || (totalMarks > 0 && marksAwarded >= totalMarks)) return 'correct'
+    if (isCorrect === false || totalMarks === 0 || marksAwarded === 0) return 'incorrect'
+    return 'pending'
   }
 
   const getStatusBadge = (isCorrect: boolean | null, marksAwarded: number, totalMarks: number) => {
-    if (isCorrect === true) {
+    const outcome = getQuestionOutcome(isCorrect, marksAwarded, totalMarks)
+
+    if (outcome === 'correct') {
       return <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">Correct</Badge>
-    } else if (isCorrect === false) {
+    } else if (outcome === 'incorrect') {
       return <Badge className="bg-red-100 text-red-800 border-red-200">Incorrect</Badge>
-    } else if (marksAwarded > 0) {
+    } else if (outcome === 'partial') {
       return <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200">Partial</Badge>
     }
-    return <Badge className="bg-gray-100 text-gray-800 border-gray-200">No Marks</Badge>
+    return <Badge className="bg-gray-100 text-gray-800 border-gray-200">Review</Badge>
   }
 
   return (
@@ -350,6 +353,7 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
         {questions.map((question, index) => {
           // Prefer canonical answers if available
           const canonical: any = (question as any).answers ?? { options: question.options, correctAnswer: question.correctAnswer, studentAnswer: question.studentAnswer }
+          const outcome = getQuestionOutcome(question.isCorrect, question.marksAwarded, question.marks)
           return (
           <Card key={question.id} className="overflow-hidden">
             <CardHeader className="pb-3">
@@ -366,7 +370,11 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2 ml-4">
-                  {getQuestionStatusIcon(question.isCorrect)}
+                  {outcome === 'correct'
+                    ? <CheckCircle className="w-5 h-5 text-emerald-600" />
+                    : outcome === 'incorrect'
+                      ? <XCircle className="w-5 h-5 text-red-600" />
+                      : <AlertCircle className="w-5 h-5 text-yellow-600" />}
                   {getStatusBadge(question.isCorrect, question.marksAwarded, question.marks)}
                 </div>
               </div>
@@ -497,15 +505,25 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
                 <div>
                   <div className="text-sm font-medium mb-2 flex items-center gap-2">
                     <span className="text-muted-foreground">Your Answer</span>
-                    {question.isCorrect === true && (
+                    {outcome === 'correct' && (
                       <CheckCircle className="w-4 h-4 text-emerald-600" />
                     )}
-                    {question.isCorrect === false && (
+                    {outcome === 'incorrect' && (
                       <XCircle className="w-4 h-4 text-red-600" />
                     )}
+                    {outcome === 'partial' && (
+                      <AlertCircle className="w-4 h-4 text-yellow-600" />
+                    )}
                   </div>
-                  <div className={`p-3 border rounded ${question.isCorrect === true ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 
-                    question.isCorrect === false ? 'bg-red-50 border-red-200 text-red-800' : 'bg-gray-50 border-gray-200'}`}>
+                  <div className={`p-3 border rounded ${
+                    outcome === 'correct'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : outcome === 'incorrect'
+                        ? 'bg-red-50 border-red-200 text-red-800'
+                        : outcome === 'partial'
+                          ? 'bg-yellow-50 border-yellow-200 text-yellow-900'
+                          : 'bg-gray-50 border-gray-200'
+                  }`}>
                     <div className="font-medium">
                       {/* Prefer answers field if the API returns a richer 'answers' object */}
                       {((canonical.studentAnswer ?? question.studentAnswer) === null || (canonical.studentAnswer ?? question.studentAnswer) === undefined || (canonical.studentAnswer ?? question.studentAnswer) === '')
@@ -561,29 +579,29 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
               <div className="flex justify-between items-center pt-3 border-t">
                 <div className="flex items-center gap-3">
                   <div className={`px-3 py-1 rounded-full text-sm font-medium ${
-                    question.isCorrect === true 
+                    outcome === 'correct'
                       ? 'bg-emerald-100 text-emerald-800'
-                      : question.isCorrect === false
+                      : outcome === 'incorrect'
                       ? 'bg-red-100 text-red-800'
-                      : question.marksAwarded > 0
+                      : outcome === 'partial'
                       ? 'bg-yellow-100 text-yellow-800'
                       : 'bg-gray-100 text-gray-800'
                   }`}>
                     {question.marksAwarded} / {question.marks} {question.marks === 1 ? 'mark' : 'marks'}
                   </div>
-                  {question.isCorrect === false && (
+                  {outcome === 'incorrect' && (
                     <div className="text-red-600 text-sm font-medium flex items-center gap-1">
                       <XCircle className="w-4 h-4" />
                       Incorrect Answer
                     </div>
                   )}
-                  {question.isCorrect === true && (
+                  {outcome === 'correct' && (
                     <div className="text-emerald-600 text-sm font-medium flex items-center gap-1">
                       <CheckCircle className="w-4 h-4" />
                       Correct Answer
                     </div>
                   )}
-                  {question.isCorrect === null && question.marksAwarded > 0 && (
+                  {outcome === 'partial' && (
                     <div className="text-yellow-600 text-sm font-medium flex items-center gap-1">
                       <AlertCircle className="w-4 h-4" />
                       Partial Credit

@@ -8,6 +8,9 @@ import {
 
 const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions'
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages'
+const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions'
+const REQUEST_TIMEOUT_MS = 20000
+const MAX_ATTEMPTS = 2
 
 function extractJsonObject(text: string): string {
   const start = text.indexOf('{')
@@ -33,6 +36,8 @@ function buildPrompt(request: SubjectiveGradingRequest): string {
   return [
     'You are an exam marker.',
     'Grade the student answer objectively using the rubric and max marks.',
+    'If the answer only partially satisfies the rubric, award partial marks.',
+    'If the answer is blank or irrelevant, award 0 marks.',
     'Return ONLY valid JSON with this exact shape:',
     JSON.stringify(
       {
@@ -50,11 +55,47 @@ function buildPrompt(request: SubjectiveGradingRequest): string {
     '',
     `Question Type: ${request.questionType}`,
     `Max Marks: ${request.maxMarks}`,
+    request.maxWords ? `Max Words: ${request.maxWords}` : null,
+    request.expectedLength ? `Expected Length: ${request.expectedLength} words` : null,
     `Question: ${request.questionText}`,
     `Reference Answer: ${JSON.stringify(request.referenceAnswer ?? null)}`,
     `Rubric: ${JSON.stringify(rubric)}`,
+    request.rubricText ? `Rubric Notes: ${request.rubricText}` : null,
+    request.alternativeAnswers?.length ? `Alternative Acceptable Answers: ${JSON.stringify(request.alternativeAnswers)}` : null,
+    request.caseSensitive !== undefined ? `Case Sensitive Matching Context: ${request.caseSensitive}` : null,
     `Student Answer: ${request.studentAnswer}`,
-  ].join('\n')
+  ].filter(Boolean).join('\n')
+}
+
+async function fetchWithTimeout(input: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+
+  try {
+    return await fetch(input, {
+      ...init,
+      signal: controller.signal,
+    })
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+async function withRetry<T>(operation: () => Promise<T>): Promise<T> {
+  let lastError: unknown
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    try {
+      return await operation()
+    } catch (error) {
+      lastError = error
+      if (attempt === MAX_ATTEMPTS) {
+        break
+      }
+    }
+  }
+
+  throw lastError
 }
 
 async function callOpenAi(
@@ -65,7 +106,7 @@ async function callOpenAi(
     throw new Error('OPENAI_API_KEY is missing')
   }
 
-  const response = await fetch(OPENAI_API_URL, {
+  const response = await withRetry(() => fetchWithTimeout(OPENAI_API_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -74,12 +115,15 @@ async function callOpenAi(
     body: JSON.stringify({
       model: request.model ?? config.openAiModel,
       temperature: request.temperature ?? config.temperature,
+      response_format: {
+        type: 'json_object',
+      },
       messages: [
         { role: 'system', content: 'You are a strict, fair exam grader.' },
         { role: 'user', content: buildPrompt(request) },
       ],
     }),
-  })
+  }))
 
   if (!response.ok) {
     const body = await response.text()
@@ -100,11 +144,13 @@ async function callAnthropic(
     throw new Error('ANTHROPIC_API_KEY is missing')
   }
 
-  const response = await fetch(ANTHROPIC_API_URL, {
+  const anthropicApiKey = config.anthropicApiKey
+
+  const response = await withRetry(() => fetchWithTimeout(ANTHROPIC_API_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-api-key': config.anthropicApiKey,
+      'x-api-key': anthropicApiKey,
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
@@ -114,7 +160,7 @@ async function callAnthropic(
       system: 'You are a strict, fair exam grader.',
       messages: [{ role: 'user', content: buildPrompt(request) }],
     }),
-  })
+  }))
 
   if (!response.ok) {
     const body = await response.text()
@@ -127,6 +173,44 @@ async function callAnthropic(
   return gradingResponseSchema.parse(parsed)
 }
 
+async function callGroq(
+  request: SubjectiveGradingRequest,
+  config: AiGradingConfig
+): Promise<NormalizedGradingResponse> {
+  if (!config.groqApiKey) {
+    throw new Error('GROQ_API_KEY is missing')
+  }
+
+  const response = await withRetry(() => fetchWithTimeout(GROQ_API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${config.groqApiKey}`,
+    },
+    body: JSON.stringify({
+      model: request.model ?? config.groqModel,
+      temperature: request.temperature ?? config.temperature,
+      response_format: {
+        type: 'json_object',
+      },
+      messages: [
+        { role: 'system', content: 'You are a strict, fair exam grader.' },
+        { role: 'user', content: buildPrompt(request) },
+      ],
+    }),
+  }))
+
+  if (!response.ok) {
+    const body = await response.text()
+    throw new Error(`Groq grading failed: ${response.status} ${body}`)
+  }
+
+  const data = await response.json() as any
+  const content = data?.choices?.[0]?.message?.content
+  const parsed = JSON.parse(extractJsonObject(String(content ?? '')))
+  return gradingResponseSchema.parse(parsed)
+}
+
 export async function gradeWithProvider(
   provider: SupportedAiProvider,
   request: SubjectiveGradingRequest,
@@ -134,7 +218,9 @@ export async function gradeWithProvider(
 ): Promise<NormalizedGradingResponse> {
   const result = provider === 'anthropic'
     ? await callAnthropic(request, config)
-    : await callOpenAi(request, config)
+    : provider === 'groq'
+      ? await callGroq(request, config)
+      : await callOpenAi(request, config)
 
   return {
     ...result,

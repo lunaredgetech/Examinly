@@ -140,7 +140,7 @@ export function DashboardLayout({
       </header>
       
       {/* Desktop sidebar and main content */}
-      <div className="flex">
+      <div className="flex w-full overflow-x-hidden">
         <aside 
           className={cn(
             "fixed left-0 top-0 z-30 hidden h-screen border-r bg-muted/40 transition-all duration-300 md:flex md:flex-col overflow-y-auto",
@@ -168,11 +168,13 @@ export function DashboardLayout({
         
         <main 
           className={cn(
-            "min-h-screen w-full bg-background transition-all duration-300",
-            isSidebarCollapsed ? "md:ml-[72px]" : "md:ml-[240px]"
+            "min-h-screen min-w-0 bg-background transition-all duration-300",
+            isSidebarCollapsed
+              ? "md:ml-[72px] md:w-[calc(100%-72px)]"
+              : "md:ml-[240px] md:w-[calc(100%-240px)]"
           )}
         >
-          <div className="mx-auto min-h-screen w-full max-w-screen-2xl p-4 md:p-6 lg:p-8">
+          <div className="mx-auto min-h-screen w-full min-w-0 max-w-screen-2xl p-4 md:p-6 lg:p-8">
             {children}
           </div>
         </main>

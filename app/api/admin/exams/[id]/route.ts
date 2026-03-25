@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { authOptions } from "@/lib/auth"
+import { buildPersistedCorrectAnswer, buildPersistedQuestionMetadata } from "@/lib/question-persistence"
 import { ensureSecurityDefaults } from "@/lib/utils"
 
 const updateExamSchema = z.object({
@@ -82,11 +83,11 @@ function normalizeIncomingQuestion(q: any, idx: number) {
     order: q.order ?? idx + 1,
     difficulty: q.difficulty ?? 'MEDIUM',
     options: q.answers?.options ?? q.content?.options ?? null,
-    correctAnswer: q.answers?.correctAnswer ?? q.content?.correctAnswer ?? null,
+    correctAnswer: buildPersistedCorrectAnswer(q),
     explanation: q.explanation ?? null,
     settings: q.settings ?? null,
     tags: q.tags ?? [],
-    metadata: q.metadata ?? q.content?.metadata ?? null,
+    metadata: buildPersistedQuestionMetadata(q),
     questionMedia: media,
   }
 }
@@ -439,11 +440,11 @@ export async function PUT(
             order: q.order ?? idx + 1,
             difficulty: q.difficulty ?? 'MEDIUM',
             options: q.answers?.options ?? q.content?.options ?? null,
-            correctAnswer: q.answers?.correctAnswer ?? q.content?.correctAnswer ?? null,
+            correctAnswer: buildPersistedCorrectAnswer(q),
             explanation: q.explanation ?? null,
             settings: q.settings ?? null,
             tags: q.tags ?? [],
-            metadata: q.metadata ?? q.content?.metadata ?? null,
+            metadata: buildPersistedQuestionMetadata(q),
             examId: params.id,
             questionMedia: q.media && q.media.length > 0 ? {
               create: q.media.map((m: any, mIdx: number) => ({

@@ -80,21 +80,31 @@ export default function AnswerSheetView({ data }: AnswerSheetViewProps) {
     return String(answer)
   }
 
-  const getQuestionStatusIcon = (isCorrect: boolean | null) => {
-    if (isCorrect === true) return <CheckCircle className="w-5 h-5 text-emerald-600" />
-    if (isCorrect === false) return <XCircle className="w-5 h-5 text-red-600" />
+  const getQuestionOutcome = (isCorrect: boolean | null, marksAwarded: number, totalMarks: number) => {
+    if (marksAwarded > 0 && marksAwarded < totalMarks) return 'partial'
+    if (isCorrect === true || (totalMarks > 0 && marksAwarded >= totalMarks)) return 'correct'
+    if (isCorrect === false || totalMarks === 0 || marksAwarded === 0) return 'incorrect'
+    return 'pending'
+  }
+
+  const getQuestionStatusIcon = (isCorrect: boolean | null, marksAwarded: number, totalMarks: number) => {
+    const outcome = getQuestionOutcome(isCorrect, marksAwarded, totalMarks)
+    if (outcome === 'correct') return <CheckCircle className="w-5 h-5 text-emerald-600" />
+    if (outcome === 'incorrect') return <XCircle className="w-5 h-5 text-red-600" />
     return <AlertCircle className="w-5 h-5 text-yellow-600" />
   }
 
   const getStatusBadge = (isCorrect: boolean | null, marksAwarded: number, totalMarks: number) => {
-    if (isCorrect === true) {
+    const outcome = getQuestionOutcome(isCorrect, marksAwarded, totalMarks)
+
+    if (outcome === 'correct') {
       return <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">Correct</Badge>
-    } else if (isCorrect === false) {
+    } else if (outcome === 'incorrect') {
       return <Badge className="bg-red-100 text-red-800 border-red-200">Incorrect</Badge>
-    } else if (marksAwarded > 0) {
+    } else if (outcome === 'partial') {
       return <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200">Partial</Badge>
     }
-    return <Badge className="bg-gray-100 text-gray-800 border-gray-200">No Marks</Badge>
+    return <Badge className="bg-gray-100 text-gray-800 border-gray-200">Review</Badge>
   }
 
   return (
@@ -169,7 +179,9 @@ export default function AnswerSheetView({ data }: AnswerSheetViewProps) {
       <div className="space-y-6">
         <h2 className="text-xl font-semibold">Questions and Answers</h2>
         
-        {questions.map((question, index) => (
+        {questions.map((question, index) => {
+          const outcome = getQuestionOutcome(question.isCorrect, question.marksAwarded, question.marks)
+          return (
           <Card key={question.id} className="overflow-hidden">
             <CardHeader className="pb-3">
               <div className="flex items-start justify-between">
@@ -185,7 +197,7 @@ export default function AnswerSheetView({ data }: AnswerSheetViewProps) {
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2 ml-4">
-                  {getQuestionStatusIcon(question.isCorrect)}
+                  {getQuestionStatusIcon(question.isCorrect, question.marksAwarded, question.marks)}
                   {getStatusBadge(question.isCorrect, question.marksAwarded, question.marks)}
                 </div>
               </div>
@@ -254,6 +266,7 @@ export default function AnswerSheetView({ data }: AnswerSheetViewProps) {
               <div className="flex justify-between items-center text-sm text-muted-foreground pt-2 border-t">
                 <div>
                   <span className="font-medium">Marks Awarded:</span> {question.marksAwarded} / {question.marks}
+                  {outcome === 'partial' && <span className="ml-2 text-yellow-700">(partial credit)</span>}
                 </div>
                 {question.timeSpent && (
                   <div className="flex items-center gap-1">
@@ -264,7 +277,8 @@ export default function AnswerSheetView({ data }: AnswerSheetViewProps) {
               </div>
             </CardContent>
           </Card>
-        ))}
+          )
+        })}
       </div>
 
       {/* Back to Result Button */}
