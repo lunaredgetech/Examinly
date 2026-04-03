@@ -1,13 +1,18 @@
-import { exec, spawn } from 'child_process';
-import { promisify } from 'util';
+import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { BackupStatus, BackupType, BackupTrigger } from '@prisma/client';
 import { BackupMetadataManager, BackupMetadata, RestorationMetadata } from './backup-metadata';
-
-const execAsync = promisify(exec);
+import {
+  deleteObject,
+  downloadObjectToFile,
+  getObjectDownloadUrl,
+  headObject,
+  uploadObject,
+} from './storage';
 const fsPromises = fs.promises;
 
 // Types
@@ -63,6 +68,14 @@ export interface BackupStats {
   oldestBackup: Date | null;
   byStatus: { status: BackupStatus; count: number }[];
   byType: { type: BackupType; count: number }[];
+}
+
+interface BackupStorageInfo {
+  isRemote: boolean;
+  storageKey: string | null;
+  storageUrl: string | null;
+  storageProvider: string | null;
+  storageBucket: string | null;
 }
 
 class BackupService {
@@ -144,6 +157,55 @@ class BackupService {
     return `${typePrefix}-${timestamp}.${extension}`;
   }
 
+  private generateStorageKey(fileName: string, startedAt: Date): string {
+    const dateFolder = startedAt.toISOString().split('T')[0];
+    return `backups/${dateFolder}/${fileName}`;
+  }
+
+  private getStorageInfo(backup: Pick<BackupMetadata, 'filePath' | 'metadata'>): BackupStorageInfo {
+    const metadata = backup.metadata || {};
+    const storageKey = typeof metadata.storageKey === 'string' ? metadata.storageKey : null;
+    const storageUrl = typeof metadata.storageUrl === 'string' ? metadata.storageUrl : null;
+    const storageProvider = typeof metadata.storageProvider === 'string' ? metadata.storageProvider : null;
+    const storageBucket = typeof metadata.storageBucket === 'string' ? metadata.storageBucket : null;
+
+    return {
+      isRemote: !!storageKey,
+      storageKey,
+      storageUrl,
+      storageProvider,
+      storageBucket,
+    };
+  }
+
+  private async createTempBackupPath(fileName: string): Promise<string> {
+    const tempDir = path.join(os.tmpdir(), 'examinly-backups');
+    await fsPromises.mkdir(tempDir, { recursive: true });
+    return path.join(tempDir, fileName);
+  }
+
+  private async cleanupTempFile(filePath: string | null | undefined): Promise<void> {
+    if (!filePath) return;
+    try {
+      if (fs.existsSync(filePath)) {
+        await fsPromises.unlink(filePath);
+      }
+    } catch (error) {
+      console.warn(`Failed to clean up temp file: ${filePath}`, error);
+    }
+  }
+
+  private async ensureLocalBackupFile(backup: BackupMetadata): Promise<{ localPath: string; cleanup: boolean }> {
+    const storage = this.getStorageInfo(backup);
+    if (storage.isRemote && storage.storageKey) {
+      const tempPath = await this.createTempBackupPath(backup.filename);
+      await downloadObjectToFile(storage.storageKey, tempPath);
+      return { localPath: tempPath, cleanup: true };
+    }
+
+    return { localPath: backup.filePath, cleanup: false };
+  }
+
   private async calculateChecksum(filePath: string): Promise<string> {
     return new Promise((resolve, reject) => {
       const hash = crypto.createHash('sha256');
@@ -205,15 +267,16 @@ class BackupService {
 
     const startTime = Date.now();
     let backupRecord;
+    let tempFilePath: string | null = null;
 
     try {
       // Get database stats before backup
       const dbStats = await this.getDatabaseStats();
 
-      // Create backup directory
-      const backupDir = await this.ensureBackupDirectory();
+      const startedAt = new Date();
       const fileName = this.generateFileName(type, isCompressed);
-      const filePath = path.join(backupDir, fileName);
+      const storageKey = this.generateStorageKey(fileName, startedAt);
+      tempFilePath = await this.createTempBackupPath(fileName);
 
       // Calculate expiry date
       const expiresAt = new Date();
@@ -224,7 +287,7 @@ class BackupService {
       const backupMetadata: BackupMetadata = {
         id: backupId,
         filename: fileName,
-        filePath,
+        filePath: `storage://pending/${storageKey}`,
         fileSize: BigInt(0), // Will update after backup completes
         status: BackupStatus.IN_PROGRESS,
         type,
@@ -233,7 +296,7 @@ class BackupService {
         databaseSize: dbStats.size,
         tableCount: dbStats.tableCount,
         compressionRatio: 0, // Will calculate after backup
-        startedAt: new Date(),
+        startedAt,
         completedAt: null,
         error: null,
         metadata: {
@@ -243,6 +306,7 @@ class BackupService {
           format: isCompressed ? 'custom' : 'plain',
           databaseName: config.database,
           recordCount: dbStats.recordCount,
+          storageKey,
         },
         createdBy: userId || null,
         expiresAt
@@ -252,19 +316,27 @@ class BackupService {
       backupRecord = { id: backupId }; // For error handling
 
       // Build pg_dump command based on backup type
-      const pgDumpArgs = this.buildPgDumpArgs(config, filePath, type, isCompressed);
+      const pgDumpArgs = this.buildPgDumpArgs(config, tempFilePath, type, isCompressed);
 
       // Execute backup
       await this.executePgDump(config, pgDumpArgs);
 
       // Get file stats
-      const fileSize = await this.getFileSize(filePath);
-      const checksum = await this.calculateChecksum(filePath);
+      const fileSize = await this.getFileSize(tempFilePath);
+      const checksum = await this.calculateChecksum(tempFilePath);
+      const uploaded = await uploadObject({
+        body: fs.createReadStream(tempFilePath),
+        key: storageKey,
+        contentType: isCompressed ? 'application/octet-stream' : 'application/sql',
+      });
       const duration = Math.round((Date.now() - startTime) / 1000);
-      const compressionRatio = Number(((1 - Number(fileSize) / Number(dbStats.size)) * 100).toFixed(2));
+      const compressionRatio = dbStats.size > BigInt(0)
+        ? Number(((1 - Number(fileSize) / Number(dbStats.size)) * 100).toFixed(2))
+        : 0;
 
       // Update backup metadata with success
       await this.metadataManager.updateBackup(backupId, {
+        filePath: uploaded.uri,
         status: BackupStatus.COMPLETED,
         fileSize,
         checksum,
@@ -272,6 +344,10 @@ class BackupService {
         completedAt: new Date(),
         metadata: {
           ...backupMetadata.metadata,
+          storageProvider: uploaded.provider,
+          storageBucket: uploaded.bucket,
+          storageKey: uploaded.key,
+          storageUrl: uploaded.url,
           duration
         }
       });
@@ -288,7 +364,7 @@ class BackupService {
             trigger,
             status: BackupStatus.COMPLETED,
             fileName,
-            filePath,
+            filePath: uploaded.uri,
             fileSize,
             checksum,
             isCompressed,
@@ -301,24 +377,40 @@ class BackupService {
             completedAt: new Date(),
             expiresAt,
             duration,
-            createdById: userId
+            createdById: userId,
+            metadata: {
+              storageProvider: uploaded.provider,
+              storageBucket: uploaded.bucket,
+              storageKey: uploaded.key,
+              storageUrl: uploaded.url,
+            }
           },
           update: {
+            filePath: uploaded.uri,
             status: BackupStatus.COMPLETED,
             fileSize,
             checksum,
             completedAt: new Date(),
-            duration
+            duration,
+            metadata: {
+              storageProvider: uploaded.provider,
+              storageBucket: uploaded.bucket,
+              storageKey: uploaded.key,
+              storageUrl: uploaded.url,
+            }
           }
         });
       } catch (dbError) {
         console.warn('Failed to sync backup to database (non-critical):', dbError);
       }
 
+      await this.cleanupTempFile(tempFilePath);
+      tempFilePath = null;
+
       return {
         success: true,
         backupId,
-        filePath,
+        filePath: uploaded.url,
         fileSize,
         duration
       };
@@ -361,6 +453,8 @@ class BackupService {
         error: errorMessage,
         duration
       };
+    } finally {
+      await this.cleanupTempFile(tempFilePath);
     }
   }
 
@@ -439,6 +533,7 @@ class BackupService {
     const startTime = Date.now();
     let restorationRecord;
     let preRestoreBackupId: string | undefined;
+    let tempRestoreFilePath: string | null = null;
 
     try {
       // Get backup record from JSON metadata (primary source)
@@ -452,44 +547,49 @@ class BackupService {
         throw new Error('Cannot restore from incomplete or failed backup');
       }
 
+      const localBackupFile = await this.ensureLocalBackupFile(backup);
+      tempRestoreFilePath = localBackupFile.cleanup ? localBackupFile.localPath : null;
+
       // Verify backup file exists
-      if (!fs.existsSync(backup.filePath)) {
+      if (!fs.existsSync(localBackupFile.localPath)) {
         throw new Error(`Backup file not found: ${backup.filePath}`);
       }
 
       // SAFETY: Verify backup file integrity using checksum
       if (backup.checksum) {
-        const currentChecksum = await this.calculateChecksum(backup.filePath);
+        const currentChecksum = await this.calculateChecksum(localBackupFile.localPath);
         if (currentChecksum !== backup.checksum) {
           throw new Error('Backup file integrity check failed. The file may be corrupted.');
         }
       }
 
       // SAFETY: Verify backup file size matches
-      const currentFileSize = await this.getFileSize(backup.filePath);
+      const currentFileSize = await this.getFileSize(localBackupFile.localPath);
       if (backup.fileSize && currentFileSize !== backup.fileSize) {
         throw new Error(`Backup file size mismatch. Expected ${backup.fileSize} bytes, got ${currentFileSize} bytes. The file may be corrupted.`);
       }
 
       // SAFETY: Always create pre-restore backup (override user choice for safety)
       // This ensures we can always recover if something goes wrong
-      const preRestoreResult = await this.createBackup({
-        name: `Pre-Restore Safety Backup`,
-        description: `Automatic backup created before restoring from: ${backup.metadata.name || 'backup'}`,
-        trigger: BackupTrigger.PRE_RESTORE,
-        userId,
-        retentionDays: 90 // Keep safety backups longer
-      });
+      if (createPreRestoreBackup) {
+        const preRestoreResult = await this.createBackup({
+          name: `Pre-Restore Safety Backup`,
+          description: `Automatic backup created before restoring from: ${backup.metadata.name || 'backup'}`,
+          trigger: BackupTrigger.PRE_RESTORE,
+          userId,
+          retentionDays: 90 // Keep safety backups longer
+        });
 
-      if (!preRestoreResult.success) {
-        throw new Error(`Failed to create safety backup before restoration: ${preRestoreResult.error}. Aborting restore for safety.`);
-      }
-      
-      preRestoreBackupId = preRestoreResult.backupId;
-      
-      // SAFETY: Mark the pre-restore backup as retained so it won't be auto-deleted
-      if (preRestoreBackupId) {
-        await this.toggleRetention(preRestoreBackupId, true);
+        if (!preRestoreResult.success) {
+          throw new Error(`Failed to create safety backup before restoration: ${preRestoreResult.error}. Aborting restore for safety.`);
+        }
+
+        preRestoreBackupId = preRestoreResult.backupId;
+
+        // SAFETY: Mark the pre-restore backup as retained so it won't be auto-deleted
+        if (preRestoreBackupId) {
+          await this.toggleRetention(preRestoreBackupId, true);
+        }
       }
 
       // Create restoration record in JSON metadata
@@ -510,7 +610,7 @@ class BackupService {
       restorationRecord = { id: restorationId };
 
       // Execute restoration
-      await this.executePgRestore(config, backup.filePath, backup.metadata.isCompressed, dropExisting);
+      await this.executePgRestore(config, localBackupFile.localPath, backup.metadata.isCompressed, dropExisting);
 
       const duration = Math.round((Date.now() - startTime) / 1000);
 
@@ -589,6 +689,8 @@ class BackupService {
         duration,
         preRestoreBackupId
       };
+    } finally {
+      await this.cleanupTempFile(tempRestoreFilePath);
     }
   }
 
@@ -790,7 +892,12 @@ class BackupService {
   }
 
   async getBackup(id: string) {
-    return prisma.databaseBackup.findUnique({
+    const backup = await this.metadataManager.getBackupById(id);
+    if (!backup) {
+      return null;
+    }
+
+    const dbBackup = await prisma.databaseBackup.findUnique({
       where: { id },
       include: {
         createdBy: {
@@ -806,6 +913,40 @@ class BackupService {
         }
       }
     });
+
+    const storage = this.getStorageInfo(backup);
+
+    return {
+      id: backup.id,
+      name: backup.metadata.name || dbBackup?.name || 'Unnamed Backup',
+      description: backup.metadata.description || dbBackup?.description || null,
+      type: backup.type,
+      trigger: backup.trigger,
+      status: backup.status,
+      fileName: backup.filename,
+      filePath: backup.filePath,
+      fileSize: backup.fileSize,
+      checksum: backup.checksum || null,
+      isCompressed: backup.metadata.isCompressed || false,
+      format: backup.metadata.format || 'custom',
+      databaseName: backup.metadata.databaseName || '',
+      databaseSize: backup.databaseSize,
+      tableCount: backup.tableCount,
+      recordCount: BigInt(backup.metadata.recordCount || 0),
+      startedAt: backup.startedAt,
+      completedAt: backup.completedAt,
+      duration: backup.metadata.duration || null,
+      errorMessage: backup.error,
+      expiresAt: backup.expiresAt,
+      isRetained: !backup.expiresAt,
+      createdAt: backup.startedAt,
+      createdBy: dbBackup?.createdBy || null,
+      restorations: dbBackup?.restorations || [],
+      storageProvider: storage.storageProvider,
+      storageBucket: storage.storageBucket,
+      storageKey: storage.storageKey,
+      storageUrl: storage.storageUrl,
+    };
   }
 
   /**
@@ -837,50 +978,75 @@ class BackupService {
       };
     }
 
-    // Check if file exists
-    const fileExists = fs.existsSync(backup.filePath);
-    if (!fileExists) {
-      errors.push(`Backup file not found at: ${backup.filePath}`);
-      return {
-        isValid: false,
-        fileExists: false,
-        checksumValid: null,
-        fileSizeValid: null,
-        errors,
-        warnings
-      };
-    }
-
-    // Verify file size
+    const storage = this.getStorageInfo(backup);
+    let fileExists = false;
     let fileSizeValid: boolean | null = null;
-    try {
-      const currentSize = await this.getFileSize(backup.filePath);
-      if (backup.fileSize) {
-        fileSizeValid = currentSize === backup.fileSize;
-        if (!fileSizeValid) {
-          errors.push(`File size mismatch: expected ${backup.fileSize} bytes, got ${currentSize} bytes`);
-        }
-      } else {
-        warnings.push('No file size recorded for comparison');
-      }
-    } catch (error) {
-      errors.push(`Failed to read file size: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-
-    // Verify checksum
     let checksumValid: boolean | null = null;
+    let tempPath: string | null = null;
+
     try {
-      if (backup.checksum) {
-        const currentChecksum = await this.calculateChecksum(backup.filePath);
-        checksumValid = currentChecksum === backup.checksum;
-        if (!checksumValid) {
-          errors.push('Checksum mismatch: file may be corrupted');
+      if (storage.isRemote && storage.storageKey) {
+        const remoteHead = await headObject(storage.storageKey);
+        fileExists = true;
+
+        if (backup.fileSize) {
+          fileSizeValid = remoteHead.size === backup.fileSize;
+          if (!fileSizeValid) {
+            errors.push(`File size mismatch: expected ${backup.fileSize} bytes, got ${remoteHead.size} bytes`);
+          }
+        } else {
+          warnings.push('No file size recorded for comparison');
+        }
+
+        if (backup.checksum) {
+          tempPath = await this.createTempBackupPath(backup.filename);
+          await downloadObjectToFile(storage.storageKey, tempPath);
+          const currentChecksum = await this.calculateChecksum(tempPath);
+          checksumValid = currentChecksum === backup.checksum;
+          if (!checksumValid) {
+            errors.push('Checksum mismatch: file may be corrupted');
+          }
+        } else {
+          warnings.push('No checksum recorded for verification');
         }
       } else {
-        warnings.push('No checksum recorded for verification');
+        fileExists = fs.existsSync(backup.filePath);
+        if (!fileExists) {
+          errors.push(`Backup file not found at: ${backup.filePath}`);
+          return {
+            isValid: false,
+            fileExists: false,
+            checksumValid: null,
+            fileSizeValid: null,
+            errors,
+            warnings
+          };
+        }
+
+        const currentSize = await this.getFileSize(backup.filePath);
+        if (backup.fileSize) {
+          fileSizeValid = currentSize === backup.fileSize;
+          if (!fileSizeValid) {
+            errors.push(`File size mismatch: expected ${backup.fileSize} bytes, got ${currentSize} bytes`);
+          }
+        } else {
+          warnings.push('No file size recorded for comparison');
+        }
+
+        if (backup.checksum) {
+          const currentChecksum = await this.calculateChecksum(backup.filePath);
+          checksumValid = currentChecksum === backup.checksum;
+          if (!checksumValid) {
+            errors.push('Checksum mismatch: file may be corrupted');
+          }
+        } else {
+          warnings.push('No checksum recorded for verification');
+        }
       }
     } catch (error) {
-      errors.push(`Failed to calculate checksum: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      errors.push(`Failed to verify backup: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      await this.cleanupTempFile(tempPath);
     }
 
     // Check backup age
@@ -901,22 +1067,25 @@ class BackupService {
 
   async deleteBackup(id: string): Promise<{ success: boolean; error?: string }> {
     try {
-      const backup = await prisma.databaseBackup.findUnique({
-        where: { id }
-      });
+      const backup = await this.metadataManager.getBackupById(id);
 
       if (!backup) {
         return { success: false, error: 'Backup not found' };
       }
 
-      if (backup.isRetained) {
+      if (!backup.expiresAt) {
         return { success: false, error: 'Cannot delete retained backup. Remove retention first.' };
       }
 
-      // Delete the file if it exists
-      if (fs.existsSync(backup.filePath)) {
+      const storage = this.getStorageInfo(backup);
+
+      if (storage.isRemote && storage.storageKey) {
+        await deleteObject(storage.storageKey);
+      } else if (fs.existsSync(backup.filePath)) {
         await fsPromises.unlink(backup.filePath);
       }
+
+      await this.metadataManager.deleteBackup(id);
 
       // Update status to deleted (soft delete)
       await prisma.databaseBackup.update({
@@ -998,14 +1167,18 @@ class BackupService {
     let freedSpace = BigInt(0);
 
     for (const backup of expiredBackups) {
-      // Delete physical file
-      if (fs.existsSync(backup.filePath)) {
-        try {
+      const storage = this.getStorageInfo(backup);
+
+      try {
+        if (storage.isRemote && storage.storageKey) {
+          await deleteObject(storage.storageKey);
+          freedSpace += backup.fileSize || BigInt(0);
+        } else if (fs.existsSync(backup.filePath)) {
           await fsPromises.unlink(backup.filePath);
           freedSpace += backup.fileSize || BigInt(0);
-        } catch (error) {
-          console.error(`Failed to delete backup file: ${backup.filePath}`, error);
         }
+      } catch (error) {
+        console.error(`Failed to delete backup file: ${backup.filePath}`, error);
       }
 
       // Remove from JSON metadata
@@ -1148,6 +1321,34 @@ class BackupService {
 
     for (const backup of backupsToDelete) {
       await this.deleteBackup(backup.id);
+    }
+  }
+
+  async getBackupDownloadUrl(id: string): Promise<{ success: boolean; url?: string; error?: string }> {
+    try {
+      const backup = await this.metadataManager.getBackupById(id);
+      if (!backup) {
+        return { success: false, error: 'Backup not found' };
+      }
+
+      if (backup.status !== BackupStatus.COMPLETED) {
+        return { success: false, error: 'Only completed backups can be downloaded' };
+      }
+
+      const storage = this.getStorageInfo(backup);
+      if (storage.isRemote && storage.storageKey) {
+        const url = await getObjectDownloadUrl(storage.storageKey, {
+          fileName: backup.filename,
+        });
+        return { success: true, url };
+      }
+
+      return { success: false, error: 'This backup is stored locally and has no remote download URL' };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
     }
   }
 }
