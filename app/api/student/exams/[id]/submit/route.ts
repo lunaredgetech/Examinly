@@ -108,6 +108,69 @@ function normalizeAnswerToText(answer: unknown): string {
   }
 }
 
+function normalizeForSimilarity(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function tokenSetFromText(text: string): Set<string> {
+  const normalized = normalizeForSimilarity(text)
+  if (!normalized) return new Set()
+  return new Set(normalized.split(' ').filter((token) => token.length > 2))
+}
+
+function getEssayFallbackScore(
+  studentAnswer: string,
+  referenceAnswer: unknown,
+  maxMarks: number
+): { marksAwarded: number; isCorrect: boolean | null } {
+  const normalizedStudent = normalizeForSimilarity(studentAnswer)
+  if (!normalizedStudent) {
+    return { marksAwarded: 0, isCorrect: false }
+  }
+
+  const normalizedReference = normalizeForSimilarity(normalizeAnswerToText(referenceAnswer))
+  if (!normalizedReference) {
+    return { marksAwarded: 0, isCorrect: null }
+  }
+
+  if (normalizedStudent === normalizedReference) {
+    return { marksAwarded: maxMarks, isCorrect: true }
+  }
+
+  const studentTokens = tokenSetFromText(normalizedStudent)
+  const referenceTokens = tokenSetFromText(normalizedReference)
+
+  if (studentTokens.size === 0 || referenceTokens.size === 0) {
+    return { marksAwarded: 0, isCorrect: null }
+  }
+
+  let sharedTokens = 0
+  for (const token of referenceTokens) {
+    if (studentTokens.has(token)) {
+      sharedTokens += 1
+    }
+  }
+
+  const coverage = sharedTokens / referenceTokens.size
+
+  if (coverage >= 0.75) {
+    return { marksAwarded: maxMarks, isCorrect: true }
+  }
+
+  if (coverage >= 0.45) {
+    return {
+      marksAwarded: Math.max(1, Math.min(maxMarks, Math.round(maxMarks * 0.5))),
+      isCorrect: null,
+    }
+  }
+
+  return { marksAwarded: 0, isCorrect: null }
+}
+
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     const session = await getServerSession(authOptions)
@@ -182,45 +245,73 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       const studentAnswer = finalAnswers[question.id]
       let isCorrect: boolean | null = false
       let marksAwarded = 0
+      const subjectiveQuestionType: 'SHORT_ANSWER' | 'ESSAY' | null = isSubjectiveQuestionType(question.type)
+        ? question.type
+        : null
+      const isSubjective = subjectiveQuestionType !== null
+      const subjectiveContext = isSubjective
+        ? extractSubjectiveQuestionContext(question.metadata, question.correctAnswer)
+        : null
+      const normalizedStudentAnswer = isSubjective ? normalizeAnswerToText(studentAnswer) : ''
 
-      if (isSubjectiveQuestionType(question.type) && aiGradingConfig.enabled) {
-        const subjectiveContext = extractSubjectiveQuestionContext(question.metadata, question.correctAnswer)
-        try {
-          const aiResult = await gradeSubjectiveAnswer(
-            {
-              questionType: question.type,
-              questionText: question.question,
-              studentAnswer: normalizeAnswerToText(studentAnswer),
-              maxMarks: question.marks,
-              rubric: subjectiveContext.rubric,
-              rubricText: subjectiveContext.rubricText,
-              referenceAnswer: subjectiveContext.referenceAnswer,
-              expectedLength: subjectiveContext.expectedLength,
-              maxWords: subjectiveContext.maxWords,
-              alternativeAnswers: subjectiveContext.alternativeAnswers,
-              caseSensitive: subjectiveContext.caseSensitive,
-            },
-            aiGradingConfig
-          )
-          marksAwarded = Math.max(0, Math.min(question.marks, Math.round(aiResult.awardedMarks)))
-          isCorrect = getSubjectiveCorrectness(marksAwarded, question.marks, aiResult.reviewFlag)
-        } catch (aiError) {
-          console.error('AI grading failed, falling back to deterministic grading:', aiError)
-          isCorrect = compareAnswers(
-            studentAnswer,
-            subjectiveContext.referenceAnswer,
-            question.type,
-            {
-              alternativeAnswers: subjectiveContext.alternativeAnswers,
-              caseSensitive: subjectiveContext.caseSensitive,
+      if (isSubjective && aiGradingConfig.enabled) {
+        if (!normalizedStudentAnswer.trim()) {
+          isCorrect = false
+          marksAwarded = 0
+        } else {
+          try {
+            const aiResult = await gradeSubjectiveAnswer(
+              {
+                questionType: subjectiveQuestionType,
+                questionText: question.question,
+                studentAnswer: normalizedStudentAnswer,
+                maxMarks: question.marks,
+                rubric: subjectiveContext?.rubric,
+                rubricText: subjectiveContext?.rubricText,
+                referenceAnswer: subjectiveContext?.referenceAnswer,
+                expectedLength: subjectiveContext?.expectedLength,
+                maxWords: subjectiveContext?.maxWords,
+                alternativeAnswers: subjectiveContext?.alternativeAnswers,
+                caseSensitive: subjectiveContext?.caseSensitive,
+              },
+              aiGradingConfig
+            )
+            marksAwarded = Math.max(0, Math.min(question.marks, Math.round(aiResult.awardedMarks)))
+            isCorrect = getSubjectiveCorrectness(marksAwarded, question.marks, aiResult.reviewFlag)
+          } catch (aiError) {
+            console.error('AI grading failed, falling back to deterministic grading:', aiError)
+
+            if (subjectiveQuestionType === 'ESSAY') {
+              const essayFallback = getEssayFallbackScore(
+                normalizedStudentAnswer,
+                subjectiveContext?.referenceAnswer,
+                question.marks
+              )
+              isCorrect = essayFallback.isCorrect
+              marksAwarded = essayFallback.marksAwarded
+            } else {
+              isCorrect = compareAnswers(
+                studentAnswer,
+                subjectiveContext?.referenceAnswer,
+                question.type,
+                {
+                  alternativeAnswers: subjectiveContext?.alternativeAnswers,
+                  caseSensitive: subjectiveContext?.caseSensitive,
+                }
+              )
+              marksAwarded = isCorrect ? question.marks : 0
             }
-          )
-          marksAwarded = isCorrect ? question.marks : 0
+          }
         }
+      } else if (subjectiveQuestionType === 'ESSAY') {
+        const essayFallback = getEssayFallbackScore(
+          normalizeAnswerToText(studentAnswer),
+          subjectiveContext?.referenceAnswer ?? question.correctAnswer,
+          question.marks
+        )
+        isCorrect = essayFallback.isCorrect
+        marksAwarded = essayFallback.marksAwarded
       } else {
-        const subjectiveContext = isSubjectiveQuestionType(question.type)
-          ? extractSubjectiveQuestionContext(question.metadata, question.correctAnswer)
-          : null
         isCorrect = compareAnswers(
           studentAnswer,
           subjectiveContext?.referenceAnswer ?? question.correctAnswer,

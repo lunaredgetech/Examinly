@@ -9,8 +9,9 @@ import {
 const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions'
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages'
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions'
-const REQUEST_TIMEOUT_MS = 20000
-const MAX_ATTEMPTS = 2
+// Keep AI grading calls bounded to avoid long-running exam submission requests.
+const REQUEST_TIMEOUT_MS = 12000
+const MAX_ATTEMPTS = 1
 
 function extractJsonObject(text: string): string {
   const start = text.indexOf('{')
