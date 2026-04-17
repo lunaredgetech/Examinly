@@ -53,6 +53,8 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
   const [localAnswer, setLocalAnswer] = useState(answer)
   const [showValidation, setShowValidation] = useState(false)
   const debounceRef = useRef<NodeJS.Timeout>()
+  const drawingCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const isDrawingRef = useRef(false)
 
   const status = getQuestionStatus(question.id)
   const isAnswered = status === 'answered'
@@ -352,6 +354,44 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
     return normalizeOptions(canonicalAnswers.options ?? question.options ?? [])
   }, [canonicalAnswers.options, question.options, normalizeOptions])
 
+  useEffect(() => {
+    if (question.type !== 'DRAWING') {
+      return
+    }
+
+    const answerFormat = (canonicalAnswers?.format as string) ?? 'drawing'
+    if (answerFormat === 'text') {
+      return
+    }
+
+    const canvas = drawingCanvasRef.current
+    if (!canvas) {
+      return
+    }
+
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      return
+    }
+
+    const resetCanvas = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+    }
+
+    resetCanvas()
+
+    if (typeof localAnswer === 'string' && localAnswer.startsWith('data:')) {
+      const img = new Image()
+      img.onload = () => {
+        resetCanvas()
+        ctx.drawImage(img, 0, 0)
+      }
+      img.src = localAnswer
+    }
+  }, [question.id, question.type, canonicalAnswers?.format, localAnswer])
+
   const renderAnswerInput = () => {
     switch (question.type) {
       case 'MULTIPLE_CHOICE':
@@ -634,27 +674,8 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
 
   // Basic drawing input: canvas with save to data URL
   const renderDrawing = () => {
-    const canvasRef = useRef<HTMLCanvasElement | null>(null)
-    const isDrawingRef = useRef(false)
-
-    useEffect(() => {
-      const canvas = canvasRef.current
-      if (!canvas) return
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-      // Initialize white background
-      ctx.fillStyle = '#ffffff'
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
-      // If there's existing drawing data, load it
-      if (localAnswer && typeof localAnswer === 'string' && localAnswer.startsWith('data:')) {
-        const img = new Image()
-        img.onload = () => ctx.drawImage(img, 0, 0)
-        img.src = localAnswer
-      }
-    }, [])
-
     const start = (e: React.PointerEvent) => {
-      const canvas = canvasRef.current
+      const canvas = drawingCanvasRef.current
       if (!canvas) return
       const rect = canvas.getBoundingClientRect()
       const ctx = canvas.getContext('2d')
@@ -666,7 +687,7 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
 
     const draw = (e: React.PointerEvent) => {
       if (!isDrawingRef.current) return
-      const canvas = canvasRef.current
+      const canvas = drawingCanvasRef.current
       if (!canvas) return
       const rect = canvas.getBoundingClientRect()
       const ctx = canvas.getContext('2d')
@@ -681,14 +702,14 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
     const end = () => {
       if (!isDrawingRef.current) return
       isDrawingRef.current = false
-      const canvas = canvasRef.current
+      const canvas = drawingCanvasRef.current
       if (!canvas) return
       const data = canvas.toDataURL('image/png')
       setLocalAnswer(data)
     }
 
     const clearCanvas = () => {
-      const canvas = canvasRef.current
+      const canvas = drawingCanvasRef.current
       if (!canvas) return
       const ctx = canvas.getContext('2d')
       if (!ctx) return
@@ -721,7 +742,7 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
         <Label className="text-sm font-medium text-gray-700">Draw your answer</Label>
         <div className="border rounded overflow-hidden">
           <canvas
-            ref={canvasRef}
+            ref={drawingCanvasRef}
             width={800}
             height={300}
             className="w-full touch-none"
@@ -733,7 +754,7 @@ export function QuestionDisplay({ question, answer, onAnswerChange, className }:
         </div>
         <div className="flex gap-2">
           <Button size="sm" onClick={clearCanvas}>Clear</Button>
-          <Button size="sm" onClick={() => { const c = canvasRef.current; if (c) setLocalAnswer(c.toDataURL('image/png')) }}>Save</Button>
+          <Button size="sm" onClick={() => { const c = drawingCanvasRef.current; if (c) setLocalAnswer(c.toDataURL('image/png')) }}>Save</Button>
         </div>
       </div>
     )
