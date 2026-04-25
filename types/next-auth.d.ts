@@ -54,9 +54,13 @@ declare module "next-auth/jwt" {
     role: Role
     phone?: string | null
     username?: string | null
+    parentType?: string | null
     institutionId?: string | null
     parentId?: string | null
     classId?: string | null
     isSelfManaged?: boolean
+    invalidSession?: boolean
+    userValidatedAt?: number
+    userValidationBackoffUntil?: number
   }
 }

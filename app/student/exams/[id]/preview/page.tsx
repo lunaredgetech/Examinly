@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
-import { ImageIcon, Play, Volume2, Check, X } from 'lucide-react'
+import { ImageIcon, Play, Volume2, Check } from 'lucide-react'
 
 // Preview loading skeleton
 function PreviewLoadingSkeleton() {
@@ -88,6 +88,177 @@ export default function ExamPreview() {
   }).length ?? 0
 
   const unanswered = total - answeredCount
+
+  const coerceOptionsArray = (rawOptions: any): any[] => {
+    if (Array.isArray(rawOptions)) return rawOptions
+    if (rawOptions && typeof rawOptions === 'object') {
+      if (Array.isArray(rawOptions.options)) return rawOptions.options
+      if (rawOptions.options && typeof rawOptions.options === 'object') return Object.values(rawOptions.options)
+
+      const optionShapeKeys = ['id', 'text', 'label', 'media', 'isCorrect', 'value']
+      if (optionShapeKeys.some((key) => key in rawOptions)) return [rawOptions]
+
+      return Object.values(rawOptions)
+    }
+    return []
+  }
+
+  const normalizeOption = (option: any, index: number) => {
+    if (option && typeof option === 'object' && !Array.isArray(option)) {
+      const textCandidate = [option.text, option.label, option.value].find(
+        (value) => typeof value === 'string' && value.trim() !== ''
+      )
+      const media = Array.isArray(option.media) ? option.media : []
+      const fallbackText = media.length > 0 ? '[Media option]' : `Option ${String.fromCharCode(65 + index)}`
+
+      return {
+        id: typeof option.id === 'string' ? option.id : undefined,
+        text: (typeof textCandidate === 'string' ? textCandidate : fallbackText).trim(),
+      }
+    }
+
+    if (typeof option === 'string') {
+      return { id: undefined, text: option }
+    }
+
+    return {
+      id: undefined,
+      text: String(option ?? '').trim() || `Option ${String.fromCharCode(65 + index)}`,
+    }
+  }
+
+  const unwrapAnswerValues = (value: any): Array<string | number | boolean> => {
+    if (value === null || value === undefined) return []
+    if (Array.isArray(value)) return value.flatMap((item) => unwrapAnswerValues(item))
+
+    if (typeof value === 'string') {
+      const trimmed = value.trim()
+      if (trimmed === '') return []
+      try {
+        return unwrapAnswerValues(JSON.parse(trimmed))
+      } catch {
+        return [trimmed]
+      }
+    }
+
+    if (typeof value === 'object') {
+      const objectValue = value as Record<string, any>
+      const keys = ['selectedIndex', 'index', 'value', 'answer', 'option', 'id', 'text']
+      const extracted = keys
+        .filter((key) => key in objectValue)
+        .flatMap((key) => unwrapAnswerValues(objectValue[key]))
+
+      if (extracted.length > 0) return extracted
+
+      const objectKeys = Object.keys(objectValue)
+      if (objectKeys.length === 1) return unwrapAnswerValues(objectValue[objectKeys[0]])
+
+      return []
+    }
+
+    if (typeof value === 'number' || typeof value === 'boolean') {
+      return [value]
+    }
+
+    return [String(value)]
+  }
+
+  const optionMatchesAnswer = (
+    answerValues: Array<string | number | boolean>,
+    optionIndex: number,
+    option: { id?: string; text: string }
+  ) => {
+    const optionTextNormalized = option.text.trim().toLowerCase()
+
+    return answerValues.some((value) => {
+      if (typeof value === 'number') return value === optionIndex
+      if (typeof value === 'boolean') return false
+
+      const normalized = String(value).trim()
+      if (normalized === '') return false
+      if (normalized === String(optionIndex)) return true
+      if (option.id && normalized === option.id) return true
+
+      return normalized.toLowerCase() === optionTextNormalized
+    })
+  }
+
+  const resolveAnswerValue = (value: any): any => {
+    if (value === null || value === undefined) return value
+
+    if (typeof value === 'string') {
+      const trimmed = value.trim()
+      if (trimmed === '') return ''
+
+      try {
+        return resolveAnswerValue(JSON.parse(trimmed))
+      } catch {
+        return value
+      }
+    }
+
+    if (Array.isArray(value)) {
+      return value.map((item) => resolveAnswerValue(item))
+    }
+
+    if (typeof value === 'object') {
+      const objectValue = value as Record<string, any>
+      const keys = ['value', 'answer', 'text', 'drawing', 'expression', 'content']
+      for (const key of keys) {
+        if (key in objectValue) return resolveAnswerValue(objectValue[key])
+      }
+
+      const objectKeys = Object.keys(objectValue)
+      if (objectKeys.length === 1) return resolveAnswerValue(objectValue[objectKeys[0]])
+    }
+
+    return value
+  }
+
+  const extractDrawingDataUrl = (value: any): string | null => {
+    const resolved = resolveAnswerValue(value)
+
+    if (typeof resolved === 'string') {
+      const trimmed = resolved.trim()
+      if (trimmed.startsWith('data:image/')) return trimmed
+      return null
+    }
+
+    if (Array.isArray(resolved)) {
+      for (const item of resolved) {
+        const dataUrl = extractDrawingDataUrl(item)
+        if (dataUrl) return dataUrl
+      }
+    }
+
+    if (resolved && typeof resolved === 'object') {
+      for (const candidate of Object.values(resolved)) {
+        const dataUrl = extractDrawingDataUrl(candidate)
+        if (dataUrl) return dataUrl
+      }
+    }
+
+    return null
+  }
+
+  const formatPreviewValue = (value: any): string => {
+    const resolved = resolveAnswerValue(value)
+
+    if (resolved === null || resolved === undefined) return ''
+    if (typeof resolved === 'string') return resolved
+    if (typeof resolved === 'number' || typeof resolved === 'boolean') return String(resolved)
+    if (Array.isArray(resolved)) return resolved.map((item) => formatPreviewValue(item)).filter(Boolean).join(', ')
+
+    if (typeof resolved === 'object') {
+      const textCandidate = ['text', 'label', 'value']
+        .map((key) => resolved?.[key])
+        .find((candidate) => typeof candidate === 'string' && candidate.trim() !== '')
+      if (typeof textCandidate === 'string') return textCandidate
+      return 'Answer provided'
+    }
+
+    return String(resolved)
+  }
 
   const doSubmit = async () => {
     try {
@@ -206,87 +377,71 @@ export default function ExamPreview() {
                   <div className="my-3">
                     <div className="space-y-2">
                       {q.type === 'MULTIPLE_CHOICE' && (q.options || q.answers?.options) && (() => {
-                        const options = q.options || q.answers?.options || []
-                        const correctAnswer = q.answers?.correctAnswer ?? q.correctAnswer
-                        const userAnswer = answers[q.id]
-                        const userAnswerArray = Array.isArray(userAnswer) ? userAnswer : (userAnswer != null ? [userAnswer] : [])
-                        
-                        return options.map((option: string, index: number) => {
-                          const optionLabel = String.fromCharCode(65 + index)
-                          const isCorrect = Array.isArray(correctAnswer) 
-                            ? correctAnswer.includes(index) 
-                            : correctAnswer === index
-                          const isUserAnswer = userAnswerArray.includes(index)
-                          
-                          return (
-                            <div 
-                              key={index} 
-                              className={`flex items-center gap-2 p-2 sm:p-3 rounded-lg border text-sm sm:text-base ${
-                                isCorrect 
-                                  ? 'bg-green-50 border-green-300' 
-                                  : isUserAnswer 
-                                  ? 'bg-red-50 border-red-300'
-                                  : 'bg-gray-50 border-gray-200'
-                              }`}
-                            >
-                              <div className={`flex items-center justify-center size-5 sm:size-6 rounded-full flex-shrink-0 ${
-                                isCorrect ? 'bg-green-500' : isUserAnswer ? 'bg-red-500' : 'bg-gray-300'
-                              }`}>
-                                {isCorrect ? (
-                                  <Check className="size-3 sm:size-4 text-white" />
-                                ) : isUserAnswer ? (
-                                  <X className="size-3 sm:size-4 text-white" />
-                                ) : (
-                                  <span className="text-white text-xs font-medium">{optionLabel}</span>
-                                )}
-                              </div>
-                              <span className={`flex-1 ${isCorrect ? 'font-medium text-green-900' : isUserAnswer ? 'text-red-900' : 'text-gray-700'}`}>
-                                {option}
-                              </span>
-                              {isCorrect && <span className="text-xs text-green-700 font-medium">Correct</span>}
-                              {isUserAnswer && !isCorrect && <span className="text-xs text-red-700 font-medium">Your answer</span>}
+                        const options = coerceOptionsArray(q.options || q.answers?.options || [])
+                        const userAnswerValues = unwrapAnswerValues(answers[q.id])
+
+                        const selectedOptions = options
+                          .map((rawOption: any, index: number) => {
+                            const option = normalizeOption(rawOption, index)
+                            const isUserAnswer = optionMatchesAnswer(userAnswerValues, index, option)
+                            return {
+                              key: option.id || String(index),
+                              label: String.fromCharCode(65 + index),
+                              text: option.text,
+                              isUserAnswer,
+                            }
+                          })
+                          .filter((entry) => entry.isUserAnswer)
+
+                        if (selectedOptions.length === 0) {
+                          return <div className="text-sm text-muted-foreground">No answer selected</div>
+                        }
+
+                        return selectedOptions.map((entry) => (
+                          <div
+                            key={entry.key}
+                            className="flex items-center gap-2 p-2 sm:p-3 rounded-lg border text-sm sm:text-base bg-blue-50 border-blue-300"
+                          >
+                            <div className="flex items-center justify-center size-5 sm:size-6 rounded-full flex-shrink-0 bg-blue-600">
+                              <Check className="size-3 sm:size-4 text-white" />
                             </div>
-                          )
-                        })
+                            <span className="flex-1 font-medium text-blue-900">
+                              {entry.label}. {entry.text}
+                            </span>
+                            <span className="text-xs text-blue-700 font-medium">Selected</span>
+                          </div>
+                        ))
                       })()}
                       
                       {q.type === 'TRUE_FALSE' && (() => {
-                        const correctAnswer = q.answers?.correctAnswer ?? q.correctAnswer
-                        const userAnswer = answers[q.id]
-                        
-                        return ['True', 'False'].map((option, index) => {
+                        const userAnswerValues = unwrapAnswerValues(answers[q.id])
+
+                        const selectedOption = ['True', 'False'].find((option, index) => {
                           const isTrue = index === 0
-                          const isCorrect = (isTrue && correctAnswer === true) || (!isTrue && correctAnswer === false)
-                          const isUserAnswer = (isTrue && userAnswer === true) || (!isTrue && userAnswer === false)
-                          
-                          return (
-                            <div 
-                              key={option}
-                              className={`flex items-center gap-2 p-2 sm:p-3 rounded-lg border text-sm sm:text-base ${
-                                isCorrect 
-                                  ? 'bg-green-50 border-green-300' 
-                                  : isUserAnswer 
-                                  ? 'bg-red-50 border-red-300'
-                                  : 'bg-gray-50 border-gray-200'
-                              }`}
-                            >
-                              <div className={`flex items-center justify-center size-5 sm:size-6 rounded-full flex-shrink-0 ${
-                                isCorrect ? 'bg-green-500' : isUserAnswer ? 'bg-red-500' : 'bg-gray-300'
-                              }`}>
-                                {isCorrect ? (
-                                  <Check className="size-3 sm:size-4 text-white" />
-                                ) : isUserAnswer ? (
-                                  <X className="size-3 sm:size-4 text-white" />
-                                ) : null}
-                              </div>
-                              <span className={`flex-1 ${isCorrect ? 'font-medium text-green-900' : isUserAnswer ? 'text-red-900' : 'text-gray-700'}`}>
-                                {option}
-                              </span>
-                              {isCorrect && <span className="text-xs text-green-700 font-medium">Correct</span>}
-                              {isUserAnswer && !isCorrect && <span className="text-xs text-red-700 font-medium">Your answer</span>}
-                            </div>
-                          )
+                          return userAnswerValues.some((value) => {
+                            if (typeof value === 'boolean') return value === isTrue
+                            const normalized = String(value).trim().toLowerCase()
+                            return isTrue
+                              ? normalized === 'true' || normalized === '1'
+                              : normalized === 'false' || normalized === '0'
+                          })
                         })
+
+                        if (!selectedOption) {
+                          return <div className="text-sm text-muted-foreground">No answer selected</div>
+                        }
+
+                        return (
+                          <div className="flex items-center gap-2 p-2 sm:p-3 rounded-lg border text-sm sm:text-base bg-blue-50 border-blue-300">
+                            <div className="flex items-center justify-center size-5 sm:size-6 rounded-full flex-shrink-0 bg-blue-600">
+                              <Check className="size-3 sm:size-4 text-white" />
+                            </div>
+                            <span className="flex-1 font-medium text-blue-900">
+                              {selectedOption}
+                            </span>
+                            <span className="text-xs text-blue-700 font-medium">Selected</span>
+                          </div>
+                        )
                       })()}
                     </div>
                   </div>
@@ -300,8 +455,44 @@ export default function ExamPreview() {
                       {(() => {
                         const a = answers[q.id]
                         if (a == null) return <em className="text-muted-foreground">No answer</em>
-                        if (Array.isArray(a)) return a.map((v: any) => <div key={String(v)}>{typeof v === 'number' ? (String.fromCharCode(65 + v) + '.') : v}</div>)
-                        return <div dangerouslySetInnerHTML={{ __html: String(a) }} />
+
+                        if (q.type === 'DRAWING') {
+                          const drawingDataUrl = extractDrawingDataUrl(a)
+                          if (drawingDataUrl) {
+                            return (
+                              <img
+                                src={drawingDataUrl}
+                                alt={`Drawing answer for question ${idx + 1}`}
+                                className="max-w-full max-h-80 border rounded bg-white object-contain"
+                              />
+                            )
+                          }
+                        }
+
+                        const resolved = resolveAnswerValue(a)
+
+                        if (Array.isArray(resolved)) {
+                          const values = resolved.map((v: any) => formatPreviewValue(v)).filter((v) => v.trim() !== '')
+                          if (values.length === 0) return <em className="text-muted-foreground">No answer</em>
+                          return values.map((value, valueIndex) => (
+                            <div key={`${q.id}-answer-${valueIndex}`} className="whitespace-pre-wrap">
+                              {value}
+                            </div>
+                          ))
+                        }
+
+                        if (typeof resolved === 'string') {
+                          const trimmed = resolved.trim()
+                          if (trimmed === '') return <em className="text-muted-foreground">No answer</em>
+
+                          if (trimmed.startsWith('<') && trimmed.endsWith('>')) {
+                            return <div dangerouslySetInnerHTML={{ __html: trimmed }} />
+                          }
+
+                          return <div className="whitespace-pre-wrap">{trimmed}</div>
+                        }
+
+                        return <div className="whitespace-pre-wrap">{formatPreviewValue(resolved)}</div>
                       })()}
                     </div>
                   </div>

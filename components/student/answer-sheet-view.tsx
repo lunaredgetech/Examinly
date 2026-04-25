@@ -69,6 +69,51 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
     })
   }
 
+  const coerceOptionsArray = (options: any): any[] => {
+    if (!options) return []
+    if (Array.isArray(options)) return options
+    if (typeof options === 'object') {
+      if (Array.isArray(options.options)) return options.options
+      if (options.options && typeof options.options === 'object') return Object.values(options.options)
+
+      const optionShapeKeys = ['id', 'text', 'label', 'media', 'isCorrect', 'value']
+      if (optionShapeKeys.some((key) => key in options)) return [options]
+
+      return Object.values(options)
+    }
+    return []
+  }
+
+  const getOptionId = (option: any): string | null => {
+    if (option && typeof option === 'object' && typeof option.id === 'string') {
+      return option.id
+    }
+    return null
+  }
+
+  const getOptionText = (option: any, index?: number): string => {
+    if (typeof option === 'string') return option
+
+    if (option && typeof option === 'object') {
+      const textCandidate = [option.text, option.label, option.value].find(
+        (value) => typeof value === 'string' && value.trim() !== ''
+      )
+      if (typeof textCandidate === 'string') return textCandidate
+
+      const media = Array.isArray(option.media) ? option.media : []
+      if (media.length > 0) return '[Media option]'
+    }
+
+    const fallback = String(option ?? '').trim()
+    if (fallback !== '') return fallback
+
+    if (typeof index === 'number') {
+      return `Option ${String.fromCharCode(65 + index)}`
+    }
+
+    return 'Option'
+  }
+
   const formatAnswer = (answer: any, type: string, options?: any) => {
     // Handle null, undefined, empty string - but be more careful about what's actually empty
     if (answer === null || answer === undefined) {
@@ -82,9 +127,10 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
     
     // Handle different question types
     if (type === 'MULTIPLE_CHOICE' && options) {
-      // Convert options to array if it's an object
-      const optionsArray = Array.isArray(options) ? options : Object.values(options);
-      
+      const optionsArray = coerceOptionsArray(options)
+      const optionTexts = optionsArray.map((opt, index) => getOptionText(opt, index))
+      const optionIds = optionsArray.map((opt) => getOptionId(opt))
+
       // Parse the answer if it's a JSON string or object
       let parsedAnswer = answer
       if (typeof answer === 'string') {
@@ -92,7 +138,7 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
           parsedAnswer = JSON.parse(answer)
         } catch {
           // If parsing fails, try to use it as a direct index or value
-          const maybeIndex = parseInt(answer)
+          const maybeIndex = parseInt(answer, 10)
           if (!isNaN(maybeIndex)) {
             parsedAnswer = maybeIndex
           } else {
@@ -113,42 +159,56 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
           parsedAnswer = answer.option
         }
       }
-      
+
       // Handle the parsed answer
       if (typeof parsedAnswer === 'number') {
         // Answer is an index
-        if (optionsArray && parsedAnswer >= 0 && parsedAnswer < optionsArray.length) {
-          return `${String.fromCharCode(65 + parsedAnswer)}. ${optionsArray[parsedAnswer]}`
+        if (parsedAnswer >= 0 && parsedAnswer < optionTexts.length) {
+          return `${String.fromCharCode(65 + parsedAnswer)}. ${optionTexts[parsedAnswer]}`
         }
         return `Option ${parsedAnswer + 1}`
       }
-      
+
       if (typeof parsedAnswer === 'string') {
-        // Check if it's an option text
-        if (optionsArray && optionsArray.includes(parsedAnswer)) {
-          const index = optionsArray.indexOf(parsedAnswer)
-          return `${String.fromCharCode(65 + index)}. ${parsedAnswer}`
+        const normalized = parsedAnswer.trim().toLowerCase()
+        const textIndex = optionTexts.findIndex((text) => text.trim().toLowerCase() === normalized)
+        const idIndex = optionIds.findIndex((id) => id !== null && id === parsedAnswer)
+        const directIndex = textIndex >= 0 ? textIndex : idIndex
+
+        if (directIndex >= 0) {
+          return `${String.fromCharCode(65 + directIndex)}. ${optionTexts[directIndex]}`
         }
-        
+
         // Check if it's a string number
-        const maybeIndex = parseInt(parsedAnswer)
-        if (!isNaN(maybeIndex) && optionsArray && maybeIndex >= 0 && maybeIndex < optionsArray.length) {
-          return `${String.fromCharCode(65 + maybeIndex)}. ${optionsArray[maybeIndex]}`
+        const maybeIndex = parseInt(parsedAnswer, 10)
+        if (!isNaN(maybeIndex) && maybeIndex >= 0 && maybeIndex < optionTexts.length) {
+          return `${String.fromCharCode(65 + maybeIndex)}. ${optionTexts[maybeIndex]}`
         }
-        
+
         return parsedAnswer
       }
-      
+
       // Handle array answers (multiple select)
       if (Array.isArray(parsedAnswer)) {
         if (parsedAnswer.length === 0) return 'No options selected'
-        const formattedOptions = parsedAnswer.map(ans => {
-          if (typeof ans === 'number' && optionsArray && ans >= 0 && ans < optionsArray.length) {
-            return `${String.fromCharCode(65 + ans)}. ${optionsArray[ans]}`
+        const formattedOptions = parsedAnswer.map((ans) => {
+          if (typeof ans === 'number' && ans >= 0 && ans < optionTexts.length) {
+            return `${String.fromCharCode(65 + ans)}. ${optionTexts[ans]}`
           }
-          if (typeof ans === 'string' && optionsArray && optionsArray.includes(ans)) {
-            const index = optionsArray.indexOf(ans)
-            return `${String.fromCharCode(65 + index)}. ${ans}`
+          if (typeof ans === 'string') {
+            const normalized = ans.trim().toLowerCase()
+            const textIndex = optionTexts.findIndex((text) => text.trim().toLowerCase() === normalized)
+            const idIndex = optionIds.findIndex((id) => id !== null && id === ans)
+            const directIndex = textIndex >= 0 ? textIndex : idIndex
+
+            if (directIndex >= 0) {
+              return `${String.fromCharCode(65 + directIndex)}. ${optionTexts[directIndex]}`
+            }
+
+            const maybeIndex = parseInt(ans, 10)
+            if (!isNaN(maybeIndex) && maybeIndex >= 0 && maybeIndex < optionTexts.length) {
+              return `${String.fromCharCode(65 + maybeIndex)}. ${optionTexts[maybeIndex]}`
+            }
           }
           return String(ans)
         })
@@ -386,74 +446,66 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
                 <div>
                   <div className="text-sm font-medium mb-2">Options:</div>
                   <div className="grid gap-2">
-                    {(Array.isArray(canonical.options) ? canonical.options : Object.values(canonical.options ?? {})).map((option: string, index: number) => {
+                    {coerceOptionsArray(canonical.options ?? question.options).map((option: any, index: number) => {
                       const letter = String.fromCharCode(65 + index); // A, B, C, D
-                      
-                      // Handle different formats of student answers and correct answers
-                      let isStudentAnswer = false;
-                      let isCorrectAnswer = false;
-                      
-                      // Parse student answer
-                      let studentAnswerIndex = -1;
-                      let studentAnswerValue = (canonical.studentAnswer ?? question.studentAnswer)
-                      
-                      // Handle different answer formats
-                      if (typeof question.studentAnswer === 'object' && question.studentAnswer !== null) {
-                        // Extract from object
-                        if (question.studentAnswer.selectedIndex !== undefined) {
-                          studentAnswerValue = question.studentAnswer.selectedIndex;
-                        } else if (question.studentAnswer.index !== undefined) {
-                          studentAnswerValue = question.studentAnswer.index;
-                        } else if (question.studentAnswer.value !== undefined) {
-                          studentAnswerValue = question.studentAnswer.value;
-                        } else if (question.studentAnswer.answer !== undefined) {
-                          studentAnswerValue = question.studentAnswer.answer;
+                      const optionText = getOptionText(option, index)
+                      const optionId = getOptionId(option)
+                      const optionMarkedCorrect = option && typeof option === 'object' && option.isCorrect === true
+
+                      const matchesOptionToken = (token: any): boolean => {
+                        if (token === null || token === undefined) return false
+                        if (Array.isArray(token)) return token.some((item) => matchesOptionToken(item))
+
+                        if (typeof token === 'number') {
+                          return token === index
                         }
+
+                        if (typeof token === 'string') {
+                          const normalized = token.trim()
+                          if (normalized === '') return false
+                          if (normalized === String(index)) return true
+                          if (optionId && normalized === optionId) return true
+                          return normalized.toLowerCase() === optionText.trim().toLowerCase()
+                        }
+
+                        if (typeof token === 'object') {
+                          if (token.selectedIndex !== undefined) return matchesOptionToken(token.selectedIndex)
+                          if (token.index !== undefined) return matchesOptionToken(token.index)
+                          if (token.value !== undefined) return matchesOptionToken(token.value)
+                          if (token.answer !== undefined) return matchesOptionToken(token.answer)
+                          if (token.option !== undefined) return matchesOptionToken(token.option)
+                          if (token.id !== undefined) return matchesOptionToken(token.id)
+                          if (token.text !== undefined) return matchesOptionToken(token.text)
+
+                          const keys = Object.keys(token)
+                          if (keys.length === 1) return matchesOptionToken(token[keys[0]])
+                          return false
+                        }
+
+                        return false
                       }
-                      
-                      if (typeof studentAnswerValue === 'number') {
-                        studentAnswerIndex = studentAnswerValue;
-                      } else if (typeof studentAnswerValue === 'string') {
+
+                      let studentAnswerValue = canonical.studentAnswer ?? question.studentAnswer
+                      if (typeof studentAnswerValue === 'string') {
                         try {
-                          const parsed = JSON.parse(studentAnswerValue);
-                          if (typeof parsed === 'number') {
-                            studentAnswerIndex = parsed;
-                          } else if (typeof parsed === 'object' && parsed !== null) {
-                            // Handle nested objects
-                            if (parsed.selectedIndex !== undefined) {
-                              studentAnswerIndex = parsed.selectedIndex;
-                            } else if (parsed.index !== undefined) {
-                              studentAnswerIndex = parsed.index;
-                            } else if (parsed.value !== undefined) {
-                              studentAnswerIndex = parsed.value;
-                            }
-                          } else if (Array.isArray(parsed) && parsed.includes(index)) {
-                            studentAnswerIndex = index;
-                          }
+                          studentAnswerValue = JSON.parse(studentAnswerValue)
                         } catch {
-                          // Check if it's the option text directly
-                          if (studentAnswerValue === option) {
-                            studentAnswerIndex = index;
-                          } else {
-                            // Check if it's a string number
-                            const maybeIndex = parseInt(studentAnswerValue);
-                            if (!isNaN(maybeIndex)) {
-                              studentAnswerIndex = maybeIndex;
-                            }
-                          }
+                          // Keep raw string value
                         }
                       }
-                      
-                      isStudentAnswer = studentAnswerIndex === index;
-                      
-                      // Parse correct answer
-                      const correctVal = canonical.correctAnswer ?? question.correctAnswer
+
+                      let correctVal = canonical.correctAnswer ?? question.correctAnswer
                       if (typeof correctVal === 'string') {
-                        isCorrectAnswer = correctVal === option
-                      } else if (typeof correctVal === 'number') {
-                        isCorrectAnswer = correctVal === index
+                        try {
+                          correctVal = JSON.parse(correctVal)
+                        } catch {
+                          // Keep raw string value
+                        }
                       }
-                      
+
+                      const isStudentAnswer = matchesOptionToken(studentAnswerValue)
+                      const isCorrectAnswer = optionMarkedCorrect || matchesOptionToken(correctVal)
+                       
                       return (
                         <div 
                           key={index}
@@ -470,7 +522,7 @@ export default function StudentAnswerSheetView({ data }: StudentAnswerSheetViewP
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               <span className="font-bold text-base">{letter}.</span>
-                              <span>{option}</span>
+                              <span>{optionText}</span>
                             </div>
                             <div className="flex items-center gap-1">
                               {isCorrectAnswer && (

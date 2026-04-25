@@ -6,6 +6,9 @@ import { prisma } from "@/lib/prisma"
 import { Role } from "@prisma/client"
 import { formatPhoneForApi } from "@/lib/phone-utils"
 
+const USER_VALIDATION_INTERVAL_MS = 5 * 60 * 1000
+const USER_VALIDATION_BACKOFF_MS = 60 * 1000
+
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
   providers: [
@@ -152,6 +155,7 @@ export const authOptions: NextAuthOptions = {
             phone: user.phone,
             username: user.username,
             role: user.role,
+            parentType: (user as any).parentType,
             image: user.image,
             institutionId: user.institutionId,
             parentId: user.parentId,
@@ -180,115 +184,125 @@ export const authOptions: NextAuthOptions = {
   },
   callbacks: {
     async session({ session, token }) {
-      if (session.user && token.sub) {
-        try {
-          const dbUser = await prisma.user.findUnique({
-            where: { id: token.sub },
-            include: {
-              institution: true,
-              parent: true,
-              class: true,
-            },
-          })
-          
-          // If user no longer exists in database, invalidate session
-          if (!dbUser) {
-            console.error(`Session validation failed: User ${token.sub} not found in database`)
-            // Return session with undefined user to trigger re-authentication
-            return {
-              ...session,
-              user: undefined as any,
-            }
-          }
-          
-          session.user.id = dbUser.id
-          session.user.role = dbUser.role
-          // Ensure non-nullable fields on the session match expected types
-          session.user.name = dbUser.name ?? ""
-          session.user.email = dbUser.email
-          session.user.phone = dbUser.phone
-          session.user.username = dbUser.username
-          session.user.parentType = (dbUser as any).parentType
-          session.user.institutionId = dbUser.institutionId
-          session.user.parentId = dbUser.parentId
-          session.user.classId = dbUser.classId
-          session.user.isSelfManaged = (dbUser as any).isSelfManaged || false
-          // Map related objects to the minimal shapes declared in `types/next-auth.d.ts`
-          session.user.institution = dbUser.institution
-            ? {
-                id: dbUser.institution.id,
-                name: dbUser.institution.name ?? "",
-                code: dbUser.institution.code,
-              }
-            : null
+      const safeToken = token as (typeof token & {
+        invalidSession?: boolean
+      }) | null | undefined
 
-          session.user.parent = dbUser.parent
-            ? {
-                id: dbUser.parent.id,
-                name: dbUser.parent.name ?? "",
-                email: dbUser.parent.email,
-              }
-            : null
-
-          session.user.class = dbUser.class
-            ? {
-                id: dbUser.class.id,
-                name: dbUser.class.name ?? "",
-                level: dbUser.class.level,
-              }
-            : null
-        } catch (error) {
-          console.error("Error loading user session from database:", error)
-          // Return session with undefined user on database errors
-          return {
-            ...session,
-            user: undefined as any,
-          }
+      if (!session?.user || !safeToken || safeToken.invalidSession || !safeToken.sub) {
+        return {
+          ...session,
+          user: undefined as any,
         }
       }
+
+      session.user.id = safeToken.sub
+      session.user.role = (safeToken.role as Role | undefined) ?? session.user.role
+      session.user.name = (safeToken.name as string | null | undefined) ?? session.user.name ?? ""
+      session.user.email = (safeToken.email as string | null | undefined) ?? session.user.email ?? null
+      session.user.image = (safeToken.picture as string | null | undefined) ?? session.user.image ?? null
+      session.user.phone = (safeToken.phone as string | null | undefined) ?? null
+      session.user.username = (safeToken.username as string | null | undefined) ?? null
+      session.user.parentType = (safeToken.parentType as string | null | undefined) ?? null
+      session.user.institutionId = (safeToken.institutionId as string | null | undefined) ?? null
+      session.user.parentId = (safeToken.parentId as string | null | undefined) ?? null
+      session.user.classId = (safeToken.classId as string | null | undefined) ?? null
+      session.user.isSelfManaged = Boolean(safeToken.isSelfManaged)
+
+      // Relations are optional in the session type and can be loaded by specific endpoints when needed.
+      session.user.institution = null
+      session.user.parent = null
+      session.user.class = null
+
       return session
     },
     async jwt({ token, user }) {
+      if (!token || typeof token !== "object") {
+        return {
+          invalidSession: true,
+        } as any
+      }
+
+      const mutableToken = token as typeof token & {
+        parentType?: string | null
+        invalidSession?: boolean
+        userValidatedAt?: number
+        userValidationBackoffUntil?: number
+      }
+
+      const now = Date.now()
+
       // When first signing in, `user` will be available and we should populate the token
       if (user) {
-        token.sub = user.id
-        token.role = user.role
-        token.phone = user.phone
-        token.username = user.username
-        token.institutionId = user.institutionId
-        token.parentId = user.parentId
-        token.classId = user.classId
-        token.isSelfManaged = (user as any).isSelfManaged || false
-        return token
+        mutableToken.sub = user.id
+        mutableToken.role = user.role
+        mutableToken.phone = user.phone
+        mutableToken.username = user.username
+        mutableToken.parentType = (user as any).parentType ?? null
+        mutableToken.institutionId = user.institutionId
+        mutableToken.parentId = user.parentId
+        mutableToken.classId = user.classId
+        mutableToken.isSelfManaged = (user as any).isSelfManaged || false
+        mutableToken.invalidSession = false
+        mutableToken.userValidatedAt = now
+        mutableToken.userValidationBackoffUntil = 0
+        return mutableToken
       }
 
       // On subsequent requests, validate that the user referenced by token.sub still exists.
-      if (token.sub) {
+      if (mutableToken.sub && !mutableToken.invalidSession) {
+        const backoffUntil = mutableToken.userValidationBackoffUntil ?? 0
+        const lastValidatedAt = mutableToken.userValidatedAt ?? 0
+
+        if (now < backoffUntil || now - lastValidatedAt < USER_VALIDATION_INTERVAL_MS) {
+          return mutableToken
+        }
+
         try {
-          const dbUser = await prisma.user.findUnique({ where: { id: token.sub } })
+          const dbUser = await prisma.user.findUnique({
+            where: { id: mutableToken.sub },
+            select: {
+              id: true,
+              role: true,
+              phone: true,
+              username: true,
+              parentType: true,
+              institutionId: true,
+              parentId: true,
+              classId: true,
+              isSelfManaged: true,
+            },
+          })
           if (!dbUser) {
             // User no longer exists in the current database (or DB switched).
-            // Return null to properly invalidate the session and force re-authentication
-            console.error(`JWT validation failed: User ${token.sub} not found in database`)
-            return null as any
+            // Mark token as invalid to force re-authentication without causing callback crashes.
+            console.error(`JWT validation failed: User ${mutableToken.sub} not found in database`)
+            mutableToken.invalidSession = true
+            mutableToken.sub = undefined
+            mutableToken.userValidatedAt = now
+            mutableToken.userValidationBackoffUntil = 0
+            return mutableToken
           }
 
           // Keep token in sync with DB values
-          token.role = dbUser.role as any
-          token.phone = dbUser.phone as any
-          token.username = dbUser.username as any
-          token.institutionId = dbUser.institutionId as any
-          token.parentId = dbUser.parentId as any
-          token.classId = dbUser.classId as any
-          token.isSelfManaged = (dbUser as any).isSelfManaged || false
+          mutableToken.role = dbUser.role as any
+          mutableToken.phone = dbUser.phone as any
+          mutableToken.username = dbUser.username as any
+          mutableToken.parentType = (dbUser as any).parentType ?? null
+          mutableToken.institutionId = dbUser.institutionId as any
+          mutableToken.parentId = dbUser.parentId as any
+          mutableToken.classId = dbUser.classId as any
+          mutableToken.isSelfManaged = (dbUser as any).isSelfManaged || false
+          mutableToken.invalidSession = false
+          mutableToken.userValidatedAt = now
+          mutableToken.userValidationBackoffUntil = 0
         } catch (err) {
           console.error("Error validating JWT token against database:", err)
-          // Return null on database errors to force re-authentication
-          return null as any
+          // Keep the existing token during transient DB outages and retry later.
+          mutableToken.userValidationBackoffUntil = now + USER_VALIDATION_BACKOFF_MS
         }
       }
 
-      return token
+      return mutableToken
     },
   },
   pages: {
