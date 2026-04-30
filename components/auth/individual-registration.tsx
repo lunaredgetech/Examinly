@@ -371,10 +371,10 @@ export function IndividualRegistration({ onBack }: IndividualRegistrationProps) 
         // Add user-friendly context for common errors
         if (error.message.toLowerCase().includes("email") && error.message.toLowerCase().includes("already")) {
           // Dynamic error based on what credential was used
-          const credentialName = formData.email ? "email" : "phone number"
+          const credentialName = parentData.email ? "email" : "phone number"
           errorMessage = `This ${credentialName} is already registered. Please use a different ${credentialName} or try logging in.`;
         } else if (error.message.toLowerCase().includes("phone") && error.message.toLowerCase().includes("already")) {
-          const credentialName = formData.email ? "email" : "phone number"
+          const credentialName = parentData.email ? "email" : "phone number"
           errorMessage = `This ${credentialName} is already registered. Please use a different ${credentialName} or try logging in.`;
         } else if (error.message.toLowerCase().includes("username") && error.message.toLowerCase().includes("already")) {
           errorMessage = "One of the usernames is already taken. Please choose different usernames for your students.";

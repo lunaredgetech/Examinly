@@ -22,10 +22,16 @@ export async function POST(request: NextRequest) {
     }
 
     const { username } = validation.data
+    const normalizedUsername = username.trim().toLowerCase()
 
     // Check if username exists in the database
-    const existingUser = await prisma.user.findUnique({
-      where: { username: username.toLowerCase() },
+    const existingUser = await prisma.user.findFirst({
+      where: {
+        username: {
+          equals: normalizedUsername,
+          mode: "insensitive",
+        },
+      },
     })
 
     if (existingUser) {

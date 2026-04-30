@@ -20,6 +20,7 @@ export async function POST(request: NextRequest) {
     const validatedData = studentRegistrationSchema.parse(body)
 
     const { inviteCode, student } = validatedData
+    const normalizedUsername = student.username.trim().toLowerCase()
 
     // Find institution by invite code
     const institution = await prisma.institution.findUnique({
@@ -42,7 +43,10 @@ export async function POST(request: NextRequest) {
     // Check if username is unique within institution
     const existingUsername = await prisma.user.findFirst({
       where: {
-        username: student.username,
+        username: {
+          equals: normalizedUsername,
+          mode: "insensitive",
+        },
         institutionId: institution.id,
       },
     })
@@ -67,7 +71,7 @@ export async function POST(request: NextRequest) {
     const studentUser = await prisma.user.create({
       data: {
         name: student.name,
-        username: student.username,
+        username: normalizedUsername,
         password: hashedPassword,
         role: Role.STUDENT,
         institutionId: institution.id,

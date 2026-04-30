@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import bcrypt from "bcryptjs"
 import { prisma } from "@/lib/prisma"
+import { Prisma } from "@prisma/client"
 import { Role, type PlanType, PaymentStatus } from "@prisma/client"
 import { z } from "zod"
 
@@ -36,10 +37,16 @@ export async function POST(request: NextRequest) {
     const validatedData = parentRegistrationSchema.parse(body)
 
     const { parent, students, plan, payment } = validatedData
+    const normalizedParentEmail = parent.email.trim().toLowerCase()
+    const normalizedParentPhone = parent.phone.trim()
+    const normalizedStudents = students.map((student) => ({
+      ...student,
+      username: student.username.trim().toLowerCase(),
+    }))
 
     // Check if email already exists
     const existingUser = await prisma.user.findUnique({
-      where: { email: parent.email.toLowerCase() },
+      where: { email: normalizedParentEmail },
     })
 
     if (existingUser) {
@@ -48,7 +55,7 @@ export async function POST(request: NextRequest) {
 
     // Check if phone already exists
     const existingPhone = await prisma.user.findUnique({
-      where: { phone: parent.phone },
+      where: { phone: normalizedParentPhone },
     })
 
     if (existingPhone) {
@@ -57,6 +64,9 @@ export async function POST(request: NextRequest) {
 
     // Hash parent password
     const hashedPassword = await bcrypt.hash(parent.password, 12)
+    const hashedStudentPasswords = await Promise.all(
+      normalizedStudents.map((student) => bcrypt.hash(student.password, 12)),
+    )
 
     // Start transaction
     const result = await prisma.$transaction(async (tx) => {
@@ -64,8 +74,8 @@ export async function POST(request: NextRequest) {
       const parentUser = await tx.user.create({
         data: {
           name: parent.name,
-          email: parent.email.toLowerCase(),
-          phone: parent.phone,
+          email: normalizedParentEmail,
+          phone: normalizedParentPhone,
           password: hashedPassword,
           role: Role.PARENT,
           parentType: parent.parentType,
@@ -89,11 +99,15 @@ export async function POST(request: NextRequest) {
 
       // Create student users
       const createdStudents = []
-      for (const student of students) {
-        // Check if username is unique globally across all users
-        const existingUsername = await tx.user.findUnique({
+      for (let i = 0; i < normalizedStudents.length; i++) {
+        const student = normalizedStudents[i]
+        // Check if username is unique globally across all users (case-insensitive)
+        const existingUsername = await tx.user.findFirst({
           where: {
-            username: student.username,
+            username: {
+              equals: student.username,
+              mode: "insensitive",
+            },
           },
         })
 
@@ -146,13 +160,11 @@ export async function POST(request: NextRequest) {
           throw new Error(`Grade/Class with ID "${student.classId}" not found. Please select a valid grade from the dropdown.`)
         }
 
-        const hashedStudentPassword = await bcrypt.hash(student.password, 12)
-
         const studentUser = await tx.user.create({
           data: {
             name: student.name,
             username: student.username,
-            password: hashedStudentPassword,
+            password: hashedStudentPasswords[i],
             role: Role.STUDENT,
             parentId: parentUser.id,
             classId: classRecord.id,
@@ -181,6 +193,9 @@ export async function POST(request: NextRequest) {
           paymentStatus: parentPlan.paymentStatus,
         },
       }
+    }, {
+      maxWait: 10_000,
+      timeout: 20_000,
     })
 
     // In production, trigger payment processing here if amount > 0
@@ -209,6 +224,22 @@ export async function POST(request: NextRequest) {
         },
         { status: 400 },
       )
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2028") {
+        return NextResponse.json(
+          { error: "Registration timed out. Please try again." },
+          { status: 408 },
+        )
+      }
+
+      if (error.code === "P2002") {
+        return NextResponse.json(
+          { error: "Username, email, or phone already exists. Please use different values." },
+          { status: 400 },
+        )
+      }
     }
 
     if (error instanceof Error) {
